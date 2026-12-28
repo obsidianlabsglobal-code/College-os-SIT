@@ -75,13 +75,15 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
   };
   const span = (h: { from: string; to: string }) => h.from === h.to ? dayText(h.from) : `${dayText(h.from)} to ${dayText(h.to)}`;
   /** A day's classes as the timetable shows them; a cancelled one with a live one in its place is left out. */
-  const classesOn = async (day: string) => {
-    const rows = about(await timetable(scope, day, 1));
+  const classesOn = async (day: string, days: 1 | 7 = 1) => {
+    const rows = about(await timetable(scope, day, days));
     return rows.filter(c => c.state !== "cancelled" || !rows.some(o => o.state !== "cancelled" && o.offering_id === c.offering_id && +o.start === +c.start));
   };
   const daily = (day: string) => `/timetable?day=${day}&view=day#class-schedule`;
   const who = (c: { section: string }) => scope.role === "faculty" ? `, ${c.section}` : "";
 
+  /** "Electronics lab" where the subject itself is no lab: only its classes in a lab are meant, and none is said to be none. */
+  const labSaid = /\b(labs?|laboratory|practicals?)\b/i.test(at.words) && !at.subjects.some(s => /\b(lab|laboratory|practical)\b/i.test(s));
   switch (choice.key) {
     case "answer:day_marks": {
       const day = d.date ?? at.today, rows = (await classesOn(day)).filter(c => c.state !== "cancelled"), title = `Your attendance ${onDay(day)}`, words = { present: "Present", absent: "Absent", late: "Late", "bus delay excuse": "Excused, your bus was late" };
@@ -92,15 +94,15 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
     }
     case "answer:day_classes": {
       const day = d.date ?? at.today, source = "Your published timetable", label = "Open Timetable", title = `Your classes ${onDay(day)}`;
-      const [whole, free] = await Promise.all([classesOn(day), holidays(day)]), labOnly = /\b(labs?|laboratory|practicals?)\b/i.test(at.words) && !at.subjects.length, every = labOnly ? whole.filter(isLab) : whole, holiday = free.find(h => h.from <= day && h.to >= day), all = every.filter(c => c.state !== "cancelled");
+      const [whole, free] = await Promise.all([classesOn(day), holidays(day)]), labOnly = labSaid, every = labOnly ? whole.filter(isLab) : whole, holiday = free.find(h => h.from <= day && h.to >= day), all = every.filter(c => c.state !== "cancelled");
       if (holiday) return reply(title, "Your published timetable and the college calendar", label, daily(day), `No classes ${onDay(day)}: it ${gone(day) ? "was" : "is"} a holiday, ${holiday.title}.`);
       // A part of the day, one time, or one class of the day: only that is answered.
       const wall = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), from = (c: { start: Date }) => wall.format(c.start), to = (c: { finish: Date }) => wall.format(c.finish);
-      const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), clock = (t: string) => spoken.format(new Date(`2026-01-01T${t}:00Z`)), name = at.subjects.length === 1 ? `${at.subjects[0]} class` : labOnly ? "lab" : "class", be = gone(day) ? "was" : "is";
+      const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), clock = (t: string) => spoken.format(new Date(`2026-01-01T${t}:00Z`)), name = `${at.subjects.length === 1 ? `${at.subjects[0]} ` : ""}${labOnly ? "lab" : "class"}`, be = gone(day) ? "was" : "is";
       const line = (c: typeof all[number]) => `${c.course}${who(c)}, ${time.format(c.start)} to ${time.format(c.finish)}, ${c.room}.`, detail = (c: typeof every[number]) => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: c.state === "cancelled" ? "Cancelled" : c.room });
       const said = (summary: string, list: typeof every) => reply(title, source, label, daily(day), summary, list.slice(0, 10).map(detail));
       // "Any free hour": the gaps between the day's classes, not whether the whole day is free.
-      if (/\bfree (?:hours?|periods?|time|slots?|class(?:es)?|gap)\b/i.test(at.words) && !d.at && !d.after && !d.before && !d.nth && all.length) {
+      if ((/\bfree (?:hours?|periods?|time|slots?|class(?:es)?|gap)\b/i.test(at.words) || /\bfree\b/i.test(at.words) && /\b(when|what time|kab|kitne baje|yavaga)\b/i.test(at.words)) && !d.at && !d.after && !d.before && !d.nth && all.length) {
         const gaps: string[] = []; let end = all[0].finish;
         for (const c of [...all].sort((a, b) => +a.start - +b.start)) { if (+c.start - +end >= 30 * 60_000) gaps.push(`${time.format(end)} to ${time.format(c.start)}`); if (c.finish > end) end = c.finish; }
         return said(gaps.length ? `Yes. Free between your classes ${onDay(day)}: ${gaps.join(", ")}.` : all.length === 1 ? `You have one class ${onDay(day)}: ${line(all[0])}` : `No free time between your ${all.length} classes ${onDay(day)}. They ${gone(day) ? "ran" : "run"} from ${time.format(all[0].start)} to ${time.format(end)}.`, every);
@@ -122,21 +124,22 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         rows.slice(0, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: c.state === "cancelled" ? "Cancelled" : c.room })));
     }
     case "answer:changes": {
-      const days = d.date ? [d.date] : [at.today, plusDays(at.today, 1)], source = "Your published timetable", asked = d.date ? onDay(d.date) : "today or tomorrow", past = days.every(gone), be = past ? "was" : "is", are = past ? "were" : "are";
-      const [rows, changed, free, away] = await Promise.all([Promise.all(days.map(classesOn)).then(all => all.flat()), changedClasses(scope), holidays(days[0], days.some(day => day.slice(0, 7) !== days[0].slice(0, 7)) ? 1 : 0), movedAway(scope, days)]);
+      const week = !d.date && /\bweek\b/i.test(at.words), days = d.date ? [d.date] : Array.from({ length: week ? 7 : 2 }, (_, n) => plusDays(at.today, n)), source = "Your published timetable", asked = d.date ? onDay(d.date) : week ? "in the next 7 days" : "today or tomorrow", past = days.every(gone), be = past ? "was" : "is", are = past ? "were" : "are";
+      const [whole, changed, free, away] = await Promise.all([classesOn(days[0], days.length === 7 ? 7 : 1).then(async first => days.length === 2 ? [...first, ...await classesOn(days[1])] : first), changedClasses(scope), holidays(days[0], days.some(day => day.slice(0, 7) !== days[0].slice(0, 7)) ? 1 : 0), movedAway(scope, days)]);
+      const rows = labSaid ? whole.filter(isLab) : whole;
       const seen = new Map(changed.map(c => [c.id, c.change])), other = await changedHow(scope, rows.filter(c => !seen.has(c.id)).map(c => c.id)), held = rows.filter(c => c.state !== "cancelled");
       type News = { title: string; at: Date; room: string; kind: "cancelled" | "time" | "room" | "updated"; what: string };
       const title = (c: { course: string; section: string }) => `${c.course}${who(c)}`;
       const news: News[] = [...rows.flatMap((c): News[] => { const kind = c.state === "cancelled" ? "cancelled" as const : seen.get(c.id) ?? other.get(c.id); return kind ? [{ title: title(c), at: c.start, room: c.room, kind, what: { cancelled: "cancelled", time: "moved to a new time", room: `in a new room, ${c.room}`, updated: "changed" }[kind] }] : []; }),
-        ...about(away).map((c): News => ({ title: title(c), at: c.moved_from, room: c.room, kind: "time", what: `moved to ${moment.format(c.start)}` }))].sort((a, b) => +a.at - +b.at);
-      const off = free.filter(h => days.some(day => h.from <= day && h.to >= day)), name = at.subjects.length === 1 ? `${at.subjects[0]} class` : "class";
+        ...about(away).filter(c => !labSaid || isLab(c)).map((c): News => ({ title: title(c), at: c.moved_from, room: c.room, kind: "time", what: `moved to ${moment.format(c.start)}` }))].sort((a, b) => +a.at - +b.at);
+      const off = free.filter(h => days.some(day => h.from <= day && h.to >= day)), name = `${at.subjects.length === 1 ? `${at.subjects[0]} ` : ""}${labSaid ? "lab" : "class"}`, plurals = labSaid ? `${name}s` : `${name}es`;
       // "Is it cancelled", "is it moved" and "is the room changed" are three questions. A yes to one is never given for another; what else changed is said after the no.
       const wanted = /\b(?:cancel\w*|called off|off|no class|not (?:there|happening|held))\b/i.test(at.words) ? "cancelled" as const : /\b(?:room|hall|venue)\b/i.test(at.words) && !/\b(?:moved|shifted) to\b/i.test(at.words) ? "room" as const : /\b(?:moved|shifted|rescheduled|postponed|preponed|time)\b/i.test(at.words) ? "time" as const : null;
       const hit = wanted ? news.filter(n => n.kind === wanted) : news, rest = news.filter(n => !hit.includes(n)), tell = (n: News) => `${n.title}, ${moment.format(n.at)}: ${n.what}.`, word = { cancelled: "cancelled", room: "in a new room", time: "moved" };
       const others = !rest.length ? "" : rest.length === 1 ? ` But one ${{ time: "was moved", room: "has a new room", updated: "was changed", cancelled: `${be} cancelled` }[rest[0].kind]}: ${rest[0].title}, ${moment.format(rest[0].at)}${/^moved to a new time|^cancelled|^changed/.test(rest[0].what) ? "" : `, ${rest[0].what}`}.` : ` But ${rest.length} other changes ${are} there. The first: ${tell(rest[0])}`;
-      const none = !held.length && !news.length ? `No ${name} ${be} on your timetable ${asked}, so nothing ${be} cancelled.` : `${held.length === 1 && !rest.length ? `Your ${name} ${asked} ${be}` : at.subjects.length === 1 && rest.length ? `Your ${name} ${asked} ${be}` : `None of your ${at.subjects.length === 1 ? `${name}es` : "classes"} ${asked} ${be}`} ${held.length === 1 && !rest.length || at.subjects.length === 1 && rest.length ? "not " : ""}${wanted ? word[wanted] : "cancelled or changed"}.`;
+      const none = !held.length && !news.length ? `No ${name} ${be} on your timetable ${asked}, so nothing ${be} cancelled.` : `${held.length === 1 && !rest.length ? `Your ${name} ${asked} ${be}` : at.subjects.length === 1 && rest.length ? `Your ${name} ${asked} ${be}` : `None of your ${plurals} ${asked} ${be}`} ${held.length === 1 && !rest.length || at.subjects.length === 1 && rest.length ? "not " : ""}${wanted ? word[wanted] : "cancelled or changed"}.`;
       const person = /\b(sir|mam|madam|maam|teacher|lecturer|faculty)\b/i.test(at.words) && !wanted;
-      const summary = off.length ? `${dayText(off[0].from <= days[0] ? days[0] : off[0].from)} ${be} a holiday: ${off[0].title}. No classes ${are} held.`
+      const summary = off.length && !week ? `${dayText(off[0].from <= days[0] ? days[0] : off[0].from)} ${be} a holiday: ${off[0].title}. No classes ${are} held.`
         // Who is on leave is not a student's to see, so what is known of the class is said, never a yes or no about the person.
         : person ? `College OS does not show who is on leave. ${news.length ? tell(news[0]) : held.length ? `${held.length === 1 ? `Your ${name} ${asked} ${be}` : `Your ${held.length} classes ${asked} ${are}`} as planned on the timetable.` : `No ${name} ${be} on your timetable ${asked}.`}`
           : hit.length === 1 ? `Yes. ${tell(hit[0])}${rest.length ? ` ${rest.length === 1 ? "One more change is" : `${rest.length} more changes are`} listed below.` : ""}` : hit.length ? `Yes, ${hit.length} classes ${asked} ${are} ${wanted ? word[wanted] : "cancelled or changed"}. The first: ${tell(hit[0])}`
@@ -209,7 +212,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       const rows = (onlyInternal ? all.filter(m => m.internal) : all).filter(m => !test || m.name.match(/\d+/g)?.includes(test)), [last] = rows;
       // "My highest in internals" is not the latest one: ranked by how much of the maximum it is.
       const edge = /\b(highest|best|most|lowest|least|worst|low)\b/i.exec(at.words)?.[1].toLowerCase(), scored = edge ? rows.flatMap(m => { const n = /^([\d.]+) of ([\d.]+)$/.exec(m.marks); return n ? [{ m, part: Number(n[1]) / Number(n[2]) }] : []; }).sort((a, b) => /highest|best|most/.test(edge) ? b.part - a.part : a.part - b.part) : [];
-      if (scored.length) return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", `${/highest|best|most/.test(edge!) ? "Highest" : "Lowest"} of ${plural(scored.length, "published mark")}: ${scored[0].m.course}, ${scored[0].m.name}: ${scored[0].m.marks}.`, scored.slice(1, 9).map(({ m }) => ({ title: `${m.course}, ${m.name}`, detail: m.marks })));
+      if (scored.length) return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", `${scored.length === 1 ? "Your only published mark" : `${/highest|best|most/.test(edge!) ? "Highest" : "Lowest"} of ${scored.length} published marks`}: ${scored[0].m.course}, ${scored[0].m.name}: ${scored[0].m.marks}.`, scored.slice(1, 9).map(({ m }) => ({ title: `${m.course}, ${m.name}`, detail: m.marks })));
       return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published${test ? ` in test ${test}` : ""} for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
         rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), last && /\bpass/i.test(at.words) ? ["Whether you pass is decided by your college and VTU. Exam eligibility shows where you stand."] : []);
     }

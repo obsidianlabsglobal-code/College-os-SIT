@@ -15,6 +15,7 @@ import { waitingRolls } from "./more-answers";
 import { openAbsences, ownStudent, type Absence } from "./standing-answers";
 import { pages } from "./places";
 import { fillParams, type FormName } from "./prefill";
+import { spelledOut } from "./words";
 import { understand, type Choice, type Details } from "./understand";
 
 // The ask box's server side: one understanding step (./understand.ts, no model and no network), then the records of this person's own
@@ -116,7 +117,7 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const [first] = u.choices, looksForRecord = !u.sure || first?.type === "page";
   const correcting = u.choices.find(c => c.key === "do:correction");
   const [answered, rooms, targets, rolls, absences, found] = await Promise.all([
-    u.sure && !notTheirs && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects: first.details.subjects ?? [] }) : null,
+    u.sure && !notTheirs && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words: spelledOut(words.toLowerCase()), subjects: first.details.subjects ?? [] }) : null,
     wants("do:book_room") ? bookableRooms(scope) : [], wants("do:notice") ? audiences(scope) : [],
     wants("do:take_attendance") ? waitingRolls(scope, place.today, u.choices.find(c => c.key === "do:take_attendance")!.details.section) : [],
     correcting ? openAbsences(scope, correcting.details.subjects ?? [], correcting.details.date) : [],

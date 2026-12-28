@@ -40,6 +40,7 @@ const allowed: [string, Record<string, string>][] = [
   }],
   [why.key, {
     "lib/calendar-feed.ts#readCalendarFeed": "calendar_feed",
+    "lib/outside-key.ts#holder": "institution outside_key",
     "lib/certificates.ts#verifyCertificate": "certificate institution",
     "lib/credential-verification.ts#provenance": "certificate institution",
     "lib/passport.ts#verifyPassport": "institution skill_passport",

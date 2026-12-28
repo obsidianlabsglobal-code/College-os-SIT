@@ -140,7 +140,7 @@ test("who holds a post, from the posts the college has entered: by name, nothing
   assert.match((await text(me, "who is my class teacher"))!, /^College OS does not keep who the class teacher is\./);
   await q("INSERT INTO department (institution_id,id,name) VALUES ($1,$2,'Fictional Civil Engineering')", [i, other_]);
   try { assert.equal(await text(me, "who is hod of civil"), "The college has not entered who heads Fictional Civil Engineering yet."); } finally { await q("DELETE FROM department WHERE id=$1", [other_]); }
-  const phone = await ask(me, "who is my hod phone number"); assert.doesNotMatch(JSON.stringify(phone), /@|\d{10}/);
+  const phone = (await ask(me, "who is my hod phone number")).answer!; assert.doesNotMatch(JSON.stringify([phone.summary, phone.items, phone.notes]), /@|\d{6}/);
   assert.deepEqual((await ask({ ...me, institution: f.otherInstitution }, "who is the principal")).answer, null, "another college");
 });
 

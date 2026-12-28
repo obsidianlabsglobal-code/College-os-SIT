@@ -35,6 +35,11 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
       return { title: "Your attendance if you miss class", summary: a.summary, items: a.items.slice(0, 6).map(({ title, detail }) => ({ title, detail })), source: a.source, notes: a.notes,
         link: { label: "Open My academics", path: "/academics" } };
     }
+    case "answer:classes_left": {
+      const rows = about(await studentAttendancePlans(scope)), known = rows.filter(r => r.remaining !== null), total = known.reduce((n, r) => n + r.remaining!, 0);
+      return { title: "Classes left this semester", source: "Your published timetable", link: { label: "Open My academics", path: "/academics" }, notes: known.length && known.length < rows.length ? ["Some subjects are left out: their timetable is not published to the end of the semester."] : [],
+        summary: !known.length ? "The timetable is not published to the end of the semester yet, so the classes left can't be counted." : `${plural(total, "class")} left this semester${known.length === 1 ? ` in ${known[0].course}` : ""}.`, items: known.length > 1 ? known.map(r => ({ title: r.course, detail: `${r.remaining} left` })) : [] };
+    }
     case "answer:attendance": {
       const rows = about(await studentAttendancePlans(scope)), present = rows.reduce((n, r) => n + r.present, 0), counted = rows.reduce((n, r) => n + r.counted, 0);
       // "Which subject has my lowest attendance": that subject first, by the same figures as the list.

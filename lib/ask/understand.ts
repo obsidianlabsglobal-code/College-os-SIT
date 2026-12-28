@@ -42,7 +42,7 @@ const lent = new Set(["INNOVATION", "OPPORTUNITY", "RESOURCE", "RESEARCH", "PART
 const looksBack = new Set(["answer:requests", "answer:corrections", "answer:day_marks", "answer:day_classes", "answer:changes", "answer:holiday", "answer:next_exam", "answer:notices"]);
 
 /** What each answer can narrow itself to. A part of the question that the answer can't use means the box is not sure of it. */
-const takes: Record<string, string> = { "answer:attendance": "subject", "answer:marks": "subject test", "answer:next_exam": "subject day test week month", "answer:seat": "subject day", "answer:next_class": "subject", "answer:day_classes": "subject day time", "answer:changes": "subject day",
+const takes: Record<string, string> = { "answer:attendance": "subject", "answer:marks": "subject test", "answer:next_exam": "subject day test week month", "answer:seat": "subject day", "answer:next_class": "subject", "answer:day_classes": "subject day time", "answer:changes": "subject day week", "answer:classes_left": "subject",
   "answer:holiday": "day month", "answer:notices": "sender week subject day", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day", "answer:howto": "subject", "answer:sent_work": "subject", "answer:office": "", "answer:hod": "subject" };
 
 /** Scores one phrase against the words: how much of what was said it explains. Zero when a meaning it needs isn't there. */
@@ -119,7 +119,7 @@ export function understand(text: string, setting: Setting): Understanding {
 
   // Frames: the same meanings read as record, question, subject, person, day and time (./frames.ts).
   const has = (...m: string[]) => m.some(x => weights.has(x)), number = /\b(\d{2,3})\b(?! ?(?:st|nd|rd|th|am|pm))/.exec(rest)?.[1];
-  const heard: Heard = { role, text: rest, has, all: (...m) => m.every(x => weights.has(x)), subject: subject.subjects.length > 0 || role !== "student" && !!subject.other, other: !!subject.other, time, sender,
+  const heard: Heard = { role, text: rest, has, all: (...m) => m.every(x => weights.has(x)), subject: subject.subjects.length > 0 || role !== "student" && !!subject.other, other: !!subject.other, strange: unknown > 0, time, sender,
     day: day !== null, past, section: !!label, number: number ? Number(number) : null };
   const allowed = new Set<string>(), framed = new Set<string>();
   for (const frame of frames) {
@@ -190,7 +190,7 @@ export function understand(text: string, setting: Setting): Understanding {
   // Every part that was said has to be used by the answer; one that is left over ("my fees for physics", "attendance last month") is asked back.
   const able = first ? takes[first.key] ?? "" : "", stretch = periodSaid(words.filter((_, i) => !used.has(i)).map(x => x.word).join(" ")) ?? (/\bweeks?\b/.test(rest) ? "week" : undefined);
   const leftOver = first?.type === "answer" && (room !== undefined || !!subject.other && role === "student" && first.key !== "answer:hod" || time.text.length > 0 && !able.includes("time") || subject.subjects.length > 0 && !able.includes("subject") && !weights.has("TEACHER") || test && !able.includes("test") && !["answer:pass", "answer:can_write", "answer:seat"].includes(first.key)
-    || day !== null && day !== today && !able.includes("day") || range && first.key !== "answer:miss" || stretch && !able.includes(stretch.includes("week") ? "week" : "month") || weights.has("OTHERPERSON") || first.key === "answer:next_class" && /\bnext (?:to|after) next\b|\bafter (?:this|that|next|the next)\b/.test(rest) || role === "student" && /\b(?:who|whose|whom|everyone|(?:whole|entire|full|all) (?:the |my )?(?:class|section|students))\b/.test(rest) && ["answer:marks", "answer:attendance", "answer:pass", "answer:miss", "answer:can_write"].includes(first.key));
+    || day !== null && day !== today && !able.includes("day") || range && first.key !== "answer:miss" || stretch && !able.includes(stretch.includes("week") ? "week" : "month") || weights.has("OTHERPERSON") || first.key === "answer:changes" && /\b(?:next|last|previous) week\b/.test(rest) || first.key === "answer:next_class" && /\bnext (?:to|after) next\b|\bafter (?:this|that|next|the next)\b/.test(rest) || role === "student" && /\b(?:who|whose|whom|everyone|(?:whole|entire|full|all) (?:the |my )?(?:class|section|students))\b/.test(rest) && ["answer:marks", "answer:attendance", "answer:pass", "answer:miss", "answer:can_write"].includes(first.key));
   const sure = Boolean(first) && !undoes && !leftOver && first.score >= 0.78 && !close && !(guess && first.type !== "answer" && first.score < 1.2) && !words.some((x, i) => x.far && !used.has(i) && !isSubject(x));
   return { sure, words, names, ...(subject.other && role === "student" ? { otherSubject: subject.other } : {}), choices: unique.filter(c => c.score >= 0.34 && !(undoes && stateChange.test(c.key))).slice(0, 3)
     .map(({ explained: _, ...c }) => { void _; return { ...c, score: Math.round(c.score * 100) / 100, details: { ...detailsFor(c.key), ...c.details } }; }) };
