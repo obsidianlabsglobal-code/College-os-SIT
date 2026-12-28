@@ -16,7 +16,7 @@ const helpStep: TourStep = { title: "Help is always here", text: "Open Help any 
 
 const mainStep = (text: string): TourStep => ({ title: "What to do now", text, target: "[aria-labelledby='home-main']" });
 const needsStep = (text: string): TourStep => ({ title: "What needs you", text, target: "[aria-labelledby='home-needs']" });
-const restStep: TourStep = { title: "Everything else", text: "A few groups that open every other page. Or type what you want in the box and choose Find.", target: "[aria-labelledby='home-rest']" };
+const restStep: TourStep = { title: "Everything else", text: "Every other page is here, in a few groups. Or press Ask or search at the top and say what you want.", target: ".more-trigger, .nx-nav-group" };
 const noticesStep: TourStep = { title: "Notices", text: "College news and messages from your teachers and the office.", menu: "/notices" };
 const overviewStep: TourStep = { title: "Full overview", text: "Charts, reports and long lists for your role, all on one page.", menu: "/overview" };
 
@@ -35,7 +35,7 @@ export const tours: Record<Role, TourStep[]> = {
     { title: "Welcome to NEXUS", text: "This is your Today page for teaching. It shows only what you need now." },
     mainStep("The class that still needs attendance, or your next class. One button takes you there."),
     needsStep("Work to mark, students waiting to join and requests to decide. Tap one to open it."),
-    { title: "Take attendance", text: "Classes that still need attendance. Choose Open roll sheet to mark who came.", target: "#attendance-workbench" },
+    { title: "Take attendance", text: "The class you teach now is the big card above. Taught one that is not on the timetable? Record it here.", target: "#attendance-workbench" },
     restStep,
     { title: "Check work", text: "Mark submitted work and publish feedback when it is ready.", menu: "/grading" },
     noticesStep, overviewStep, helpStep,

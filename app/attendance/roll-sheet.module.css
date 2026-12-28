@@ -87,7 +87,7 @@ dialog.check { position: fixed; inset: auto 0 0; width: 100%; max-width: 34rem; 
 .checkList legend { padding: 0; margin-bottom: .375rem; font-weight: 650; overflow-wrap: anywhere; }
 .checkList legend small { color: var(--muted); font-weight: 400; }
 .choices { display: flex; flex-wrap: wrap; gap: .375rem; }
-.choices label { position: relative; display: flex; min-height: 44px; cursor: pointer; }
+.choices label { position: relative; display: flex; align-items: stretch; min-height: 44px; cursor: pointer; }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .choices span { display: inline-flex; align-items: center; gap: .375rem; padding: 0 .875rem; border: 1px solid var(--control-border); border-radius: 999px; background: var(--surface); font: 580 .875rem/1 var(--font-body); }
 .choices input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--canvas); }
@@ -100,8 +100,8 @@ dialog.check { position: fixed; inset: auto 0 0; width: 100%; max-width: 34rem; 
 .reasons button { padding-inline: .75rem; font-size: .8125rem; }
 .checkActions { display: flex; flex-wrap: wrap; gap: .5rem; padding-block: .75rem; background: var(--canvas); }
 dialog .checkActions { position: sticky; bottom: 0; margin-inline: -1.25rem; padding: .75rem 1.25rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
-.checkActions button { min-height: 52px; }
-.checkActions .save { flex: 1 1 11rem; }
+.checkActions button { flex: 1 1 auto; min-height: 52px; padding-inline: 1rem; }
+.checkActions .save { flex-grow: 4; }
 .checkActions .save:disabled { border-color: var(--ink); background: var(--ink); color: var(--on-accent); opacity: .8; }
 .slow:empty { display: none; }
 .slow { padding-bottom: .75rem; }

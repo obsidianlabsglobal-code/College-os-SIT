@@ -2,25 +2,25 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { feesPreviewAvailable } from "../lib/fees-preview";
 import { guardianHome } from "../lib/guardian";
 import { shellFacts } from "../lib/shell";
 import { tours } from "../lib/guide-content";
 import { mySuspensions } from "../lib/lifecycle";
 import { formats, viewerLocale } from "../lib/locale-format";
-import { account, scope, workspaceQuery, workspaces, type Scope } from "../lib/scope";
+import { account, scope, workspaces, type Scope } from "../lib/scope";
 import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff-join";
 import { myJoinRequests } from "../lib/student-admission";
-import { workspaceMenu } from "../lib/workspace-menu";
 import { Chrome, roleLabels } from "./chrome";
 import { FirstSteps } from "./experience/first-steps";
+import { InstallBanner } from "./experience/install-banner";
 import { Walkthrough } from "./experience/walkthrough";
 import { HomeLoading, HomeScreen } from "./home/home-screen";
 import { TeacherToday } from "./home/teacher-today";
 import { homeView } from "../lib/home";
 import { SemesterNote } from "./semester-note";
 
-// Today: one calm screen for every role. What to do now, at most five lines that need the person, then the menu's groups. Charts, reports
+// Today: one calm screen for every role. What to do now, at most five lines that need the person. Every other page
+// is in the menu and in Ask or search. Charts, reports
 // and long lists are on /overview.
 export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string }> }) {
   const user = await account();
@@ -54,19 +54,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   return <Chrome user={user} current={current}>
     {/* ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1). */}
     {(params.tour === "1" || (await shellFacts(current)).tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}
-    <Suspense fallback={<HomeLoading />}><Today user={user} current={current} college={here.name} timezone={here.timezone} alsoTeaches={also} /></Suspense>
+    <Suspense fallback={<HomeLoading />}><Today user={user} current={current} timezone={here.timezone} alsoTeaches={also} /></Suspense>
   </Chrome>;
 }
 
-type TodayProps = { user: { id: string; name: string; email: string }; current: Scope; college: string; timezone: string; alsoTeaches: boolean };
+type TodayProps = { user: { id: string; name: string; email: string }; current: Scope; timezone: string; alsoTeaches: boolean };
 /** The role's own day, streamed behind "Loading your day" so the page frame shows at once. */
-async function Today({ user, current, college, timezone, alsoTeaches }: TodayProps) {
-  const now = new Date(), query = workspaceQuery(current), day = formats(viewerLocale(), timezone).weekday(now);
+async function Today({ user, current, timezone, alsoTeaches }: TodayProps) {
+  const now = new Date(), day = formats(viewerLocale(), timezone).weekday(now);
   const view = await homeView(current, timezone, { unread: (await shellFacts(current)).unread, alsoTeaches, now });
-  return <HomeScreen role={current.role} query={query} name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}
-    groups={workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }).groups}>
+  return <HomeScreen name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}>
     {(current.role === "faculty" || current.role === "student") && <SemesterNote current={current} />}
     {current.role === "faculty" && <TeacherToday current={current} timezone={timezone} />}
-    <FirstSteps current={current} college={college} />
+    <FirstSteps current={current} />
+    <InstallBanner inline />
   </HomeScreen>;
 }

@@ -6,7 +6,8 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { menus } from "../lib/workspace-menu";
 import type { Role } from "../lib/scope";
 
-// Every role's home is one calm screen: one main thing, at most five lines that need the person, then closed groups that hold the rest.
+// Every role's home is one calm screen: one main thing, at most five lines that need the person. Every other page is in the
+// menu's closed groups. It is measured the way a person meets it: how many things there are to press, and how many words to read.
 const people: [person: string, role: Role][] = [["student", "student"], ["faculty", "faculty"], ["hod", "hod"], ["admin", "admin"], ["principal", "principal"],
   ["replacement", "transport"], ["replacement", "driver"]];
 
@@ -19,7 +20,7 @@ async function signIn(page: Page, person: string) {
 }
 
 for (const [index, [person, role]] of people.entries())
-  test(`${role} home: what to do now fits the first screen and everything else is in a few closed groups`, async ({ page }, info) => {
+  test(`${role} home: what to do now fits the first screen, little to press and little to read`, async ({ page }, info) => {
     const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
     await db.connect();
     const granted = role === "transport" || role === "driver" ? (await db.query(`INSERT INTO membership (institution_id,account_id,role)
@@ -40,12 +41,18 @@ for (const [index, [person, role]] of people.entries())
         if (await needs.count()) expect(await lines.count()).toBeLessThanOrEqual(5);
         if (await lines.count()) await expect(lines.first()).toBeInViewport();
         for (const link of await lines.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        const groups = home.getByRole("region", { name: "Everything else" }).locator("details");
-        expect(await groups.count()).toBe(menus[role].groups.length);
+        const seen = await home.evaluate(el => { const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only");
+          return { press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(shown).map(e => e.textContent!.trim()), words: (el as HTMLElement).innerText.split(/\s+/).filter(w => /\w/.test(w)).length }; });
+        console.log(`HOME ${role} ${width} press=${seen.press.length} words=${seen.words}`);
+        expect(seen.press.length, seen.press.join(" | ")).toBeLessThanOrEqual(12);
+        expect(seen.words, `${role} words`).toBeLessThanOrEqual(150);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${role} at ${width}`).toBe(width);
         await page.screenshot({ path: info.outputPath(`home-${role}-${width}.png`), fullPage: true });
 
-        // Keyboard: a group opens with Enter and its pages are finger-sized links.
+        // Everything else: the menu's own groups, closed. Keyboard: a group opens with Enter and its pages are finger-sized links.
+        if (width === 390) await page.getByRole("button", { name: "More", exact: true }).click();
+        const groups = width === 390 ? page.getByRole("dialog").getByRole("navigation", { name: "More workflows" }).locator("details") : page.locator("#workspace-navigation details");
+        await expect(groups).toHaveCount(menus[role].groups.length);
         const first = groups.first();
         await first.locator("summary").focus();
         await page.keyboard.press("Enter");

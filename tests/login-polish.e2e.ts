@@ -71,7 +71,7 @@ for (const [width, height] of sizes) {
     await page.screenshot({ path: `${evidence}/login-${width}.png`, fullPage: true });
   });
 
-  test(`install banner at ${width}: floats without moving the page, clear of the dock; Internal marks in the menu`, async ({ browser }) => {
+  test(`install banner at ${width}: the last quiet line of Today, clear of the dock and never over the page; Internal marks in the menu`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, userAgent: width === 390 ? IPHONE : undefined, extraHTTPHeaders: { "x-forwarded-for": ip() } });
     const page = await context.newPage();
     await page.goto("/login");
@@ -81,8 +81,12 @@ for (const [width, height] of sizes) {
     await expect(page.getByRole("button", { name: "Sign out", exact: true }).first()).toBeVisible();
     const banner = page.getByRole("complementary", { name: "Install College OS" });
     await expect(banner).toBeVisible();
-    const top = () => page.evaluate(() => document.querySelector("main > :not(.install-banner)")!.getBoundingClientRect().top);
+    const top = () => page.evaluate(() => document.querySelector("main > *")!.getBoundingClientRect().top);
     const before = await top();
+    // It is part of the page, so it covers nothing: every other part of Today ends above it.
+    await banner.scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    expect(await banner.evaluate(el => [...el.parentElement!.children].filter(c => c !== el).every(c => c.getBoundingClientRect().bottom <= el.getBoundingClientRect().top + 1))).toBe(true);
     const box = (await banner.boundingBox())!;
     if (width === 390) {
       const dock = (await page.locator(".nx-rail .app-sidebar").boundingBox())!;
@@ -92,6 +96,7 @@ for (const [width, height] of sizes) {
     await page.screenshot({ path: `${evidence}/install-banner-${width}.png` });
     await banner.getByRole("button", { name: "Not now" }).click();
     await expect(banner).toHaveCount(0);
+    await page.evaluate(() => scrollTo(0, 0));
     expect(await top()).toBe(before);
 
     const nav = page.getByRole("navigation", { name: "Campus workflows" });

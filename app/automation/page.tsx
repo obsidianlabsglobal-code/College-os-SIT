@@ -53,11 +53,11 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
       {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
         {alerts.quick ? "The night run does the rest: reminders, clean-up and anything left over." : "This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning."}</> : <>
-      <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
+      <strong>{overview.workerLive ? "Automatic jobs are running" : "Automatic jobs are not running"}</strong>
       {!overview.workerLive && alerts.quick ? " · That is normal here: alerts go out right after a change, and a night run does the rest."
         : overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
-        ? ` · last seen ${when.format(overview.workerSeenAt)}. New work is queued safely and runs when a worker restarts.`
-        : " · no worker has started yet. Automations are queued, not executed."}</>}
+        ? ` · last seen ${when.format(overview.workerSeenAt)}. New jobs wait in line until it starts again.`
+        : " · Nothing has run yet. New jobs wait in line until it starts."}</>}
     </p>
     <dl className="metrics" aria-label="Job health for this institution">
       <div><dt>Completed in 24 hours</dt><dd>{health.succeeded_24h}</dd></div>

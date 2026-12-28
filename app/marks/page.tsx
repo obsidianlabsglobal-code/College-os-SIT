@@ -30,7 +30,7 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   return <Chrome user={user} current={current} section="/marks">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
     <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
-    <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
+    <p className="nx-page-links"><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
       {current.role === "student" && <> <Link className="button secondary" href={`/marks/lab?${query}`}>My lab record</Link> <Link className="button secondary" href={`/results?${query}`}>My results and SGPA</Link></>}</p>
     {(current.role === "faculty" || current.role === "hod") && <section className="panel" aria-label="Attendance and marks">
       <AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={await attendanceVsMarks(current)}

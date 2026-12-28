@@ -25,7 +25,7 @@ async function shots(page: Page, name: string) {
   }
 }
 const dockLabels = (page: Page) => page.getByRole("navigation", { name: "Campus workflows" }).locator("a:visible:not(.nx-menu-action)")
-  .evaluateAll(links => links.map(link => link.querySelector("span")?.textContent ?? ""));
+  .evaluateAll(links => links.map(link => (link.querySelector(".nx-long") ?? link.querySelector("span"))?.textContent ?? ""));
 
 test("the principal posts to a class; a student there sees the unread badge, reads it, and the principal sees the reach", async ({ page }) => {
   const title = `Lab safety briefing ${randomUUID().slice(0, 6)}`;
@@ -92,6 +92,9 @@ for (const [person, dock] of Object.entries(docks)) {
     await signIn(page, person);
     const nav = page.getByRole("navigation", { name: "Campus workflows" });
     expect(await dockLabels(page)).toEqual(dock);
+    // Each place in the phone's menu bar shows one line that fits inside it (Study materials reads "Materials" there).
+    expect(await nav.locator("a:visible").evaluateAll(links => links.filter(link => { const label = link.querySelector(".nx-short") ?? link.querySelector(".nx-link-text")!, box = label.getBoundingClientRect();
+      return box.height > 20 || label.scrollWidth > link.clientWidth; }).map(link => link.textContent))).toEqual([]);
     const more = nav.getByRole("button", { name: "More", exact: true });
     await expect(more).toBeVisible();
     expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);

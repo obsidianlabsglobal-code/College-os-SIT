@@ -4,15 +4,16 @@ import type { IconName } from "../app/experience/workspace-icon";
 // The one menu of the app (28 Dec): which pages each role has, in at most six plain groups, with a short dock for the pages used every
 // day. The side menu, the phone's More sheet, the search and the groups on each home all read this file, so they can never differ.
 // It only decides what is offered. Every page checks the person's role and college again when it opens.
-type Page = { label: string; icon: IconName; hint: string };
+/** short: one word for the phone's menu bar, where the full name would not fit. */
+type Page = { label: string; short?: string; icon: IconName; hint: string };
 
 const main = {
   "/academics": { label: "My academics", icon: "grad", hint: "Attendance, marks, work and exams for each subject" },
-  "/materials": { label: "Study materials", icon: "library", hint: "Notes, slides and question papers for each subject" },
+  "/materials": { label: "Study materials", short: "Materials", icon: "library", hint: "Notes, slides and question papers for each subject" },
   "/activity-points": { label: "Activity points", icon: "award", hint: "AICTE points VTU needs for the degree" },
   "/internships": { label: "Internships and projects", icon: "briefcase", hint: "Internship, mini project and final-year project" },
   "/subjects": { label: "Class subjects", icon: "book", hint: "Subjects taught in each class" },
-  "/marks": { label: "Internal marks", icon: "chart", hint: "Internal assessment marks, subject by subject" },
+  "/marks": { label: "Internal marks", short: "Marks", icon: "chart", hint: "Internal assessment marks, subject by subject" },
   "/results": { label: "Results and SGPA", icon: "grade", hint: "Your VTU grades, SGPA and CGPA" },
   "/guardians": { label: "Guardian access", icon: "shield", hint: "What parents can see" },
   "/fees": { label: "Fees & dues", icon: "wallet", hint: "What you have paid and still owe" },
@@ -45,7 +46,7 @@ const main = {
   "/facilities": { label: "Rooms, labs and library", icon: "building", hint: "Book rooms and labs, borrow books" },
   "/outcomes": { label: "Outcomes", icon: "target", hint: "What each course should teach" },
   "/transport": { label: "Transport", icon: "bus", hint: "Your bus and pickup stop" },
-  "/approvals/students": { label: "Student approvals", icon: "usercheck", hint: "Students asking to join, waiting for a yes" },
+  "/approvals/students": { label: "Student approvals", short: "Approvals", icon: "usercheck", hint: "Students asking to join, waiting for a yes" },
   "/approvals/staff": { label: "Staff approvals", icon: "usercheck", hint: "Staff asking to join, waiting for a yes" },
   "/search": { label: "Search", icon: "search", hint: "Find a person, class or record" },
   "/learning": { label: "My learning", icon: "learn", hint: "Your goals, notes and study plan" },
@@ -61,7 +62,7 @@ const main = {
   "/accreditation": { label: "Accreditation evidence", icon: "badge", hint: "Proof for inspections" },
   "/partnerships": { label: "Industry partnerships", icon: "link", hint: "Agreements with companies" },
   "/catalog": { label: "Course catalog", icon: "library", hint: "All courses in the college" },
-  "/admin": { label: "College setup", icon: "sliders", hint: "Departments, classes, subjects and staff" },
+  "/admin": { label: "College setup", short: "Setup", icon: "sliders", hint: "Departments, classes, subjects and staff" },
   "/scholarships": { label: "Scholarships", icon: "grad", hint: "Scholarships you can apply for" },
   "/procurement": { label: "Purchase requests", icon: "cart", hint: "Ask to buy something" },
   "/budgets": { label: "Budgets and spending", icon: "pie", hint: "Money planned and spent" },

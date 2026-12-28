@@ -46,6 +46,20 @@ test.beforeAll(async () => {
   await db.query("INSERT INTO campus_resource(institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus')", [f.institution, room, `Room ${tag.slice(0, 3)}`]);
   await db.query(`INSERT INTO class_session(institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,revision,created_by,published_at)
     VALUES ($1,$2,$2,$3,$4,$5,$6,tstzrange(now()-interval '10 minutes',now()+interval '45 minutes','[)'),'published',1,$5,now())`, [f.institution, session, f.offering, f.section, faculty.id, room]);
+  // An ordinary busy day, so the homes are seen with work on them: two older classes without attendance, work due tomorrow, a notice, and
+  // people and requests waiting.
+  const { rows: [admin] } = await db.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail("admin")]);
+  const { rows: [student] } = await db.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail("student")]);
+  for (const hours of [27, 51]) { const id = randomUUID(); await db.query(`INSERT INTO class_session(institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,revision,created_by,published_at)
+    VALUES ($1,$2,$2,$3,$4,$5,$6,tstzrange(now()-make_interval(hours=>$7),now()-make_interval(hours=>$7-1),'[)'),'published',1,$5,now())`, [f.institution, id, f.offering, f.section, faculty.id, room, hours]); }
+  await db.query(`INSERT INTO assignment(institution_id,offering_id,title,description,deadline,max_marks,published_at,author_id)
+    VALUES ($1,$2,'Loops worksheet','Fictional worksheet',now()+interval '1 day',10,now(),$3)`, [f.institution, f.offering, faculty.id]);
+  await db.query("INSERT INTO notice(institution_id,author_id,author_role,title,body,published_at) VALUES ($1,$2,'admin','Library open till 8 PM this week','Fictional notice.',now())", [f.institution, admin.id]);
+  await db.query(`INSERT INTO service_request(institution_id,student_id,description,category) VALUES ($1,$2,'Fictional bonafide letter for a bank','enrollment_letter')`, [f.institution, student.id]);
+  for (const n of [1, 2]) {
+    await db.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,$2,$1||'@nexus.example.invalid',true)`, [`${tag}-join-${n}`, `Kiran Fictional ${n}`]);
+    await db.query("INSERT INTO signup_request(institution_id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,$4,1,$5,$6)", [f.institution, `${tag}-join-${n}`, `Kiran Fictional ${n}`, `4QX25ZY00${n}`, f.section, f.term]);
+  }
   await db.end();
 });
 
@@ -68,6 +82,8 @@ for (const scheme of ["dark", "light"] as const) for (const [width, height] of [
       try {
         await page.goto(at(path, role), { waitUntil: "load" });
         await shot(page, `${role}-${name}-${width}-${scheme}`);
+        if (name === "home" && scheme === "dark") console.log(`HOME ${role} ${width} ${JSON.stringify(await page.getByRole("main").evaluate((el: HTMLElement) => ({
+          press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(e => e.checkVisibility()).length, words: el.innerText.split(/\s+/).filter(w => /\w/.test(w)).length })))}`);
       } catch (error) { console.log(`SHOT-FAILED ${role}-${name}-${width} ${String(error).slice(0, 200)}`); }
     }
     if (scheme === "light") return;
@@ -77,9 +93,15 @@ for (const scheme of ["dark", "light"] as const) for (const [width, height] of [
     await page.evaluate(() => scrollTo(0, 0));
     await shot(page, `faculty-roll-${width}-dark`);
     await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: /^Save/ })).toBeEnabled();  // it stays off for a moment against double taps
     await shot(page, `faculty-roll-check-${width}-dark`);
     await signIn(page, "student");
     await page.goto(at("/", "student"));
+    if (width === 390) {
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await shot(page, "student-menu-390-dark");
+      await page.keyboard.press("Escape");
+    }
     await page.getByRole("link", { name: "Ask or search", exact: true }).click();
     await page.getByLabel("Ask or search in your own words").fill("i need bonafide certificate");
     await page.waitForTimeout(1500);
@@ -118,4 +140,17 @@ test("paint times on a slow phone", async ({ page, context }) => {
     const middle = (key: keyof (typeof runs)[number]) => runs.map(r => r[key]).sort((a, b) => a - b)[1];
     console.log(`VITALS ${role} ${name} lcp=${Math.round(middle("lcp"))}ms cls=${middle("cls").toFixed(3)} tbt=${Math.round(middle("tbt"))}ms first-visit=${Math.round(middle("kb"))}KB`);
   }
+});
+
+// Last, because it changes the day: the class is saved.
+test("picture after saving attendance", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "faculty");
+  await page.goto(at(`/attendance/take?session=${session}`, "faculty"), { waitUntil: "load" });
+  await page.getByRole("checkbox", { name: /^4,/ }).click();
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByRole("heading", { name: "Attendance saved" })).toBeVisible();
+  await shot(page, "faculty-roll-saved-390-dark");
 });

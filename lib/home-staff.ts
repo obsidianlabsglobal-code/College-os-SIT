@@ -86,7 +86,7 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
     ...room ? [item("exam", `You look after ${room.room} ${room.start <= now ? "now" : dayPhrase(room.start, now, timezone)}`, `Exam at ${clockTime(room.start, timezone)}, ${plural(room.students, "student")}`,
       `/exams/seating?${query}`)] : [],
     ...left.length ? [item("attendance", left.length === 1 ? `${left[0].course}, ${left[0].section} has no attendance` : `${left.length} more classes have no attendance`,
-      left.length === 1 ? hours(left[0]) : `The oldest is from ${dayWord(left.at(-1)!.start, now, timezone).replace(/^To/, "to")}`, left.length === 1 ? sheet(left[0]) : "#attendance-workbench")] : [],
+      left.length === 1 ? hours(left[0]) : `The oldest is from ${dayWord(left.at(-1)!.start, now, timezone).replace(/^To/, "to")}`, left.length === 1 ? sheet(left[0]) : `${rollSheetHref(scope)}&view=all`)] : [],
     ...joining ? [item("students", `${plural(joining, "student")} waiting to join`, "Check each name and USN", `/approvals/students?${query}`)] : [],
     ...workLines(work),
     ...totals.pending ? [item("grading", `${plural(totals.pending, "submission")} to check`, "Handed in and not marked yet", `/grading?${query}&status=pending`)] : [],
@@ -123,10 +123,11 @@ export async function dayPulse(scope: Scope): Promise<DayPulse | null> {
 /** "14 classes today. 9 are over, 8 with attendance taken." */
 export function pulseWords(p: DayPulse | null) {
   if (!p) return "";
-  if (p.holiday) return `Today is a holiday: ${p.holiday}`;
-  if (!p.scheduled) return "The weekly timetable is not published yet";
-  if (!p.classes) return "No classes today";
-  return `${plural(p.classes, "class", "classes")} today. ${p.held ? `${p.held} ${p.held === 1 ? "is" : "are"} over. Attendance is taken for ${p.marked}` : p.marked ? `Attendance is taken for ${p.marked}` : "None is over yet"}`;
+  if (p.holiday) return `Today is a holiday: ${p.holiday}.`;
+  if (!p.scheduled) return "The weekly timetable is not published yet.";
+  if (!p.classes) return "No classes today.";
+  const today = `${plural(p.classes, "class", "classes")} today`;
+  return p.held ? `${today}. ${p.held} ${p.held === 1 ? "is" : "are"} over, ${p.marked} with attendance taken.` : p.marked ? `${today}. Attendance is taken for ${p.marked}.` : `${today}, ${p.classes === 1 ? "not over" : "none over"} yet.`;
 }
 
 export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false }: HomeOptions = {}): Promise<HomeView | null> {

@@ -4,7 +4,6 @@ import { ThemePicker } from "./experience/theme";
 import { InstallApp } from "./experience/app-shell";
 import { AskAnywhere } from "./search/ask-anywhere";
 import { PhoneMoreSlot } from "./experience/phone-more-slot";
-import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
 import { Icon } from "./experience/workspace-icon";
 import { ForgetDraftsOnSignOut, StatusMorph, TabGlide } from "./experience/ui-kit";
@@ -35,7 +34,7 @@ export const roleLabels = {
 /** The transport module is part of every build (app/transport); search still asks. */
 export const transportBuilt = true;
 
-export async function Chrome({ user, current, section = "/", title, children, skipConsent = false }: {
+export async function Chrome({ user, current, section = "/", title, children, skipConsent = false, onAction = false }: {
   user: { id: string; name: string; email?: string };
   current: Scope | null;
   section?: PagePath;
@@ -43,6 +42,8 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   title?: string;
   children: ReactNode;
   skipConsent?: boolean;
+  /** This page is the menu's one big button (a teacher's Take attendance), so that button is the current place and no other line is. */
+  onAction?: boolean;
 }) {
   // A college that requires the privacy notice shows it before any workspace page. Read together with the menu's own facts
   // (lib/shell.ts, one round trip); the redirect still happens before anything renders.
@@ -60,7 +61,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   // answers 404 for them), so their menus leave it out.
   const menu = current ? workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }) : null;
   const badges: Partial<Record<PagePath, number>> = { "/notices": unread, "/approvals/students": studentsWaiting, "/approvals/staff": staffWaiting };
-  const link = ({ path, href, label, icon, hint }: MenuItem) => ({ href, label, icon, hint, active: path === section,
+  const link = ({ path, href, label, short, icon, hint }: MenuItem) => ({ href, label, short, icon, hint, active: path === section && !onAction,
     badge: badges[path], badgeLabel: path.startsWith("/approvals/") ? "waiting" : undefined });
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const colleges = new Set(options.map(option => option.id)).size;
@@ -73,7 +74,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
       {current && menu && <WorkspaceNavigation role={roleLabels[current.role]}
-        action={current.role === "faculty" ? { href: `/attendance?institution=${current.institution}`, label: "Take attendance", hint: "Mark who is present in your class" } : undefined}
+        action={current.role === "faculty" ? { href: `/attendance?institution=${current.institution}`, label: "Take attendance", hint: "Mark who is present in your class", active: onAction } : undefined}
         dock={menu.dock.map(link)} groups={menu.groups.map(g => ({ name: g.name, items: g.items.map(link) }))} />}
       <div className="nx-account">
         <PhoneMoreSlot>
@@ -123,7 +124,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
         })}
       </nav>}
       <ForgetDraftsOnSignOut /><StatusMorph /><TabGlide />
-      <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
+      <main className="app-main" id="main" tabIndex={-1}>{children}</main>
     </div>
   </div>;
 }
