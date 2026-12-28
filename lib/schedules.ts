@@ -35,6 +35,22 @@ const drained = (batch: (pool: Pool, until: number) => Promise<number>, size: nu
   return sum;
 };
 
+/** The next 7 days' bus trips of every college that has weekly services and left automatic trips on, by the function behind the
+ * office's own button (db/999_…_070). Live trips only, so nothing is made while the server's live switch is off. One college at
+ * a time in its own transaction: if one fails the others still get their trips, and the run is marked as failed. */
+const weekTrips: Handler = async (pool, until) => {
+  if (process.env.NEXUS_TRANSPORT_LIVE_ENABLED !== "true") return 0;
+  const { rows } = await pool.query<{ college: string }>("SELECT c AS college FROM public.transport_automatic_colleges() c");
+  let made = 0, failed = 0;
+  for (const { college } of rows) {
+    if (Date.now() >= until) { failed++; continue; }
+    try { made += (await pool.query<{ made: number }>("SELECT public.transport_make_trips_nightly($1) AS made", [college])).rows[0]!.made; }
+    catch (error) { failed++; console.error("Automatic bus trips failed for one college", { code: (error as { code?: string })?.code ?? "unknown" }); }
+  }
+  if (failed) throw new Error("transport_trips_incomplete");
+  return made;
+};
+
 export const scheduleHandlers: Record<string, Handler> = {
   retention: async pool => Object.values(await runRetention(pool)).reduce((sum, count) => sum + count, 0),
   // ID-009: the same hourly run ends scheduled access and lifts suspensions whose end date has come.
@@ -49,6 +65,7 @@ export const scheduleHandlers: Record<string, Handler> = {
   "library-reminders": scan("library_reminder_scan"),
   // Old bus positions, and driver documents that expire in 7 or 30 days (db/460, db/069): nothing else runs them on free hosting.
   "transport-upkeep": inOrder(drained(scan("transport_position_purge"), 5_000), scan("transport_driver_enqueue_reminders")),
+  "transport-trips": weekTrips,
 };
 
 /** AI-013: run each due recurring schedule once, longest waiting first. The claim moves next_run_at forward in the same

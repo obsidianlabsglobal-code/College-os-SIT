@@ -61,7 +61,7 @@ test("due schedules run once per interval across concurrent workers, as the work
 });
 
 test("the real retention and access-end schedules run from the table and show in the Automation Centre", async () => {
-  await owner.query("UPDATE worker_schedule SET next_run_at=clock_timestamp() WHERE key IN ('retention','scheduled-ends','attendance-shortage','fee-due-reminders','library-reminders','transport-upkeep')");
+  await owner.query("UPDATE worker_schedule SET next_run_at=clock_timestamp() WHERE key IN ('retention','scheduled-ends','attendance-shortage','fee-due-reminders','library-reminders','transport-trips','transport-upkeep')");
   const ran = await runSchedules(worker);
   assert.equal(typeof ran.retention, "number");
   assert.equal(typeof ran["scheduled-ends"], "number");
@@ -69,10 +69,11 @@ test("the real retention and access-end schedules run from the table and show in
   assert.equal(typeof ran["fee-due-reminders"], "number");
   assert.equal(typeof ran["library-reminders"], "number");
   assert.equal(typeof ran["transport-upkeep"], "number");
+  assert.equal(typeof ran["transport-trips"], "number");
   const overview = await automationOverview(as("admin", "admin"));
   assert.deepEqual(overview!.schedules.filter(s => !s.key.startsWith("test-")).map(s => [s.key, s.last_outcome, s.every_minutes]),
     [["attendance-shortage", "succeeded", 60], ["fee-due-reminders", "succeeded", 60], ["library-reminders", "succeeded", 60], ["retention", "succeeded", 60],
-      ["scheduled-ends", "succeeded", 60], ["transport-upkeep", "succeeded", 60]]);
+      ["scheduled-ends", "succeeded", 60], ["transport-trips", "succeeded", 60], ["transport-upkeep", "succeeded", 60]]);
 });
 
 test("an admin cancels a running job; the worker is fenced and never re-claims it; others are denied", async () => {

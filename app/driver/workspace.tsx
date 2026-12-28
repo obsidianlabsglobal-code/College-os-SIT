@@ -92,6 +92,7 @@ export function DriverConsole(){
   const [reachNote,setReachNote]=useState<{stop:string;kind:"offline"|"unavailable"}|null>(null);
   const [records,showRecords]=useState<Awaited<ReturnType<typeof driverOwnRecords>>|null>(null);
   const [today,setToday]=useState<DriverTodayTrip[]|null>(null);
+  const [holiday,setHoliday]=useState<string|null>(null);
   const [voiceUnavailable,setVoiceUnavailable]=useState(false);
   const [checksDone,updateChecks]=useState<Record<string,boolean>>({});
   const sosTimer=useRef<ReturnType<typeof setTimeout>|null>(null), syncLock=useRef(false), queueTag=useRef("");
@@ -171,7 +172,7 @@ export function DriverConsole(){
       const r=await fetch(endpoint+"?today=1",{cache:"no-store"});
       if(!r.ok)return;
       const data=await r.json();
-      if(Array.isArray(data?.trips))setToday(data.trips);
+      if(Array.isArray(data?.trips)){setToday(data.trips);setHoliday(typeof data.holiday==="string"?data.holiday:null);}
     }catch{/* keep the last list */}
   },[]);
   useEffect(()=>{
@@ -413,7 +414,7 @@ export function DriverConsole(){
     {enrolled&&view===null&&<section><h2>{tx("ಚಾಲಕರ ಪ್ರವೇಶ","Driver sign-in")}</h2><form onSubmit={e=>void submitSession(e,"unlock","pin")}>
       <label>{tx("ನಾಲ್ಕು ಅಂಕಿಯ PIN","Four-digit PIN")}<input type="password" name="pin" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} required autoComplete="off"/></label>
       <button className="driver-action" disabled={busy}>{icon("➜")} {tx("ಪ್ರವೇಶಿಸಿ","Unlock")}</button></form></section>}
-    {view&&!trip&&<section><h2>{tx("ಇಂದು","Today")}</h2><p>{tx("ನಿಮ್ಮ ಬಸ್‌ಗೆ ಯಾವುದೇ ಸೇವೆ ನಿಗದಿಯಾಗಿಲ್ಲ.","No assigned duty for this bus today.")}</p></section>}
+    {view&&!trip&&<section><h2>{tx("ಇಂದು","Today")}</h2><p>{holiday?tx(`ಇಂದು ಬಸ್ ಇಲ್ಲ: ${holiday}`,`No buses today: ${holiday}`):tx("ನಿಮ್ಮ ಬಸ್‌ಗೆ ಯಾವುದೇ ಸೇವೆ ನಿಗದಿಯಾಗಿಲ್ಲ.","No assigned duty for this bus today.")}</p></section>}
     {trip&&<>
       <section className="driver-duty driver-home" aria-label={tx("ಇಂದಿನ ಸೇವೆ","Today’s duty")}>
         <p className="driver-kicker">{active?tx("ಪ್ರಯಾಣ ನಡೆಯುತ್ತಿದೆ","On trip"):tx("ಇಂದಿನ ಸೇವೆ","Today’s duty")}</p>
@@ -490,7 +491,7 @@ export function DriverConsole(){
       <h2 id="driver-trips-title">{both("ಇಂದಿನ ಪ್ರಯಾಣಗಳು","Today’s trips")}</h2>
       {todayList.length?<ol className="driver-today">{todayList.map(t=><li key={t.id} data-state={t.state} data-current={t.id===trip?.id||undefined}>
         <time dateTime={t.departure}>{time(t.departure)}</time><span><strong>{t.route}</strong><small>{tripState(t)}</small></span></li>)}</ol>
-        :<p>{tx("ಇಂದು ಯಾವುದೇ ಪ್ರಯಾಣ ಇಲ್ಲ.","No trips today.")}</p>}
+        :<p>{holiday?tx(`ಇಂದು ಬಸ್ ಇಲ್ಲ: ${holiday}`,`No buses today: ${holiday}`):tx("ಇಂದು ಯಾವುದೇ ಪ್ರಯಾಣ ಇಲ್ಲ.","No trips today.")}</p>}
       {active&&trip&&<><h3>{tx("ನಿಲ್ದಾಣಗಳು","Stops")}</h3><ol className="driver-stops">{trip.stops.map((stop,i)=><li key={i} data-next={stop===next}>
         <span className="driver-stop-icon" aria-hidden="true">{stop.passed?"✓":stop===next?"➜":"·"}</span>
         <span><strong>{stop.label}</strong> <small>{stop.passed?tx("ದಾಟಿದೆ","Passed"):stop===next?tx("ಮುಂದಿನದು","Next"):tx("ಮುಂದೆ","Later")}</small></span>

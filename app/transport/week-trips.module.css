@@ -1,0 +1,21 @@
+/* Trips for the next 7 days (28 Dec): one status line, one tile per day in the state's colour with the state in words. */
+.status { margin: 0; padding: .75rem .875rem; border-radius: var(--radius-panel); background: var(--mint-tint); color: var(--ink); box-shadow: inset 3px 0 0 var(--mint-strong); }
+.status[data-attention] { background: var(--apricot-tint); box-shadow: inset 3px 0 0 var(--apricot-strong); }
+.days { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.days li { --fam: var(--border-strong); display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .125rem .75rem; align-items: baseline; min-block-size: 44px; padding: .625rem .75rem;
+  border-radius: 12px; background: var(--sunken); border: 1px solid var(--border); border-block-start: 3px solid var(--fam); color: var(--ink); font-size: .875rem; overflow-wrap: anywhere; }
+.days li[data-state="made"] { --fam: var(--mint-strong); }
+.days li[data-state="holiday"] { --fam: var(--lavender-strong); }
+.days li[data-state="check"] { --fam: var(--apricot-strong); }
+.days li[data-state="missing"] { --fam: var(--rose-strong); }
+.days small { grid-column: 2; color: var(--muted); font-size: .8125rem; }
+.day { font-weight: 600; }
+.offer { display: grid; gap: .5rem; padding: .875rem; border-radius: var(--radius-panel); background: var(--sunken); border: 1px solid var(--apricot-strong); overflow-wrap: anywhere; }
+.offer h3, .offer p, .switch p { margin: 0; }
+.switch { display: grid; gap: .75rem; padding-block-start: 1rem; border-block-start: 1px solid var(--border); }
+@media (min-width: 60rem) {
+  .days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .days li { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .days small { grid-column: 1; }
+  .switch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}

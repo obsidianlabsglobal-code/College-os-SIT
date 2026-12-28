@@ -154,6 +154,31 @@ export async function fanOutBusNotice(c: Q, { tenant, trip, incident, sequence, 
   return deliver(c, tenant, event, "bus", incident, items);
 }
 
+/**
+ * One message to everyone who rides these routes, however many trips it is about: students who chose a stop there, everyone on
+ * the bus list of their buses, and the linked parents. For the office's own press about a holiday (week-trips.ts); making a
+ * trip never calls it. Returns the phone messages to wake after commit.
+ */
+export async function tellRoutesOfHoliday(c: Q, { tenant, event, entity, routes, text }: { tenant: string; event: string; entity: string; routes: readonly string[]; text: NoticeText }) {
+  const riders = (await c.query<BusRider>(`SELECT account,kind,name,NULL AS stop,NULL AS "routeStop",bus,COALESCE(p.notice_language,'en') AS locale,
+      COALESCE(p.phone_alerts,true) AS phone,true AS reminders FROM (
+      SELECT x.student_id AS account,'student' AS kind,u.name,r.label AS bus FROM transport_route_choice x JOIN "user" u ON u.id=x.student_id
+        JOIN transport_route r ON (r.institution_id,r.id)=(x.institution_id,x.route_id)
+        WHERE x.institution_id=$1 AND x.route_id=ANY($2::uuid[]) AND ${accountInActiveDepartmentSql("x.student_id")}
+      UNION ALL
+      SELECT br.account_id,br.kind,u.name,b.code FROM transport_bus b JOIN transport_bus_rider br ON (br.institution_id,br.bus_id)=(b.institution_id,b.id)
+          AND br.active AND br.account_id IS NOT NULL JOIN "user" u ON u.id=br.account_id
+        WHERE b.institution_id=$1 AND (b.route_id=ANY($2::uuid[]) OR b.return_route_id=ANY($2::uuid[]))
+    ) y LEFT JOIN transport_rider_preference p ON y.kind='student' AND (p.institution_id,p.student_id)=($1::uuid,y.account)
+    WHERE EXISTS (${transportMemberSql("y.account", "y.kind")}) ORDER BY account,bus`, [tenant, routes])).rows;
+  const recipients = busRecipients(riders, await parentsOf(c, tenant, [...new Set(riders.filter(r => r.kind === "student").map(r => r.account))]));
+  return deliver(c, tenant, event, "bus", entity, recipients.map((r): Outgoing => {
+    const words = r.role === "student" && r.rider.locale === "kn" ? text.kn : text.en;
+    return { recipient: r, title: r.role === "guardian" ? `${firstName(r.rider.name)}'s bus: ${words.title}` : words.title, body: words.body,
+      phone: r.role !== "student" || r.rider.phone };
+  }));
+}
+
 export type RemovedStop = { account: string; name: string; bus: string; stop: string };
 /**
  * Tells everyone who lost their stop to a new bus list, once each and in the app only, inside the import's transaction, and

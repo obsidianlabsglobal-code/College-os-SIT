@@ -21,6 +21,7 @@ import { submitEtaFeedback } from "../../lib/transport/feedback";
 import { changeDisruption } from "../../lib/transport/disruptions";
 import { saveTransportPreferences } from "../../lib/transport/pickup-alerts";
 import { changeTransportTrip } from "../../lib/transport/trips";
+import { changeWeekTrips, noBusDays, tripDays } from "../../lib/transport/week-trips";
 import { issueTransportDevice, purgeTransportHistory, publishFictionalTransportPosition, revokeTransportDevice } from "../../lib/transport/telemetry";
 import type { ActionState } from "./workflow";
 
@@ -130,7 +131,15 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
     if (operation==="create-week-trips"){
       const made=Number(await changeTransportTrip(s,{operation}));
       revalidatePath("/transport");
-      return {message:made?`${made} trip${made===1?"":"s"} added for the next 7 days.`:"Every scheduled trip for the next 7 days already exists."};
+      const skipped=(await noBusDays(s.institution)).map(d=>`${tripDays([d.day])}: ${d.title}`);
+      return {message:(made?`${made} trip${made===1?"":"s"} added for the next 7 days.`:"Every scheduled trip for the next 7 days already exists.")
+        +(skipped.length?` No trips on holidays. ${skipped.join(", ")}.`:"")};
+    }
+    if (operation==="automatic-trips" || operation==="cancel-holiday-trips" || operation==="tell-buses-back"){
+      const touched=await changeWeekTrips(s,Object.fromEntries(form));
+      revalidatePath("/transport");
+      return {message:operation==="automatic-trips"?form.get("on")==="true"?"Automatic trips are on.":"Automatic trips are off."
+        :operation==="cancel-holiday-trips"?`${touched} trip${touched===1?"":"s"} cancelled. Riders were told.`:"Riders were told that the buses run."};
     }
     if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip"){
       await changeTransportTrip(s,{...Object.fromEntries(form),driver:form.get("driver")||undefined});

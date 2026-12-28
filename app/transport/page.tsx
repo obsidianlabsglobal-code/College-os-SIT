@@ -30,6 +30,8 @@ import { studentTimeline } from "../../lib/transport/student-timeline";
 import { officeTripList, studentActiveTrip } from "../../lib/transport/trips";
 import { transportDevices } from "../../lib/transport/telemetry";
 import { OfficeOperations } from "./operations";
+import { WeekTrips } from "./week-trips";
+import { noBusDays, noBusToday, weekPlan, type NoBusDay } from "../../lib/transport/week-trips";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
@@ -50,6 +52,12 @@ async function busView(param?:string):Promise<"stops"|"map">{
 
 const day=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const routeName=(r:TransportRoute)=>r.label;
+const collegeDay=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
+/** A holiday on which no bus runs, said first: "No buses today: Christmas". */
+function NoBusesToday({days}:{days:readonly NoBusDay[]}){
+  const title=noBusToday(days,collegeDay());
+  return title?<p className="panel" role="status"><strong>No buses today: {title}</strong></p>:null;
+}
 const h=(name:string,value:string|number)=><input type="hidden" name={name} value={value} />;
 
 export default async function Transport({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -71,13 +79,13 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <CommandCentre scope={s}/>
   </Chrome>;
   if(s.role==="faculty") {
-    const [assigned,bus,choices,removed]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s),myStopRemoved(s)]);
-    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices} removed={removed} view={await busView(p.view)}
+    const [assigned,bus,choices,removed,noBuses]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s),myStopRemoved(s),noBusDays(s.institution)]);
+    return <Chrome user={user} current={s} section="/transport"><NoBusesToday days={noBuses}/><YourBus scope={s} data={bus} choices={choices} removed={removed} view={await busView(p.view)}
       base={`/transport?${workspaceQuery(s)}`} publicKey={await pushPublicKey()}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();
   const office=s.role==="transport";
-  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList,removed]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s),office?false:myStopRemoved(s)]);
+  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList,removed,noBuses,plan]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s),office?false:myStopRemoved(s),noBusDays(s.institution),weekPlan(s)]);
   // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
   // Live times join only when the bus runs as a published route and the student's active trip is on that route.
   const view=await busView(p.view), publicKey=office?null:await pushPublicKey();
@@ -114,11 +122,13 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
+    {!office && <NoBusesToday days={noBuses}/>}
     {yourBus(timeline&&!firstRun?"#bus-map-heading":null)}
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
     {catalog && <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
     {catalog && office && <p className="row"><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link>
       <Link className="button secondary" href={`/transport/buses?${workspaceQuery(s)}`}>Bus list</Link></p>}
+    {catalog && plan && <WeekTrips current={s} plan={plan} skipped={noBuses} today={collegeDay()}/>}
     {catalog && office && <CommandCentre scope={s}/>}
     {catalog && office && <OfficePasses scope={s}/>}
     {catalog && office && <FleetTable scope={s}/>}
@@ -156,7 +166,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} IST (scheduled)</p>}
       {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
-    {!office && !firstRun && selected && stop && <RiderSchedule scope={s}/>}
+    {!office && !firstRun && selected && stop && <RiderSchedule scope={s} noBuses={noBuses}/>}
     {catalog && !office && !firstRun && <RiderRoute scope={s}/>}
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
       <h2 id="demo-pass">Fictional bus pass</h2>

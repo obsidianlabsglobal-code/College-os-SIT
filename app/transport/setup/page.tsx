@@ -77,7 +77,7 @@ export default async function TransportSetup({ searchParams }: { searchParams: P
       </ActionForm>
     </details> : <p className="meta">{ops.drivers.length ? "Add a bus first." : "Drivers need no email: the bus phone unlocks with their PIN."}</p>,
     trips: status.live && status.expectedTrips > 0 ? <ActionForm action={transportAction} context={s} operation="create-week-trips" label="Create trips for the next 7 days">
-      <p className="meta">Adds a live trip for every weekly service from today to the next 7 days, with each bus phone’s main driver. Existing trips are kept.</p>
+      <p className="meta">Adds the missing trips of your weekly services now, each with the bus’s main driver. Holidays in the college calendar are left out. Trips that exist stay as they are.</p>
     </ActionForm> : null,
     boarding: catalog.vehicles.length ? <>
       <details><summary>Issue a boarding screen credential</summary>
@@ -96,7 +96,7 @@ export default async function TransportSetup({ searchParams }: { searchParams: P
     <section className={`panel stack ${styles.summary}`} aria-labelledby="setup-progress">
       <h2 id="setup-progress">{done} of {steps.length} steps done</h2>
       <div className={styles.bar} aria-hidden="true">{steps.map(x => <span key={x.key} data-done={x.done} />)}</div>
-      <p className="meta">{done === steps.length ? "Every step has records. Keep the timetable and trips up to date each week." :
+      <p className="meta">{done === steps.length ? "Every step has records. Keep the timetable up to date." :
         `Next: ${steps.find(x => !x.done)!.title.toLowerCase()}.`}</p>
     </section>
     <ol className={styles.checklist} aria-label="Setup steps">
