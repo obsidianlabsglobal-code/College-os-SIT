@@ -21,12 +21,12 @@ import { caseWork, myWork, type WorkItem } from "./work";
 
 // The homes of everyone who works for the college. What waits comes from the functions behind the pages that own it (lib/work.ts, the
 // grading queue, the transport office), so a line here can never show something its page would not. Several of one kind are one line.
-export type HomeOptions = { /** Unread notices, or the read that is on its way. */ unread?: number | Promise<number>; alsoTeaches?: boolean; now?: Date };
+export type HomeOptions = { /** Unread notices, or the read that is on its way. */ unread?: number | Promise<number>; alsoTeaches?: boolean; now?: Date; /** Every line, not only the first few: what a teacher's "See the rest" opens. */ all?: boolean };
 
 const localDate = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 const item = (key: string, what: string, why: string, href: string, tone: HomeTone = "attention", when = ""): HomeItem => ({ key, what, why, when, tone, at: null, href });
 const notices = (unread: number, query: string) => unread ? [item("notices", plural(unread, "new notice"), "From the college", `/notices?${query}`, "info")] : [];
-const cut = (items: HomeItem[], href: string) => ({ items: items.slice(0, LIST), more: items.length > LIST ? { count: items.length - LIST, href } : null });
+const cut = (items: HomeItem[], href: string, lines = LIST) => ({ items: items.slice(0, lines), more: items.length > lines ? { count: items.length - lines, href } : null });
 
 // ---- One line for each kind of work ----
 
@@ -65,13 +65,15 @@ export const ownClass = (scope: Scope, c: { substitute_id: string | null }) => !
 /** Every class of this teacher that started in the last seven days, marked or not; the home and its attendance section read it once. */
 export const teacherWeek = cache((scope: Scope, today: string) => facultyAttendanceWork(scope, today));
 
-export async function teacherHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: HomeOptions = {}): Promise<HomeView | null> {
+/** Between two classes there is time for three; "See the rest" opens this page with all of them. New notices are the badge on Notices, which stands at the same thumb. */
+const TEACHER_LINES = 3;
+export async function teacherHome(scope: Scope, timezone: string, { now = new Date(), all = false }: HomeOptions = {}): Promise<HomeView | null> {
   if (scope.role !== "faculty") return null;
   const query = workspaceQuery(scope), today = localDate(now, timezone);
   const missing: string[] = [];
-  const [week, next, days, totals, work, joining, rooms, news] = await Promise.all([teacherWeek(scope, today), nextClass(scope), orMissing("home.day", teacherDays(scope, today), [], missing, "your classes today"),
+  const [week, next, days, totals, work, joining, rooms] = await Promise.all([teacherWeek(scope, today), nextClass(scope), orMissing("home.day", teacherDays(scope, today), [], missing, "your classes today"),
     orMissing<{ pending: number; awaiting: number }>("home.marking", evaluationTotals(scope), { pending: 0, awaiting: 0 }, missing, "work to mark"), myWork(scope, query, missing),
-    orMissing("home.joining", pendingStudentCount(scope), 0, missing, "students waiting to join"), orMissing("home.exam-duty", myRooms(scope), [], missing, "your exam duty"), unread]);
+    orMissing("home.joining", pendingStudentCount(scope), 0, missing, "students waiting to join"), orMissing("home.exam-duty", myRooms(scope), [], missing, "your exam duty")]);
   const waiting = week.filter(c => c.state === "published" && ownClass(scope, c)), sheet = (c: { id: string }) => rollSheetHref(scope, c.id),
     page = (c: { id: string; start: Date }) => `/timetable?${query}&day=${localDate(c.start, timezone)}&view=day&session=${c.id}#class-details`;
   // A class waiting from today is the main thing (the one on now first); an older one only when no class is coming up today.
@@ -79,25 +81,24 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
   const later = next && next.start > now ? next : undefined, soon = later && daysAway(later.start, now, timezone) === 0;
   const mark = fresh ?? (soon ? undefined : waiting[0]);
   const hours = (c: { start: Date; finish: Date }) => `${dayWord(c.start, now, timezone)}, ${clockTime(c.start, timezone)} to ${clockTime(c.finish, timezone)}`;
-  const timetable = { label: "My timetable", href: `/timetable?${query}` }, after = later ? `Next: ${later.course}, ${later.section}, ${dayPhrase(later.start, now, timezone)} at ${clockTime(later.start, timezone)}` : undefined;
+  const after = later ? `Next: ${later.course}, ${later.section}, ${dayPhrase(later.start, now, timezone)} at ${clockTime(later.start, timezone)}` : undefined;
   const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, subject: mark.course, detail: `${hours(mark)} · ${mark.room}`, note: after,
-      action: { label: "Take attendance", href: sheet(mark) }, second: timetable }
+      action: { label: "Take attendance", href: sheet(mark) } }
     : next ? { eyebrow: next.start <= now ? "Class now" : "Next class", live: next.start <= now, title: `${next.course}, ${next.section}`, subject: next.course, detail: `${hours(next)} · ${next.room}`,
-      note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: page(next) }, second: timetable }
-    : { eyebrow: "Next class", title: "No classes coming up", detail: "Your classes show here once the weekly timetable is published. Taught a class that is not listed? Record it below.", action: timetable };
+      note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: page(next) } }
+    : { eyebrow: "Next class", title: "No classes coming up", detail: "Your classes show here once the weekly timetable is published. Taught a class that is not listed? Record it below.", action: { label: "My timetable", href: `/timetable?${query}` } };
   const left = waiting.filter(c => c !== mark), room = rooms.find(r => r.finish > now && daysAway(r.start, now, timezone) <= 3);
   const items = [
     ...room ? [item("exam", `You look after ${room.room} ${room.start <= now ? "now" : dayPhrase(room.start, now, timezone)}`, `Exam at ${clockTime(room.start, timezone)}, ${plural(room.students, "student")}`,
       `/exams/seating?${query}`)] : [],
     ...left.length ? [item("attendance", left.length === 1 ? `${left[0].course}, ${left[0].section} has no attendance` : `${left.length} more classes have no attendance`,
-      left.length === 1 ? hours(left[0]) : `The oldest is from ${dayWord(left.at(-1)!.start, now, timezone).replace(/^To/, "to")}`, left.length === 1 ? sheet(left[0]) : `${rollSheetHref(scope)}&view=all`)] : [],
+      left.length === 1 ? hours(left[0]) : `Oldest: ${dayWord(left.at(-1)!.start, now, timezone)}`, left.length === 1 ? sheet(left[0]) : `${rollSheetHref(scope)}&view=all`)] : [],
     ...joining ? [item("students", `${plural(joining, "student")} waiting to join`, "Check each name and USN", `/approvals/students?${query}`)] : [],
     ...workLines(work),
-    ...totals.pending ? [item("grading", `${plural(totals.pending, "submission")} to check`, "Handed in and not marked yet", `/grading?${query}&status=pending`)] : [],
-    ...totals.awaiting ? [item("feedback", `${plural(totals.awaiting, "result")} not sent yet`, "You marked them. Students see marks after you publish", `/grading?${query}&status=awaiting`)] : [],
-    ...notices(news, query),
+    ...totals.pending ? [item("grading", `${plural(totals.pending, "submission")} to check`, "Not marked yet", `/grading?${query}&status=pending`)] : [],
+    ...totals.awaiting ? [item("feedback", `${plural(totals.awaiting, "result")} not sent yet`, "Students see marks after you publish", `/grading?${query}&status=awaiting`)] : [],
   ];
-  return { main, missing, day: dayLine(days, now, timezone), ...cut(items, `/work?${query}`), calm: "Nothing else needs you. Attendance, marking and approvals show here when they do." };
+  return { main, missing, day: dayLine(days, now, timezone), ...cut(items, `/?${query}&all=1#home-needs`, all ? items.length : TEACHER_LINES), calm: "Nothing else needs you." };
 }
 
 // ---- Department head, college office, principal ----

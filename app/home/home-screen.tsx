@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { HomeItem } from "../../lib/home-prompts";
-import type { HomeView } from "../../lib/home-view";
+import type { HomeFact, HomeView } from "../../lib/home-view";
 import { Icon, type IconName } from "../experience/workspace-icon";
 import { areaOf, subjectHue } from "../../lib/areas";
 import type { PagePath } from "../../lib/workspace-menu";
@@ -22,11 +22,20 @@ export function HomeList({ items }: { items: readonly HomeItem[] }) {
   return <ol className={styles.list}>{items.map(item => <li key={item.key} data-tone={item.tone}>
     <Link href={item.href}>
       <span className={styles.mark} data-area={areaOfLink(item.href)}><Icon name={icons[item.key.split(":")[0]] ?? "inbox"} size={18} /></span>
-      <span className={styles.text}><strong>{item.what}</strong><span className={styles.why}>{item.why}</span></span>
+      <span className={styles.text}><strong>{item.what}</strong>{item.why && <span className={styles.why}>{item.why}</span>}</span>
       {item.when && <span className={`${tag[item.tone]} ${styles.when}`}>{item.when}</span>}
       <Icon name="chevron" size={18} />
     </Link>
   </li>)}</ol>;
+}
+
+const factIcon: Record<HomeFact["key"], IconName> = { bus: "bus", fees: "wallet", mark: "grade", request: "send" };
+/** A student's own facts as one quiet strip: two by two on a phone, side by side on a laptop. The answer is large, what it is about stands under it. */
+function HomeFacts({ facts }: { facts: readonly HomeFact[] }) {
+  return <ul className={styles.facts} aria-label="Also yours">{facts.map(f => <li key={f.key}><Link href={f.href} data-soon={f.soon || undefined}>
+    <span className={styles.mark} data-area={areaOfLink(f.href)}><Icon name={factIcon[f.key]} size={18} /></span>
+    <span className={styles.text}>{(f.key === "mark" || f.key === "request") && <span className="sr-only">{f.key === "mark" ? "Latest mark: " : "Your last request: "}</span>}<strong>{f.value}</strong><span className={styles.why}>{f.what}</span></span>
+  </Link></li>)}</ul>;
 }
 
 const verdictIcon = { ok: "check", warn: "alert", plain: "chart" } as const;
@@ -34,7 +43,7 @@ const verdictIcon = { ok: "check", warn: "alert", plain: "chart" } as const;
 /** Every role's home: one main thing with the line (or the figures) of the day, a short list of what needs the person, and nothing twice: every
  * other page is in the menu and in Ask or search. `children` is a role's own work that belongs right under the list (a teacher's attendance, the first steps of someone new). */
 export function HomeScreen({ name, date, view, children }: { name: string; date: string; view: HomeView; children?: ReactNode }) {
-  const { main, items, more, day, figures, bus } = view, numbers = Boolean(figures?.length);
+  const { main, items, more, day, figures, facts } = view, numbers = Boolean(figures?.length);
   return <div className={styles.home}>
     <header className={styles.head}>
       <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}.</> : "Welcome back."}</h1>
@@ -56,17 +65,13 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
         </p>}
         {day ? <DayLine line={day} /> : figures && numbers && <DayFigures figures={figures} title={view.figuresTitle} />}
       </section>
-      {bus && <Link className={styles.bus} href={bus.href}>
-        <span className={styles.mark} data-area="bus"><Icon name="bus" size={18} /></span>
-        <span className={styles.text}><strong>{bus.what}</strong><span className={styles.time}>{bus.when}</span></span>
-        <Icon name="chevron" size={18} />
-      </Link>}
       {Boolean(items.length || view.calm || view.missing?.length) && <section className={styles.needs} aria-labelledby="home-needs">
         <h2 id="home-needs">What needs you</h2>
         {items.length ? <HomeList items={items} /> : view.calm && !view.missing?.length && <p className={styles.calm}><Icon name="check" size={20} />{view.calm}</p>}
         {more && <Link className={styles.more} href={more.href}>See the rest</Link>}
         {view.missing && <PartMissing what={view.missing} />}
       </section>}
+      {Boolean(facts?.length) && <HomeFacts facts={facts!} />}
     </div>
     {children}
   </div>;

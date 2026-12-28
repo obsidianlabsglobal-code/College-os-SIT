@@ -96,8 +96,8 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) test(`a class 
     expect(await fx.counts(fx.sessions[0])).toEqual({ present: 57, absent: 3, late: 0 });
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`roll-saved-${width}.png`) });
-    // One tap to the next class that waits.
-    await page.getByRole("link", { name: /^Next class: Introduction to Programming/ }).click();
+    // One tap to the next class that waits. It is over, so it is not called the next class.
+    await page.getByRole("link", { name: /^Still to take: Introduction to Programming/ }).click();
     await expect(page).toHaveURL(new RegExp(`session=${fx.sessions[1]}`));
     await expect(sheet.getByText("60 present, 0 absent", { exact: true })).toBeVisible();
     // Everyone present still needs the check: a double tap on Review does not save.

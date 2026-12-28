@@ -36,7 +36,7 @@ export async function FirstSteps({ current }: { current: Scope }) {
     { title: "Post a notice", detail: "Reach the whole college, one class or the people using one building.", href: `/notices?${query}`, action: "Notices" },
   ];
   return <section aria-label="Start here"><details className={styles.held}>
-    <summary>New here? Your first three steps</summary>
+    <summary>New here? First steps</summary>
     <ol className="first-steps-list">{steps.map((step, n) => <li key={step.title}>
       <span className="first-steps-n" aria-hidden="true">{n + 1}</span>
       <div><strong>{step.title}</strong><p className="meta">{step.detail}</p></div>

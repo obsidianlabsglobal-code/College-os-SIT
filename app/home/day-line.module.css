@@ -18,7 +18,7 @@
 
 /* A phone: the strip without words. The names are for people who listen; the class of the moment and the next one stand above in full. */
 @media (max-width: 63.99rem) {
-  .day[data-one] { display: none; }
+  .day[data-one], .hours [data-words="laptop"] { display: none; }
   .name, .at { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 

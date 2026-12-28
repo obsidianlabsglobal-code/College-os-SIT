@@ -45,9 +45,10 @@ export function dayLine(classes: readonly DayClass[], now: Date, timeZone: strin
     blocks.push({ id: c.id, course: c.course, ...c.section ? { section: c.section } : {}, at: clockTime(from, timeZone).slice(0, -3), minutes: Math.round((to - from) / MINUTE),
       state: to <= time ? "over" : away === 0 && from <= time ? "now" : "next", from: place(from), wide: Math.round((place(to) - place(from)) * 100) / 100 });
   }
-  // Four hours at most, so a phone has room for them and a laptop stays quiet: each class says its own time there.
+  // Four hours at most, so a laptop stays quiet: each class says its own time there. The first and the last say morning or afternoon; between
+  // them the number is enough, and a phone shows only those two.
   const step = Math.ceil(span / 3), hours: DayHour[] = [];
-  for (let h = start; h <= end; h += step) hours.push({ label: `${h % 12 || 12} ${h % 24 < 12 ? "AM" : "PM"}`, at: Math.round((h - start) / span * 100_00) / 100 });
+  for (let h = start; h <= end; h += step) hours.push({ label: `${h % 12 || 12}${h > start && h + step <= end ? "" : h % 24 < 12 ? " AM" : " PM"}`, at: Math.round((h - start) / span * 100_00) / 100 });
   const at = place(time);
   return { label: dayWord(first.start, now, timeZone), blocks, hours, now: away === 0 && at >= 0 && at < 100 ? { at, left: Math.round((midnight + end * HOUR - time) / 1000) } : null };
 }

@@ -34,7 +34,7 @@ export async function HodAttendance({ current, timezone }: { current: Scope; tim
     <h2 id="hod-attendance-title">Department attendance</h2>
     <p className="meta">From recorded classes in your departments. Each subject is measured against the college minimum unless it has its own target.</p>
     <dl className="metrics" aria-label="Attendance summary">
-      <div><dt>Students below minimum</dt><dd>{students}</dd></div>
+      <div><dt>Students below the minimum in a subject</dt><dd>{students}</dd></div>
       <div><dt>Subject shortages</dt><dd>{data.shortage.length}</dd></div>
       <div><dt>Classes not marked today</dt><dd>{pending}</dd></div>
     </dl>

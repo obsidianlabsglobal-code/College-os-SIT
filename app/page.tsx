@@ -22,10 +22,10 @@ import { SemesterNote } from "./semester-note";
 // The first page sits beside the layout that holds the "… · College OS" pattern, so it writes its title in full.
 export const metadata = { title: { absolute: "Today · College OS" } };
 
-// Today: one calm screen for every role. What to do now, at most five lines that need the person. Every other page
+// Today: one calm screen for every role. What to do now, a few lines that need the person. Every other page
 // is in the menu and in Ask or search. Charts, reports
 // and long lists are on /overview.
-export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string; all?: string }> }) {
   const [user, params, jar] = await Promise.all([account(), searchParams, cookies()]);
   const preferred = new URLSearchParams(jar.get("nexus_workspace")?.value);
   const [options] = await Promise.all([workspaces(user.id), expectScope(params.institution ?? preferred.get("institution"), params.role ?? preferred.get("role"))]);
@@ -60,7 +60,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const note = (current.role === "faculty" || current.role === "student") && Part({ name: "home.semester", what: "the dates of your semester", load: () => SemesterNote({ current }) });
   const attendance = current.role === "faculty" && Part({ name: "home.take-attendance", what: "the classes that wait for attendance", load: () => TeacherToday({ current, timezone: here.timezone }) });
   const steps = Part({ name: "home.first-steps", what: "your first steps", load: () => FirstSteps({ current }) });
-  const [view, { tour }] = await Promise.all([homeView(current, here.timezone, { unread: facts.then(f => f.unread), alsoTeaches: also, now }), facts, pendingStudentCount(current).catch(() => 0), pendingStaffCount(current).catch(() => 0)]);
+  const [view, { tour }] = await Promise.all([homeView(current, here.timezone, { unread: facts.then(f => f.unread), alsoTeaches: also, now, all: params.all === "1" }), facts, pendingStudentCount(current).catch(() => 0), pendingStaffCount(current).catch(() => 0)]);
   return <Chrome user={user} current={current}>
     {/* ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1). */}
     {(params.tour === "1" || tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}

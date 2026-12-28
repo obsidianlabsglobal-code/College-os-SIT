@@ -155,8 +155,8 @@ test("student: a prompt says what My academics says, from the student's own mark
     await lesson(id.maths, 10, 40);
     const other = (await studentHome(who("asha"), tz))!;
     assert.deepEqual([other.main.title, other.main.verdict], ["Fictional Maths", { text: "No attendance marked yet", tone: "plain" }], "nothing is invented");
-    assert.match(other.prompts[0].what, /^You can't miss Fictional Signals (today|tomorrow)$/);
-    assert.equal(other.prompts[0].why, "One miss takes you to 80.9%. The exam needs 85%");
+    assert.match(other.items[0].what, /^You can't miss Fictional Signals (today|tomorrow)$/);
+    assert.equal(other.items[0].why, "One miss takes you to 80.9%");
     // A lower minimum of the college's own turns the same record into room to miss.
     await q("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,2,75,$2)", [i, who("mira").account]);
     await q("DELETE FROM class_session WHERE institution_id=$1 AND offering_id=$2", [i, id.maths]);
@@ -300,12 +300,14 @@ test("a student who joins today is not told that work closed before they came is
     const joined = await overdue(), groups = groupByDue(await studentAssignmentSummaries(who("asha")), new Date());
     assert.deepEqual(joined.late, ["Fictional closed after"], "what closed after they came is still theirs");
     assert.deepEqual(groups.before.map(a => a.title), ["Fictional closed long ago"], "it can still be read");
-    assert.ok(joined.home.includes("Fictional closed after") && !joined.home.some(x => /2 assignments|long ago/.test(x)), joined.home.join());
+    assert.ok(joined.home.length === 1 && /^Fictional open is due (today|tonight|tomorrow|on \w+)$/.test(joined.home[0]), joined.home.join());
+    await q("DELETE FROM assignment WHERE institution_id=$1 AND title='Fictional open'", [i]);
+    assert.deepEqual((await overdue()).home, ["Fictional closed after is overdue"], "said once nothing else is left to do");
   }, ["DELETE FROM signup_request WHERE institution_id=$1", "DELETE FROM assignment WHERE institution_id=$1"]);
 });
 
 test("the bus stands on home all day, from the college's list or from a chosen route stop, and then says the next day", async () => {
-  const desk = who("bus"), bus = randomUUID(), stop = randomUUID(), second = randomUUID(), line = async () => (await studentHome(who("asha"), tz))!.bus;
+  const desk = who("bus"), bus = randomUUID(), stop = randomUUID(), second = randomUUID(), line = async () => (await studentHome(who("asha"), tz))!.facts!.find(f => f.key === "bus") ?? null;
   const soon = new Date(Date.now() + 2 * 3_600_000), gone = new Date(Date.now() - 2 * 3_600_000), wall = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
   assert.equal(await line(), null, "no stop, no line");
   try {
@@ -314,8 +316,8 @@ test("the bus stands on home all day, from the college's list or from a chosen r
     await q("INSERT INTO transport_bus_stop (institution_id,id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,$3,1,'Fern Square',$4)", [i, stop, bus, wall(soon)]);
     await q("INSERT INTO transport_bus_rider (institution_id,bus_id,stop_id,name,kind,account_id,source) VALUES ($1,$2,$3,'Fictional asha','student',$4,'self')", [i, bus, stop, who("asha").account]);
     const listed = (await line())!, rider = (await riderStop(who("asha")))!;
-    assert.deepEqual([listed.what, rider.from, rider.bus], ["Bus from Fern Square", "list", "F1"]);
-    assert.ok(rider.next!.at > new Date() && clockTime(rider.next!.at, tz) === clockTime(soon, tz) && listed.when.endsWith(clockTime(soon, tz)));
+    assert.deepEqual([listed.what.replace(/ (tomorrow|\w+day)/, ""), rider.from, rider.bus], ["Bus from Fern Square", "list", "F1"]);
+    assert.ok(rider.next!.at > new Date() && clockTime(rider.next!.at, tz) === clockTime(soon, tz) && listed.value === clockTime(soon, tz));
     // Its time today is over: the next day's, never yesterday's and never a Sunday.
     await q("UPDATE transport_bus_stop SET pickup_time=$2 WHERE id=$1", [stop, wall(gone)]);
     const later = (await riderStop(who("asha")))!.next!, dayOf = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
@@ -325,7 +327,7 @@ test("the bus stands on home all day, from the college's list or from a chosen r
     assert.ok((await riderStop(who("asha")))!.next!.at > later.at);
     await q("DELETE FROM calendar_entry WHERE institution_id=$1", [i]);
     await q("UPDATE transport_bus_stop SET pickup_time=NULL WHERE id=$1", [stop]);
-    assert.deepEqual(await line(), { what: "Bus from Fern Square", when: "No time set yet", href: listed.href });
+    assert.deepEqual(await line(), { key: "bus", what: "Bus from Fern Square", value: "No time set yet", href: listed.href });
     await q("DELETE FROM transport_bus_rider WHERE institution_id=$1", [i]);
     assert.equal(await line(), null);
     // A stop picked on a published route: the same line, and My academics says the same stop and time.
@@ -333,13 +335,13 @@ test("the bus stands on home all day, from the college's list or from a chosen r
     await changeTransportCatalog(desk, { operation: "publish-stops", route, expected: 0, stops: [{ label: "Depot", offset: 0, lat: 12.29, lon: 76.59 }, { label: "Cedar Gate", offset: 5, lat: 12.3, lon: 76.6 }, { label: "College", offset: 25, lat: 12.31, lon: 76.61 }] });
     const { rows: [picked] } = await q("SELECT stop_id FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND label='Cedar Gate'", [i, route]);
     await changeTransportCatalog(who("asha"), { operation: "student-choice", route, stop: picked.stop_id });
-    assert.equal((await line())!.when, "No time set yet");
+    assert.equal((await line())!.value, "No time set yet");
     const vehicle = await changeTransportCatalog(desk, { operation: "create-vehicle", title: "Bus 5", seats: 30, capacity: 35 }), leaves = new Date(Date.now() + 3 * 86_400_000);
     const weekday = new Date(`${new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(leaves)}T00:00:00Z`).getUTCDay() || 7;
     await changeTransportCatalog(desk, { operation: "create-schedule", route, vehicle, weekday, departure: "07:20" });
     const route5 = (await line())!, facts = (await studentFacts(who("asha"), tz)).find(x => x.key === "bus")!;
-    assert.equal(route5.what, "Bus from Cedar Gate");
-    assert.match(route5.when, /, 7:25 AM$/);
+    assert.match(route5.what, /^Bus \w+day from Cedar Gate$/);
+    assert.equal(route5.value, "7:25 AM");
     assert.deepEqual([facts.value, facts.detail], ["Cedar Gate, 7:25 AM", "Fictional route 5, planned time"]);
     // The office retires the only weekly service. A trip that is already made still runs and is still said; cancelled with it, no bus is promised,
     // also not from the time on the college's list.
@@ -347,15 +349,15 @@ test("the bus stands on home all day, from the college's list or from a chosen r
     await q(`INSERT INTO transport_trip (institution_id,schedule_id,route_id,revision,vehicle_id,service_on,scheduled_departure_at,mode,state,created_by)
       VALUES ($1,$2,$3,1,$4,$5::date,$6,'live','scheduled',$7)`, [i, weekly.id, route, vehicle, at.slice(0, 10), at, desk.account]);
     await retireService(desk, { schedule: weekly.id, trips: "keep" });
-    assert.equal((await line())!.when, route5.when, "the trip already made");
+    assert.equal((await line())!.value, route5.value, "the trip already made");
     await q("UPDATE transport_trip SET state='cancelled',ended_at=now() WHERE institution_id=$1 AND schedule_id=$2", [i, weekly.id]);
-    assert.equal((await line())!.when, "No time set yet");
+    assert.equal((await line())!.value, "No time set yet");
     await q("INSERT INTO transport_bus (institution_id,id,code,area,route_id) VALUES ($1,$2,'F2','Fictional area',$3)", [i, second, route]);
     await q("INSERT INTO transport_bus_stop (institution_id,id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,$2,1,'Fern Square','07:30')", [i, second]);
     await q("INSERT INTO transport_bus_rider (institution_id,bus_id,stop_id,name,kind,account_id,source) VALUES ($1,$2,$2,'Fictional asha','student',$3,'self')", [i, second, who("asha").account]);
-    assert.deepEqual(await line(), { what: "Bus from Fern Square", when: "No time set yet", href: listed.href });
+    assert.deepEqual(await line(), { key: "bus", what: "Bus from Fern Square", value: "No time set yet", href: listed.href });
     await q("UPDATE transport_trip SET state='scheduled',ended_at=NULL WHERE institution_id=$1 AND schedule_id=$2", [i, weekly.id]);
-    assert.match((await line())!.when, /, 7:30 AM$/);
+    assert.equal((await line())!.value, "7:30 AM");
     assert.equal(await riderStop(who("left")), null, "a student who left");
     assert.equal(await riderStop(who("asha", "student", elsewhere)), null, "another college");
   } finally {

@@ -70,9 +70,9 @@ test("what needs me on Today, then every subject on My academics", async ({ page
       await expect(card.getByRole("heading", { name: "What needs you" })).toBeVisible();
       const due = card.getByRole("listitem").filter({ hasText: titles.due });
       await expect(due).toBeVisible();
-      // Past its deadline and still on Today, with what to do about it. Never more than five lines.
-      await expect(card.getByRole("listitem").filter({ hasText: /ask your teacher|talk to your teachers/i }).first()).toBeVisible();
-      expect(await card.getByRole("listitem").count()).toBeLessThanOrEqual(5);
+      // Work that is closed takes no line while something can still be done; My academics below lists it.
+      await expect(card.getByText(/overdue|talk to your teacher/i)).toHaveCount(0);
+      expect(await card.getByRole("listitem").count()).toBeLessThanOrEqual(2);
       for (const link of await card.getByRole("listitem").getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
       await fits("today");
 

@@ -2,20 +2,21 @@ import type { AttendancePlan } from "./attendance-insights";
 import { attendancePercentage, attendanceStand, classesNeeded, classesSpare, termPlan } from "./attendance-math";
 import type { MySeat } from "./exam-seating";
 import { inRoom } from "./exam-room";
-import { studentActions, type ActionSources, type StudentAction } from "./student-actions";
+import { studentActions, WORK_DAYS, type ActionSources, type StudentAction } from "./student-actions";
 import { clockTime, dateFormat } from "./time-format";
 
 // The student's home list: what to do before they ask. A pure function over records the page already read; no AI service, no score.
 // Every figure comes from the function that owns it (lib/attendance-math.ts for attendance, lib/exam-seating.ts for the seat), so nothing
-// here can disagree with the page an item opens (tests/home-prompts.test.ts). The bus has its own line (lib/home-bus.ts), and whether the
-// next class can be missed is said on its card (missWords), so neither is repeated here.
+// here can disagree with the page an item opens (tests/home-prompts.test.ts). Whether the next class can be missed is said on its card
+// (missWords); the bus, money, the latest mark and the last request are facts below the list (lib/home-facts.ts). None of them is repeated here.
 //
-// Order. First at most three prompts, by the moment they are about, earliest first: a changed class, a class the student can't miss, work
-// due today or tomorrow, an exam within three days. At most two of them are about attendance, so a student who is
-// below in every subject still sees tonight's deadline. Then everything else in the order of "What needs you" (lib/student-actions.ts),
-// with several of one kind put into one line. A student sees two lines and "See the rest"; overdue work and other bad news is never left
-// to the rest. The homes of the people who work here have five (LIST).
-export const PROMPTS = 3, STUDENT_LINES = 2, LIST = 5, EXAM_SOON_DAYS = 3;
+// Two lines, by "can the student act on it, and how soon":
+//   1. today's changed classes, always and as one line
+//   2. the next thing to hand in or exam to write
+//   3. what is left, by the moment it is about: more work and exams, tomorrow's changes, classes they can't miss, then what has no date
+// Work that is closed has nothing left to act on, so it is said only on a day with nothing else (My academics always lists it).
+// The homes of the people who work here have more lines (LIST).
+export const STUDENT_LINES = 2, LIST = 5, EXAM_SOON_DAYS = 3;
 
 export type HomeTone = "danger" | "attention" | "info" | "neutral";
 /** One line of a home: what it is, why it matters, when (in words), and the one page it opens. */
@@ -34,6 +35,7 @@ const DAY = 86_400_000;
 const localDay = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 /** Whole college days from `now` to `at`: 0 today, 1 tomorrow. */
 export const daysAway = (at: Date, now: Date, timeZone: string) => Math.round((Date.parse(localDay(at, timeZone)) - Date.parse(localDay(now, timeZone))) / DAY);
+const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** "today", "tomorrow", "on Friday", or "on 14 Jan" beyond a week. */
 export function dayPhrase(at: Date, now: Date, timeZone: string) {
   const days = daysAway(at, now, timeZone);
@@ -50,10 +52,11 @@ export const heldClasses = (classes: readonly ComingClass[], now: Date) =>
  * the college saved). The number is the one My academics and the ask box give: how many of the classes left this term can be missed, or how
  * many in a row while the term's timetable is not published to its end. No class counted yet: just that, no figure. Null when there is
  * nothing to say: a settled list, or no class left. A class whose attendance is saved is in the figures, so the words are then about the next one.
- * The number says what it takes for granted: that the student attends the rest, and how many classes are over but not marked yet. A class
- * inside an approved exception never raises it, because an absence there is not counted.
+ * The number says what it takes for granted: that the student attends the rest, and how many classes are over but not marked yet (`brief`, on
+ * home, leaves the first to My academics: missing no more than that is attending the rest). A class inside an approved exception never raises it, because an
+ * absence there is not counted.
  */
-export function missWords(p: AttendancePlan | undefined, c: { live: boolean; marked?: boolean }): { text: string; tone: "ok" | "warn" | "plain" } | null {
+export function missWords(p: AttendancePlan | undefined, c: { live: boolean; marked?: boolean; brief?: boolean }): { text: string; tone: "ok" | "warn" | "plain" } | null {
   if (!p || p.frozen) return null;
   if (!p.counted) return { text: "No attendance marked yet", tone: "plain" };
   const { present, counted, minimum } = p, percent = attendancePercentage(present, counted);
@@ -67,8 +70,8 @@ export function missWords(p: AttendancePlan | undefined, c: { live: boolean; mar
   const spare = left === null ? classesSpare(present, counted, minimum) : termPlan(present, counted, Math.max(0, left - (p.excused_ahead ?? 0)), minimum).miss;
   // Nothing missed yet, but too few classes held for a miss to be free.
   if (!spare) return { text: `Missing ${it} takes you to ${attendancePercentage(present, counted + 1)}%`, tone: "warn" };
-  const unmarked = p.unmarked ? `. ${p.unmarked === 1 ? "1 class is" : `${p.unmarked} classes are`} not marked yet` : "";
-  return { text: `You can miss ${spare} more${left === null ? "" : " this term if you attend the rest"}${unmarked}`, tone: "ok" };
+  const unmarked = !p.unmarked ? "" : c.brief ? `, ${p.unmarked} not marked yet` : `. ${p.unmarked === 1 ? "1 class is" : `${p.unmarked} classes are`} not marked yet`;
+  return { text: `You can miss ${spare} more${left === null ? "" : c.brief ? "" : " this term if you attend the rest"}${unmarked}`, tone: "ok" };
 }
 
 /** The same for a list of subjects, where the figure stands beside it: what to do from now on. */
@@ -90,26 +93,27 @@ function attendancePrompts({ now, timezone, query, plans, classes, said }: HomeS
     const once = p.offering_id === said;
     const at = coming?.start ?? null, percent = attendancePercentage(p.present, p.counted);
     const item = { key: `attendance:${p.offering_id}`, tone: "attention" as const, at, href: `/academics?${query}#subject-${p.offering_id}`,
-      when: at ? `Next class ${dayPhrase(at, now, timezone)}, ${clockTime(at, timezone)}` : "No class is scheduled" };
+      when: at ? `${capital(dayPhrase(at, now, timezone).replace(/^on /, ""))}, ${clockTime(at, timezone)}` : "No class is scheduled" };
     if (stand === "edge") return once ? [] : [{ ...item, when: at ? clockTime(at, timezone) : item.when, what: at ? `You can't miss ${p.course} ${dayPhrase(at, now, timezone)}` : `You can't miss the next ${p.course} class`,
-      why: `One miss takes you to ${attendancePercentage(p.present, p.counted + 1)}%. The exam needs ${p.minimum}%` }];
+      why: `One miss takes you to ${attendancePercentage(p.present, p.counted + 1)}%` }];
     if (stand !== "below" || p.status === "eligible") return [];
     const needed = classesNeeded(p.present, p.counted, p.minimum);
     if (needed !== null && (p.remaining === null || needed <= p.remaining)) return [{ ...item,
       what: needed === 1 ? `Attend the next ${p.course} class` : `Attend the next ${needed} ${p.course} classes`,
-      why: `${percent}% now. The exam needs ${p.minimum}%` }];
+      why: `${percent}% now, ${p.minimum}% needed` }];
     return [{ ...item, tone: "danger", what: `${p.course} attendance needs help`, why: p.can_ask_condonation ? "Ask for condonation" : "Talk to your teacher", when: `${percent}% now`,
       href: p.can_ask_condonation ? `/eligibility?${query}` : item.href }];
   });
 }
 
+/** Work to hand in within the week; with none, the next one however far, because "what is due next" is asked every day. */
 function workPrompts({ now, timezone, query, assignments }: HomeSources): HomeItem[] {
-  return assignments.flatMap((a): HomeItem[] => {
+  const open = assignments.filter(a => !a.submitted && !a.result_published_at && a.accepting && a.deadline > now).sort((a, b) => +a.deadline - +b.deadline || (a.id < b.id ? -1 : 1));
+  return open.filter((a, n) => !n || a.deadline.getTime() - now.getTime() <= WORK_DAYS * DAY).map((a): HomeItem => {
     const days = daysAway(a.deadline, now, timezone);
-    if (a.submitted || a.result_published_at || !a.accepting || a.deadline <= now || days > 1) return [];
     const time = clockTime(a.deadline, timezone), hour = Number(dateFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: timezone }).format(a.deadline));
-    return [{ key: `work:${a.id}`, what: `${a.title} is due ${days ? "tomorrow" : hour >= 18 ? "tonight" : "today"}`, why: a.course,
-      when: `By ${time}`, tone: "attention", at: a.deadline, href: `/assignments/${a.id}?${query}` }];
+    return { key: `work:${a.id}`, what: `${a.title} is due ${days || hour < 18 ? dayPhrase(a.deadline, now, timezone) : "tonight"}`, why: a.course,
+      when: `By ${time}`, tone: days < 2 ? "attention" : "neutral", at: a.deadline, href: `/assignments/${a.id}?${query}` };
   });
 }
 
@@ -129,42 +133,39 @@ function examPrompts({ now, timezone, query, exams, seats, saidExam }: HomeSourc
 
 const order = ["class", "exam", "attendance", "work"];
 const kind = (item: { key: string }) => item.key.split(":")[0];
-const earliest = (a: HomeItem, b: HomeItem) => (a.at?.getTime() ?? Infinity) - (b.at?.getTime() ?? Infinity) || order.indexOf(kind(a)) - order.indexOf(kind(b)) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+const earliest = (a: Pick<HomeItem, "key" | "at">, b: Pick<HomeItem, "key" | "at">) => (a.at?.getTime() ?? Infinity) - (b.at?.getTime() ?? Infinity) || order.indexOf(kind(a)) - order.indexOf(kind(b)) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 // (Infinity - Infinity is NaN, which is falsy, so two undated items fall through to their kind and key.)
 
-const asItem = ({ band, ...a }: StudentAction): HomeItem => ({ ...a, tone: band === "overdue" ? "danger" : band === "reply" || band === "feedback" ? "info" : "attention" });
+/** The date of something sent back is when it came, not when it is due: it stands after what has a time. */
+const asItem = ({ band, ...a }: StudentAction): HomeItem => ({ ...a, at: band === "reply" ? null : a.at, tone: band === "reply" ? "info" : "attention" });
 
-/** At most three prompts, most urgent first. */
-export function studentPrompts(sources: HomeSources, changed: readonly HomeItem[] = []): HomeItem[] {
-  let attendance = 0;
-  return [...changed, ...attendancePrompts(sources), ...workPrompts(sources), ...examPrompts(sources)].sort(earliest)
-    .filter(item => kind(item) !== "attendance" || ++attendance <= PROMPTS - 1).slice(0, PROMPTS);
+/** What the student can still do about classes, work and exams, soonest first. */
+export const studentPrompts = (sources: HomeSources): HomeItem[] => [...attendancePrompts(sources), ...workPrompts(sources), ...examPrompts(sources)].sort(earliest);
+
+/** The changed classes of one day as one line: what changed and which, however many. */
+function changeLine({ now, timezone, query, changes }: HomeSources, away: number): HomeItem[] {
+  const day = changes.filter(c => daysAway(c.start, now, timezone) === away).sort((a, b) => a.start.getTime() - b.start.getTime() || (a.id < b.id ? -1 : 1)), [c] = day;
+  if (!c) return [];
+  const off = day.filter(x => x.change === "cancelled").length, names = [...new Set(day.map(x => x.course))], page = `/timetable?${query}&day=${localDay(c.start, timezone)}&view=day`;
+  const what = day.length > 1 ? [off && `${off} classes cancelled`.replace(/^1 classes/, "1 class"), off < day.length && `${day.length - off} ${off ? "" : "classes "}changed`].filter(Boolean).join(", ")
+    : `${c.course} class ${off ? "cancelled" : c.change === "time" ? `is now at ${clockTime(c.start, timezone)}` : c.change === "room" ? `moved to ${c.room}` : "changed"}`;
+  return [{ key: `class:${c.id}`, what, why: day.length > 1 ? names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(", ") : "", when: away ? "Tomorrow" : "Today", tone: "attention", at: c.start,
+    href: `${page}${day.length > 1 ? "#class-schedule" : `&session=${c.id}#class-details`}` }];
 }
 
-/** Several of one kind as one line, in the first one's place, so five lines are enough. */
-function together(items: readonly StudentAction[], query: string): HomeItem[] {
-  const lines: Partial<Record<StudentAction["band"], (n: number) => Pick<HomeItem, "what" | "why" | "href">>> = {
-    overdue: n => ({ what: `${n} assignments overdue`, why: "Closed. Talk to your teachers", href: `/assignments?${query}#todo-overdue` }),
-    attendance: n => ({ what: `${n} more subjects need your attendance`, why: "Below the minimum, or one missed class away from it", href: `/academics?${query}#subjects` }),
-    feedback: n => ({ what: `${n} marked assignments are back`, why: "Your teachers returned them with marks", href: `/history?${query}` }),
-  };
-  const done = new Set<string>();
-  return items.flatMap(item => {
-    const same = items.filter(i => i.band === item.band), line = lines[item.band];
-    if (!line || same.length < 2) return [asItem(item)];
-    if (done.has(item.band)) return [];
-    done.add(item.band);
-    return [{ ...asItem(item), key: `${item.band}:all`, when: "", at: null, ...line(same.length) }];
-  });
-}
-
-/** The list on the student's home: prompts first, then the rest of what needs them, two lines in all. `rest` is what is left out. */
-export function studentHomeList(sources: HomeSources, extra: readonly HomeItem[] = []) {
-  const next = heldClasses(sources.classes, sources.now).filter(c => c.start > sources.now);
-  const actions = studentActions({ ...sources, next }).filter(a => a.key !== `attendance:${sources.said}` && a.key !== `exam:${sources.saidExam}`), changed = actions.filter(a => a.key.startsWith("class:"));
-  const prompts = studentPrompts(sources, changed.map(asItem)), covered = new Set(prompts.map(p => p.key));
-  const all = [...prompts, ...together(actions.filter(a => !covered.has(a.key)), sources.query), ...extra];
-  const items = all.slice(0, STUDENT_LINES), bad = all.find(item => item.tone === "danger");
-  if (bad && !items.includes(bad)) items[STUDENT_LINES - 1] = bad;
-  return { prompts, items, rest: all.filter(item => !items.includes(item)) };
+/** The list on the student's home, two lines in all. `rest` is what is left out: the last line then says how many more there are and opens them all. */
+export function studentHomeList(sources: HomeSources) {
+  const { now, query } = sources, prompts = studentPrompts(sources), covered = new Set(prompts.map(p => p.key));
+  // Changed classes have their own line, a marked assignment is the latest mark below the list, and what the main card says is not said twice.
+  const actions = studentActions({ ...sources, next: heldClasses(sources.classes, now).filter(c => c.start > now) })
+    .filter(a => !covered.has(a.key) && !a.key.startsWith("class:") && a.band !== "feedback" && a.key !== `attendance:${sources.said}` && a.key !== `exam:${sources.saidExam}`);
+  const today = changeLine(sources, 0), open = [...changeLine(sources, 1), ...prompts, ...actions.filter(a => a.band !== "overdue").map(asItem)].sort(earliest);
+  const due = open.find(item => item.at && ["work", "exam"].includes(kind(item)));
+  let all = [...today, ...due ? [due] : [], ...open.filter(item => item !== due)];
+  const closed = actions.filter(a => a.band === "overdue");
+  if (!all.length && closed.length) all = [{ key: "overdue:all", at: null, href: closed.length > 1 ? `/assignments?${query}#todo-overdue` : closed[0].href, tone: "danger", why: "Closed. Talk to your teacher",
+    what: closed.length > 1 ? `${closed.length} assignments overdue` : `${closed[0].what} is overdue`, when: closed.length > 1 ? "" : closed[0].when }];
+  const shown = all.slice(0, STUDENT_LINES), rest = all.slice(STUDENT_LINES), items = today.length ? shown : shown.sort(earliest);
+  if (rest.length) items.push({ ...items.pop()!, why: `and ${rest.length} more`, href: `/academics?${query}#needs-you` });
+  return { items, rest };
 }

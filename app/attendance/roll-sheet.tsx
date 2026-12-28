@@ -23,7 +23,7 @@ export type RollSheetProps = {
   /** "Circuits · Section A" and "Mon 28 Dec, 10:00": repeated on the check step, so the wrong class is noticed. */
   title: string; when: string;
   /** The next class that waits for attendance, offered after saving. */
-  next: { href: string; label: string; more: number } | null;
+  next: { href: string; /** "Next class: ", or that it is over and still has no attendance. */ lead: string; label: string; more: number } | null;
   /** Class details (bus delays, the class message) and the teacher's home. */
   detailsHref?: string; homeHref: string; selfHref: string;
   headingLevel?: 2 | 3;
@@ -70,7 +70,7 @@ function Saved({ answer, next, detailsHref, homeHref, selfHref, title, headingLe
       {answer.already && <p className="meta">It was already saved with these same marks. Nothing was saved twice.</p>}
     </div>
     <div className={styles.savedLinks}>
-      {next ? <Link className={`button nx-main ${styles.next}`} href={next.href}><span>Next class: </span><span>{next.label}</span><Icon name="arrow" size={20} /></Link> : <Link className="button" href={homeHref}>Back to Today</Link>}
+      {next ? <Link className={`button nx-main ${styles.next}`} href={next.href}><span>{next.lead}</span><span>{next.label}</span><Icon name="arrow" size={20} /></Link> : <Link className="button" href={homeHref}>Back to Today</Link>}
       <a className="button secondary" href={selfHref} onClick={event => { event.preventDefault(); onCorrect(); }}>Correct a mark</a>
       {detailsHref && <Link className="button secondary" href={detailsHref}>Class details</Link>}
     </div>
