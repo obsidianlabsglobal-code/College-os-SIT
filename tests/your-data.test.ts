@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { copyPage, dataCopy, parts } from "../lib/data-copy";
+import { preferences } from "../lib/preferences";
 import { answerDeletion, askDeletion, deletionRequests, keptRecords, myDeletionRequests, openChoices, privacyContact, setPrivacyContact, takeBack, withdrawDeletion } from "../lib/your-data";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -51,9 +52,15 @@ test("the copy holds my rows, not a classmate's, no unpublished mark and no othe
   assert.equal((await owner.query("SELECT 1 FROM audit_event WHERE action='privacy.data_copied' AND actor_id=$1", [mine.account])).rowCount, 2, "each copy is recorded");
 });
 
-test("choices: nothing is listed until given, each is listed once given, and one press takes it back", async () => {
+test("choices: only what is on is listed, each is listed once given, and one press takes it back", async () => {
   const scope = who.student, key = [f.institution, scope.account];
-  assert.deepEqual((await openChoices(scope)).map(choice => choice.key).filter(name => ["discoverable", "profile", "invites", "alerts"].includes(name)), []);
+  // Other files save this student's settings on the same database: start as a student who never opened Settings.
+  await owner.query("DELETE FROM account_preference WHERE institution_id=$1 AND account_id=$2", key);
+  const listed = async () => (await openChoices(scope)).map(choice => choice.key).filter(name => ["discoverable", "profile", "invites", "alerts"].includes(name));
+  assert.deepEqual(await listed(), ["discoverable"], "study groups show the name until the student says no, so the page says so");
+  await takeBack(scope, "discoverable");
+  assert.deepEqual(await listed(), [], "nothing else is listed until given");
+  assert.equal((await preferences(scope)).discoverable, false, "study groups and Settings read the same answer");
   await owner.query("INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,true) ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=true", key);
   await owner.query("INSERT INTO student_profile (institution_id,student_id,visibility) VALUES ($1,$2,'teachers') ON CONFLICT (institution_id,student_id) DO UPDATE SET visibility='teachers'", key);
   await owner.query("INSERT INTO research_team_opt_in (institution_id,student_id) VALUES ($1,$2)", key);

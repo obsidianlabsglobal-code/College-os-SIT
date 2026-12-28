@@ -31,13 +31,14 @@ export const keptRecords: { what: string; why: string; long: string; for?: Scope
 // ---- Choices that can be taken back --------------------------------------------------------------------------------------
 export type Choice = { key: string; title: string; detail: string };
 
-/** Every optional permission the person has given at this college and not taken back. One button each takes it back. */
+/** Every optional permission that is on for the person at this college: given by them, or on from the start. One button each takes it back. */
 export async function openChoices(scope: Scope): Promise<Choice[]> {
   const student = scope.role === "student";
   const { rows: [row] } = await db.query<{ alerts: boolean; discoverable: boolean; visibility: string | null; invites: boolean; mentor: boolean; sport: string[];
     pilots: string[]; parents: { id: string; purpose: string; until: string }[]; passports: { id: string; purpose: string; until: string }[]; buses: { id: string; day: string }[] }>(`SELECT
       EXISTS (SELECT 1 FROM push_subscription WHERE institution_id=$1 AND account_id=$2) AS alerts,
-      coalesce((SELECT discoverable FROM account_preference WHERE institution_id=$1 AND account_id=$2),false) AS discoverable,
+      -- On until the student switches it off, exactly as study groups read it (lib/student-life.ts).
+      coalesce((SELECT discoverable FROM account_preference WHERE institution_id=$1 AND account_id=$2),true) AS discoverable,
       (SELECT visibility FROM student_profile WHERE institution_id=$1 AND student_id=$2) AS visibility,
       EXISTS (SELECT 1 FROM research_team_opt_in WHERE institution_id=$1 AND student_id=$2) AS invites,
       EXISTS (SELECT 1 FROM mentor_listing WHERE institution_id=$1 AND faculty_id=$2 AND state<>'withdrawn') AS mentor,
@@ -72,7 +73,8 @@ export async function takeBack(scope: Scope, raw: unknown) {
     await audit(client, scope, scope.institution, action, undefined, scope.account);
   });
   if (kind === "alerts") return removePushSubscriptions(scope);
-  if (kind === "discoverable") return own("UPDATE account_preference SET discoverable=false,updated_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND discoverable", "privacy.discovery_off");
+  if (kind === "discoverable") return own(`INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,false)
+    ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=false,updated_at=clock_timestamp() WHERE account_preference.discoverable`, "privacy.discovery_off");
   if (kind === "profile") return own("UPDATE student_profile SET visibility='private',updated_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND visibility<>'private'", "privacy.profile_private");
   if (kind === "sport") return own("UPDATE sport_player_profile SET visible=false,updated_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND visible", "privacy.sport_hidden");
   if (kind === "invites") return setResearchInvitePreference(scope, false);

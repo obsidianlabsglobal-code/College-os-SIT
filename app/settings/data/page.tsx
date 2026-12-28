@@ -44,7 +44,7 @@ export default async function YourData({ searchParams }: { searchParams: Promise
       {choices.length ? <ul className="items">{choices.map(choice => <li key={choice.key} className="stack">
         <strong>{choice.title}</strong><span>{choice.detail}</span>
         <ActionForm action={yourDataAction} context={current} operation="take-back" label="Take this back" secondary><input type="hidden" name="choice" value={choice.key} /></ActionForm>
-      </li>)}</ul> : <p className="empty-state">You have not switched on anything optional.</p>}
+      </li>)}</ul> : <p className="empty-state">Nothing optional is on.</p>}
     </section>
     <section className="panel stack" aria-labelledby="wrong-title">
       <h2 id="wrong-title">Something is wrong</h2>
