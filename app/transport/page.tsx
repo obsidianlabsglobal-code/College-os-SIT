@@ -32,7 +32,7 @@ import { officeTripList, studentActiveTrip } from "../../lib/transport/trips";
 import { transportDevices } from "../../lib/transport/telemetry";
 import { OfficeOperations } from "./operations";
 import { WeekTrips } from "./week-trips";
-import { noBusDays, noBusToday, weekPlan, type NoBusDay } from "../../lib/transport/week-trips";
+import { noBusDays, noBusToday, tripDays, weekPlan, type NoBusDay } from "../../lib/transport/week-trips";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery , type Scope } from "../../lib/scope";
@@ -227,7 +227,11 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
       {r.stops.length>0 && <ol className="items" aria-label="Ordered route stops">{r.stops.map(t=><li key={t.id} id={`stop-${r.id}-${t.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
       {r.schedules.length>0 ? <ul className="items">{r.schedules.map(t=><li key={t.id}>
         {day[t.day]} {wallTime(t.departure)} IST · {t.vehicle}
-        {office && <ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire schedule" secondary>{h("schedule",t.id)}</ActionForm>}
+        {office && <details><summary>Retire<span className="sr-only"> {day[t.day]} {wallTime(t.departure)}</span></summary><ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire this service" secondary>{h("schedule",t.id)}
+          <p>No new trips are made for it.</p>
+          {t.trips.length>0 && <label className="row"><input type="checkbox" name="trips" value="cancel" defaultChecked/> Also cancel the {t.trips.length===1?"trip":`${t.trips.length} trips`} already made for {tripDays(t.trips)}. Riders are told.</label>}
+          {t.trips.length>0 && <p className="meta">Only changing the time or the bus? Untick this. The {t.trips.length===1?"trip moves":"trips move"} to the service you add next.</p>}
+        </ActionForm></details>}
       </li>)}</ul>:<p className="empty-state">No scheduled service yet.</p>}
       {office && <p className="row"><Link className="button secondary" href={`/transport/setup/map?${workspaceQuery(s)}&route=${r.id}#map-editor`}>
         {drafts?.get(r.id)?.draft?"Review the waiting map draft":r.stops.length?"Edit stops on the map":"Place stops on the map"}</Link></p>}

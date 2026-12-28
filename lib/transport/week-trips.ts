@@ -4,6 +4,7 @@ import { db, transaction } from "../db";
 import type { Scope } from "../scope";
 import { tellRoutesOfHoliday, wakeBusPhones, type NoticeText } from "./bus-alerts";
 import { holdTransportMember, transportMemberSql } from "./catalog";
+import { untouchedTrip } from "./untouched-trip";
 
 // Bus trips make themselves (db/999_zzzzzzzzzzzzzzzzzz_070_trips_by_themselves.sql). The nightly pass and the office's button
 // call the same database function, which leaves out the days the College OS calendar marks as a holiday. This file holds what
@@ -17,13 +18,6 @@ export const liveTripsOn = () => process.env.NEXUS_TRANSPORT_LIVE_ENABLED === "t
 const today = "(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date";
 /** The day's holiday `h` (id, title) for a lateral join; no row on an ordinary day. */
 const holidayOf = (institution: string, day: string) => `public.transport_holiday(${institution},${day}) h`;
-/** A trip nobody has acted on yet: not started, no driver check, no notice, no rider or replacement tied to it. */
-const untouched = `(t.state='scheduled' AND t.started_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM transport_driver_check k WHERE (k.institution_id,k.trip_id)=(t.institution_id,t.id))
-  AND NOT EXISTS (SELECT 1 FROM transport_disruption k WHERE (k.institution_id,k.trip_id)=(t.institution_id,t.id))
-  AND NOT EXISTS (SELECT 1 FROM transport_replacement k WHERE (k.institution_id,k.replacement_trip_id)=(t.institution_id,t.id))
-  AND NOT EXISTS (SELECT 1 FROM transport_trip_rider k WHERE (k.institution_id,k.trip_id)=(t.institution_id,t.id)))`;
-
 /** One day of the coming week. `trips`: live trips of the day that are not cancelled. `missing`: departures still to come
  * that should have a trip and have none (never on a holiday). */
 export type WeekDay = { day: string; trips: number; missing: number; holiday: string | null };
@@ -55,7 +49,7 @@ export async function weekPlan(s: Scope): Promise<WeekPlan | null> {
       FROM (SELECT ${today}+n AS day FROM generate_series(0,6) n) d LEFT JOIN LATERAL ${holidayOf("$1", "d.day")} ON true
       ORDER BY d.day`, [s.institution]),
     db.query<HolidayTrips>(`SELECT h.id AS entry,h.title,array_agg(DISTINCT to_char(t.service_on,'YYYY-MM-DD')) AS days,
-        count(*) FILTER (WHERE ${untouched})::int AS trips,count(*) FILTER (WHERE NOT ${untouched})::int AS busy
+        count(*) FILTER (WHERE ${untouchedTrip})::int AS trips,count(*) FILTER (WHERE NOT ${untouchedTrip})::int AS busy
       FROM transport_trip t CROSS JOIN LATERAL ${holidayOf("t.institution_id", "t.service_on")}
       WHERE t.institution_id=$1 AND t.mode='live' AND t.state IN ('scheduled','active') AND t.service_on>=${today} AND ${office}
       GROUP BY h.id,h.title ORDER BY min(t.service_on),h.id`, args),
@@ -130,7 +124,7 @@ export async function changeWeekTrips(s: Scope, raw: unknown): Promise<number> {
     type Trip = { id: string; route: string; day: string; entry: string };
     const { rows: trips } = cancelling
       ? await c.query<Trip>(`UPDATE transport_trip t SET state='cancelled',ended_at=clock_timestamp(),holiday_entry_id=$2
-          WHERE t.institution_id=$1 AND t.mode='live' AND t.service_on>=${today} AND ${untouched}
+          WHERE t.institution_id=$1 AND t.mode='live' AND t.service_on>=${today} AND ${untouchedTrip}
             AND (SELECT h.id FROM ${holidayOf("$1", "t.service_on")})=$2
           RETURNING t.id,t.route_id AS route,to_char(t.service_on,'YYYY-MM-DD') AS day,t.holiday_entry_id AS entry`, [tenant, i.entry])
       : await c.query<Trip>(`UPDATE transport_trip t SET holiday_entry_id=NULL FROM transport_trip o

@@ -6,6 +6,9 @@ import { audit, WorkflowError } from "../assignments";
 import { db, transaction } from "../db";
 import { notSuspendedSql } from "../suspension-sql";
 import type { Scope } from "../scope";
+import { wakeBusPhones } from "./bus-alerts";
+import { bringBackTrips } from "./retire-service";
+import { untouchedTrip } from "./untouched-trip";
 import { clearLostChoices, followEvening, lockRoutes, publishRevision } from "./route-revision";
 
 const label = (max:number) => z.string().trim().min(1).max(max);
@@ -18,7 +21,6 @@ const ops = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("lock-route"),route:z.uuid(),locked:z.boolean()}),
   z.object({operation:z.literal("create-vehicle"),title:label(80),seats:z.number().int().min(1).max(250),capacity:z.number().int().min(1).max(300)}),
   z.object({operation:z.literal("create-schedule"),route:z.uuid(),vehicle:z.uuid(),weekday:z.number().int().min(1).max(7),departure:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)}),
-  z.object({operation:z.literal("retire-schedule"),schedule:z.uuid()}),
   z.object({operation:z.literal("student-choice"),route:z.uuid(),stop:z.uuid()}),
 ]);
 export const transportMemberSql = (account:string, role:string) => `SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=${account} AND m.role=${role} AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id","m.account_id")}`;
@@ -49,7 +51,7 @@ async function routeLock(c:PoolClient,s:Scope,id:string) {
   return r;
 }
 export function changeTransportCatalog(s:Scope,raw:unknown) {
-  const i=ops.parse(raw);
+  const i=ops.parse(raw), wake:string[]=[];
   return transaction(async c=>{
     const rider=i.operation==="student-choice";
     await holdTransportMember(c,s,rider?"student":"transport",rider);
@@ -65,12 +67,6 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
         const {rows:[v]}=await c.query<{id:string}>("INSERT INTO transport_vehicle(institution_id,label,seat_capacity,permitted_capacity) VALUES($1,$2,$3,$4) RETURNING id",
           [tenant,i.title,i.seats,i.capacity]);
         await audit(c,s,v.id,"transport.vehicle_created");return v.id;
-      }
-      if (i.operation==="retire-schedule") {
-        const {rows:[a]}=await c.query<{active:boolean}>("SELECT active FROM transport_schedule WHERE institution_id=$1 AND id=$2 FOR UPDATE",[tenant,i.schedule]);
-        if(!a?.active) throw unavailable();
-        await c.query("UPDATE transport_schedule SET active=false WHERE institution_id=$1 AND id=$2",[tenant,i.schedule]);
-        await audit(c,s,i.schedule,"transport.schedule_retired");return i.schedule;
       }
       if (rider) await holdRiderDepartment(c,s);
       if (i.operation==="publish-stops") await lockRoutes(c,tenant,[i.route]);
@@ -104,7 +100,9 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
         const {rows:[a]}=await c.query<{id:string}>(`INSERT INTO transport_schedule(institution_id,route_id,revision,vehicle_id,weekday,departure)
           VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,[tenant,i.route,r.published_revision,i.vehicle,i.weekday,i.departure]);
         await audit(c,s,a.id,"transport.schedule_created");
-        // The service may carry on a retired one with a new time or bus: its trips that have not started leave with this one.
+        // The service may carry on a retired one with a new time or bus: its trips that have not started leave with this one, also those
+        // that were cancelled together with it.
+        wake.push(...await bringBackTrips(c,s,a.id));
         const {rows:[{moved}]}=await c.query<{moved:number}>("SELECT public.transport_take_over_trips($1,$2) AS moved",[tenant,a.id]);
         if(moved) await audit(c,s,a.id,"transport.trips_follow_schedule",moved);
         return a.id;
@@ -122,11 +120,14 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
       if((e as {code?:string}).code==="23505") throw new WorkflowError("An equivalent transport record already exists.");
       throw e;
     }
-  });
+  }).then(async id=>{await wakeBusPhones(wake);return id;});
 }
 export type TransportRoute = { id:string; code:string; label:string; direction:string; choice_locked:boolean; published_revision:number|null;
   stops:{id:string; label:string; offset:number;lat:number|null;lon:number|null}[];
-  schedules:{id:string;vehicle:string;day:number;departure:string}[] };
+  schedules:{id:string;vehicle:string;day:number;departure:string;/** Trips already made for it that can be cancelled with it, by day. The office only. */trips:string[]}[] };
+/** SQL: the days of service `t` with a trip still to come that nobody has acted on. */
+const tripsMade=`COALESCE((SELECT jsonb_agg(m.day ORDER BY m.day) FROM (SELECT DISTINCT to_char(t.service_on,'YYYY-MM-DD') AS day FROM transport_trip t
+  WHERE t.institution_id=$1 AND t.schedule_id=x.id AND t.scheduled_departure_at>clock_timestamp() AND ${untouchedTrip}) m),'[]')`;
 export async function transportCatalog(s:Scope){
   const args=[s.institution,s.account,s.role];
   const access=`EXISTS (${transportMemberSql("$2","$3")}) AND ($3='transport' OR ($3='student' AND ${accountInActiveDepartmentSql("$2")}))`;
@@ -137,9 +138,10 @@ export async function transportCatalog(s:Scope){
       COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.stop_id,'label',t.label,'offset',t.arrival_offset_min,
         'lat',CASE WHEN $3='transport' THEN t.lat END,'lon',CASE WHEN $3='transport' THEN t.lon END) ORDER BY t.stop_order)
         FROM transport_route_stop t WHERE (t.institution_id,t.route_id,t.revision)=(r.institution_id,r.id,r.published_revision)),'[]') AS stops,
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'vehicle',v.label,'day',t.weekday,'departure',to_char(t.departure,'HH24:MI')) ORDER BY t.weekday,t.departure,t.id)
-        FROM transport_schedule t JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
-        WHERE t.institution_id=r.institution_id AND t.route_id=r.id AND t.active AND v.active),'[]') AS schedules
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.id,'vehicle',v.label,'day',x.weekday,'departure',to_char(x.departure,'HH24:MI'),
+          'trips',CASE WHEN $3='transport' THEN ${tripsMade} ELSE '[]' END) ORDER BY x.weekday,x.departure,x.id)
+        FROM transport_schedule x JOIN transport_vehicle v ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id)
+        WHERE x.institution_id=r.institution_id AND x.route_id=r.id AND x.active AND v.active),'[]') AS schedules
       FROM transport_route r WHERE r.institution_id=$1 AND r.active AND ($3='transport' OR r.published_revision IS NOT NULL) AND ${access}
       ORDER BY r.code,r.direction,r.id LIMIT 100`,args),
     db.query<{id:string;label:string;seat_capacity:number|null;permitted_capacity:number|null}>(`SELECT id,label,seat_capacity,permitted_capacity FROM transport_vehicle v

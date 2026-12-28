@@ -9,7 +9,8 @@ import { addCalendarEntry, withdrawCalendarEntry } from "../lib/calendar";
 import { db } from "../lib/db";
 import { scheduleHandlers } from "../lib/schedules";
 import type { Scope } from "../lib/scope";
-import { changeTransportCatalog } from "../lib/transport/catalog";
+import { retireService } from "../lib/transport/retire-service";
+import { changeTransportCatalog, transportCatalog } from "../lib/transport/catalog";
 import { fictionalTransportRoutes } from "../lib/transport/demo-fixtures";
 import { routeSetupStatus } from "../lib/transport/route-setup-store";
 import { upcomingRiderTrips } from "../lib/transport/rider-schedule";
@@ -249,15 +250,48 @@ test("a holiday trip whose service got a new time comes back at the new time, on
   const entry = await holiday("Moved service", 2);
   assert.equal(await changeWeekTrips(T, { operation: "cancel-holiday-trips", entry }), 2);
   const [old] = await q<{ id: string }>("SELECT id FROM transport_schedule WHERE route_id=$1 AND weekday=$2 AND departure='07:20' AND active", [route, weekday(2)]);
-  await changeTransportCatalog(T, { operation: "retire-schedule", schedule: old!.id });
+  await retireService(T, { schedule: old!.id });
   const next = await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(2), departure: "07:40" });
   await withdrawCalendarEntry(admin, entry);
   assert.equal(await button(), 2);
   assert.deepEqual((await trips()).filter(t => t.day === day(2)).map(t => [t.departs, t.state]), [["07:40", "scheduled"], ["16:30", "scheduled"]]);
   assert.equal(await night(), 0);
   await wipe();
-  await changeTransportCatalog(T, { operation: "retire-schedule", schedule: next });
+  await retireService(T, { schedule: next });
   await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(2), departure: "07:20" });
+});
+
+test("retiring a service can cancel its coming trips and tell the riders; adding it back brings them back at the new time", async () => {
+  await night();
+  const before = (await q<{ id: string }>("SELECT max(event_id)::text AS id FROM notification"))[0]!.id ?? "0";
+  const told = () => q<{ who: string; title: string }>("SELECT recipient_id AS who,title FROM notification WHERE kind='bus' AND event_id>$1::bigint ORDER BY event_id", [before]);
+  const at = async (departure: string) => (await q<{ id: string }>("SELECT id FROM transport_schedule WHERE route_id=$1 AND weekday=$2 AND departure=$3 AND active", [route, weekday(3), departure]))[0]!.id;
+  const service = await at("07:20"), planned = async () => (await trips()).filter(t => t.day === day(3)).map(t => [t.departs, t.state]);
+  const listed = async () => (await transportCatalog(T))!.routes.find(r => r.id === route)!.schedules.find(x => x.id === service);
+  assert.deepEqual((await listed())?.trips, [day(3)], "the page offers the trips already made");
+  for (const who of [admin, student, { ...T, institution: far }]) await assert.rejects(retireService(who, { schedule: service, trips: "cancel" }), /unavailable/);
+  assert.deepEqual(await planned(), [["07:20", "scheduled"], ["16:30", "scheduled"]]);
+  assert.deepEqual(await retireService(T, { schedule: service, trips: "cancel" }), { cancelled: 1, told: true, left: 0 });
+  assert.deepEqual(await planned(), [["07:20", "cancelled"], ["16:30", "scheduled"]]);
+  await assert.rejects(retireService(T, { schedule: service, trips: "cancel" }), /unavailable/, "a second press");
+  const notes = (await told()).filter(n => n.who === student.account);
+  assert.equal(notes.length, 1);
+  assert.match(notes[0]!.title, /Bus trips cancelled/);
+  assert.equal(await night(), 0, "the night makes no trip for a retired service");
+  // Added back 20 minutes later in the day: the cancelled trip runs again at the new time, once, and the riders are told.
+  const next = await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(3), departure: "07:40" });
+  assert.deepEqual(await planned(), [["07:40", "scheduled"], ["16:30", "scheduled"]]);
+  assert.match((await told()).filter(n => n.who === student.account).at(-1)!.title, /runs after all/);
+  assert.equal(await night(), 0);
+  // A trip somebody acted on is never cancelled in passing, and "keep" leaves every trip as it was.
+  const [trip] = (await trips()).filter(t => t.day === day(3) && t.departs === "07:40");
+  await owner.query("INSERT INTO transport_driver_check(institution_id,trip_id,driver_id,results) VALUES($1,$2,$3,'{}')", [N, trip!.id, T.account]);
+  assert.deepEqual(await retireService(T, { schedule: next, trips: "cancel" }), { cancelled: 0, told: false, left: 1 });
+  const evening = await at("16:30");
+  assert.deepEqual(await retireService(T, { schedule: evening }), { cancelled: 0, told: false, left: 1 });
+  assert.deepEqual(await planned(), [["07:40", "scheduled"], ["16:30", "scheduled"]]);
+  await wipe();
+  for (const departure of ["07:20", "16:30"]) await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(3), departure });
 });
 
 test("a retired bus or route makes no trips, a waiting draft changes nothing, and a changed service gets no second trip", async () => {
@@ -274,13 +308,13 @@ test("a retired bus or route makes no trips, a waiting draft changes nothing, an
   assert.ok((await q<{ revision: number }>("SELECT DISTINCT revision FROM transport_trip WHERE route_id=$1", [route])).every(x => x.revision === 1));
   // The office moves one service to another bus and time after its trip exists: the day keeps one trip for it.
   const [old] = await q<{ id: string }>("SELECT id FROM transport_schedule WHERE route_id=$1 AND weekday=$2 AND departure='16:30' AND active", [route, weekday(5)]);
-  await changeTransportCatalog(T, { operation: "retire-schedule", schedule: old!.id });
+  await retireService(T, { schedule: old!.id });
   const next = await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle: other, weekday: weekday(5), departure: "16:30" });
   assert.equal(await night(), 0);
   assert.equal((await trips()).filter(t => t.day === day(5)).length, 2);
   assert.equal((await weekPlan(T))!.days.reduce((n, d) => n + d.missing, 0), 0);
   await wipe();
-  await changeTransportCatalog(T, { operation: "retire-schedule", schedule: next });
+  await retireService(T, { schedule: next });
   await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(5), departure: "16:30" });
 });
 

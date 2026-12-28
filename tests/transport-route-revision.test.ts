@@ -14,6 +14,7 @@ import type { Scope } from "../lib/scope";
 import { importBusSheet, placeRouteStop, prepareBusTrips, prepareReturnTrips, setBusDetails, type BusImportPreview, type BusImportResult,
   type BusTripPreview } from "../lib/transport/bus-list";
 import { officeBoardingLog } from "../lib/transport/boarding";
+import { retireService } from "../lib/transport/retire-service";
 import { changeTransportCatalog } from "../lib/transport/catalog";
 import { recordStopEvent } from "../lib/transport/stop-events";
 import { changeTransportTrip, officeTripStatus } from "../lib/transport/trips";
@@ -197,7 +198,7 @@ test("stops published from the route map reach the trip back, and a route change
   const { id: bus, morning, evening } = await routesOf(codes[1]!);
   const list = async () => (await stopsAt(morning)).map((x, n) => ({ id: x.id, label: x.label, lat: 12.3 + n / 100, lon: 76.6, offset: x.offset }));
   const services = (await owner.query<{ id: string }>("SELECT id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2 AND active", [i, morning])).rows;
-  for (const x of services) await changeTransportCatalog(transport, { operation: "retire-schedule", schedule: x.id });
+  for (const x of services) await retireService(transport, { schedule: x.id });
   const stops = await list();
   stops.splice(1, 0, { id: undefined as unknown as string, label: "Bridge End", lat: 12.305, lon: 76.6, offset: 5 });
   await changeTransportCatalog(transport, { operation: "publish-stops", route: morning, expected: await published(morning), stops });
