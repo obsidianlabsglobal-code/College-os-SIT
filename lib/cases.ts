@@ -6,6 +6,8 @@ import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import type { Upload } from "./files";
 import { holdsRole, recordTransition } from "./workflow-rules";
+import { fileMarks, once } from "./send-once";
+import { stale } from "./workflow-error";
 
 // AD-020 slice: one case engine with shared ownership, transitions and audit. Each kind declares who may open,
 // assign and read; the transitions (assign → start → resolve/decline, notes) are common.
@@ -61,7 +63,7 @@ END`;
 
 export type CaseRow = { id: string; kind: CaseKind; title: string; body: string; state: "open" | "in_progress" | "resolved" | "declined";
   subject: string; opener: string; opened_by: string; assignee: string | null; assigned_to: string | null; outcome: string | null; department: string | null; department_id: string | null;
-  created_at: Date; closed_at: Date | null; confirmed_at: Date | null; owner_current: boolean; escalated: boolean; reopened: number; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[];
+  created_at: Date; closed_at: Date | null; confirmed_at: Date | null; owner_current: boolean; escalated: boolean; reopened: number; /** Taken back by the sender before anybody acted. */ withdrawn: boolean; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[];
   history: { action: string; actor: string | null; at: string }[];
   evidence: { id: string; stage: "report" | "resolution"; filename: string; mime: string; created_at: string }[] };
 
@@ -72,7 +74,7 @@ const MAX_REPORT_PHOTOS = 3;
 /** The kind's cases, open first, at most 100. `open` gives every open one and no closed ones (My work must not miss any). */
 export async function cases(scope: Scope, kind: CaseKind, { open = false }: { open?: boolean } = {}) {
   return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,${studentName("k.institution_id", "k.subject_id", "su.name")} AS subject,${studentName("k.institution_id", "k.opened_by", "ou.name")} AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
-      k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,
+      k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,k.withdrawn_at IS NOT NULL AS withdrawn,
       -- OP-013: an owner whose staff membership has ended can no longer act on the case; the coordinator reassigns it.
       (k.assigned_to IS NULL OR EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=k.institution_id AND x.account_id=k.assigned_to AND x.ended_at IS NULL
         AND x.role=CASE WHEN k.kind IN ('transport_incident','lost_and_found') THEN 'transport' WHEN k.kind IN ('grievance','facility','representation','letter','safety') THEN 'admin' ELSE x.role END)) AS owner_current,
@@ -104,9 +106,9 @@ export async function caseSummary(scope: Scope, kind: CaseKind) {
   return (await db.query<{ open: number; unassigned: number; closed_90d: number; median_hours: number | null }>(`SELECT
       count(*) FILTER (WHERE k.state IN ('open','in_progress'))::int AS open,
       count(*) FILTER (WHERE k.state='open' AND k.assigned_to IS NULL)::int AS unassigned,
-      count(*) FILTER (WHERE k.closed_at > clock_timestamp()-interval '90 days')::int AS closed_90d,
+      count(*) FILTER (WHERE k.closed_at > clock_timestamp()-interval '90 days' AND k.withdrawn_at IS NULL)::int AS closed_90d,
       round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM k.closed_at-k.created_at)/3600)
-        FILTER (WHERE k.closed_at > clock_timestamp()-interval '90 days'))::numeric,1)::float8 AS median_hours
+        FILTER (WHERE k.closed_at > clock_timestamp()-interval '90 days' AND k.withdrawn_at IS NULL))::numeric,1)::float8 AS median_hours
     FROM case_record k WHERE k.institution_id=$1 AND k.kind=$4 AND ${readable}`, [scope.institution, scope.account, scope.role, kind])).rows[0];
 }
 
@@ -149,18 +151,18 @@ export async function supportStudents(scope: Scope) {
     ORDER BY name,c.department_id`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-const text = (max: number) => z.string().trim().min(1).max(max);
+const text = (max: number, empty = "Fill this in.") => z.string(empty).trim().min(1, empty).max(max, `Use at most ${max} letters.`);
 const openInput = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("support"), student: z.string().min(1).max(100), department: z.uuid(), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("grievance"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("facility"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("safety"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("representation"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("letter"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("transport_incident"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("lost_and_found"), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("integrity"), assignment: z.uuid(), title: text(160), body: text(4000) }),
-  z.object({ kind: z.literal("department"), department: z.uuid(), title: text(160), body: text(4000) }),
+  z.object({ kind: z.literal("support"), student: z.string("Choose a student.").min(1, "Choose a student.").max(100), department: z.uuid("Choose a student."), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("grievance"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("facility"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("safety"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("representation"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("letter"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("transport_incident"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("lost_and_found"), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("integrity"), assignment: z.uuid("Choose an assessment."), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
+  z.object({ kind: z.literal("department"), department: z.uuid("Choose a department."), title: text(160, "Give it a short subject."), body: text(4000, "Say what it is about.") }),
 ]);
 
 /** Departments where the student currently studies (for department requests). */
@@ -181,12 +183,12 @@ export async function integrityPolicy(scope: Scope) {
     ORDER BY v.decided_at DESC LIMIT 1`, [scope.institution])).rows[0] ?? null;
 }
 
-export function openCase(scope: Scope, raw: unknown, photos: Upload[] = []) {
+export function openCase(scope: Scope, raw: unknown, photos: Upload[] = [], key?: string) {
   const input = openInput.parse(raw);
   if (photos.length && !evidenceKinds.includes(input.kind)) throw new WorkflowError("Photos can be added to repair and safety reports only.");
   if (photos.length > MAX_REPORT_PHOTOS) throw new WorkflowError(`Attach up to ${MAX_REPORT_PHOTOS} photos.`);
   if (photos.some(photo => photo.mime !== "image/jpeg" && photo.mime !== "image/png")) throw new WorkflowError("Attach JPEG or PNG photos only.");
-  return transaction(async client => {
+  return transaction(client => once(client, scope, "case-open", key, [input, fileMarks(photos)], async () => {
     let subject = scope.account, department: string | null = null, assignee: string | null = null;
     let policy: { id: string; version: number } | null = null, assignment: string | null = null;
     if (scope.role === "principal" || !(await locked(client, scope, scope.role))) throw unavailable();
@@ -226,8 +228,26 @@ export function openCase(scope: Scope, raw: unknown, photos: Upload[] = []) {
     await recordTransition(client, scope, row.id, "case.opened", 1);
     for (const photo of photos) await addEvidence(client, scope, row.id, "report", photo, 1);
     return row.id;
+  }));
+}
+
+/** The person who sent a letter takes it back while the office has not taken it up. The letter stays on the record, marked as taken back. */
+export function takeBackLetter(scope: Scope, raw: unknown) {
+  const input = z.object({ case: z.uuid() }).parse(raw);
+  return transaction(async client => {
+    if (!(await locked(client, scope, scope.role))) throw stale();
+    const { rows: [row] } = await client.query<{ state: string; assigned_to: string | null; revision: number; withdrawn: boolean; noted: boolean }>(`SELECT k.state,k.assigned_to,k.revision,
+        k.withdrawn_at IS NOT NULL AS withdrawn,EXISTS (SELECT 1 FROM case_note n WHERE (n.institution_id,n.case_id)=(k.institution_id,k.id)) AS noted FROM case_record k
+      WHERE k.institution_id=$1 AND k.id=$4 AND k.kind='letter' AND k.opened_by=$2 AND ${readable} FOR UPDATE OF k`, [scope.institution, scope.account, scope.role, input.case]);
+    if (!row) throw stale();
+    if (row.withdrawn) return;
+    if (row.state !== "open" || row.assigned_to || row.noted) throw new WorkflowError("The office has already taken up this letter, so it cannot be taken back. Ask the office if your plans changed.");
+    await client.query(`UPDATE case_record SET state='declined',outcome='Taken back by the sender.',closed_at=clock_timestamp(),withdrawn_at=clock_timestamp(),revision=revision+1
+      WHERE institution_id=$1 AND id=$2`, [scope.institution, input.case]);
+    await recordTransition(client, scope, input.case, "case.withdrawn", row.revision + 1);
   });
 }
+
 
 // AD-020: the role check is the shared rule from lib/workflow-rules.ts.
 const locked = holdsRole;

@@ -4,6 +4,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import Link from "next/link";
 import { CLOSED_REQUESTS_SHOWN, desks, requestCategories, requestPage, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
+import { DoneNotice } from "../done-notice";
+import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
@@ -47,9 +49,9 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference {record.id}</p>
-            <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span>
-            <StateGraph title="Where this request can go next" columns={requestStates} current={record.status} />
-            {current.role === "admin" && <ReviewClock submitted={new Date(record.created_at)} now={now} reviewing={record.status === "in_progress"} targetHours={reviewMark ? REVIEW_TARGET_HOURS : null}
+            <span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span>
+            {!record.withdrawn && <StateGraph title="Where this request can go next" columns={requestStates} current={record.status} />}
+            {current.role === "admin" && !record.withdrawn && <ReviewClock submitted={new Date(record.created_at)} now={now} reviewing={record.status === "in_progress"} targetHours={reviewMark ? REVIEW_TARGET_HOURS : null}
               started={(s => s && new Date(s))(stepAt(record.id, "service_request.in_progress"))}
               closed={record.status === "resolved" || record.status === "declined" ? (s => s && new Date(s))(stepAt(record.id, `service_request.${record.status}`)) : null} />}</div>
           <p className="prose-text">{record.description}</p>
@@ -68,7 +70,10 @@ export default async function Requests({ searchParams }: { searchParams: Promise
               <label>Desk<select name="desk" required defaultValue="">{<option value="" disabled>Choose</option>}
                 {desks.filter(d => d !== record.desk).map(d => <option key={d} value={d}>{deskLabel[d]}</option>)}</select></label>
             </ActionForm></details>}
-          {record.outcome && <p className="prose-text">{record.outcome}</p>}
+          {record.outcome && !record.withdrawn && <p className="prose-text">{record.outcome}</p>}
+          {current.role === "student" && record.status === "submitted" && !record.assigned_to && !record.by_guardian && !record.certificate_id && <ActionForm action={connected} context={current} operation="take-back-request" label="Take back" secondary>
+            <p className="meta">Nobody at the office has taken this up yet, so you can still take it back.</p><input name="id" type="hidden" value={record.id} />
+          </ActionForm>}
           {current.role === "admin" && record.category === "enrollment_letter" && !record.certificate_id && (record.status === "submitted" || record.status === "in_progress")
             && (record.assigned_to ? record.assigned_to === current.account : record.can_act) && <ActionForm action={planningAction} context={current} operation="certificate-from-request" label="Prepare certificate from this request" secondary>
             <p className="meta">Fills in a bonafide (enrollment) certificate for {record.student} from current records. You check it and issue it under Certificates; issuing marks this request resolved and tells the student.</p>
@@ -89,6 +94,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         </article>;
   return <Chrome user={user} current={current} section="/requests">
     <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
+    <DoneNotice done={selection.done} messages={{ "taken-back": "Taken back. The office no longer needs to act on it. It stays in your list." }} />
     {current.role === "admin" && view === "all" && records.length > 0 && <section className="panel" aria-label="Where requests stand">
       <RequestFlow title="Where every request stands now" counts={counts} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>
@@ -102,7 +108,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         {selected === undefined ? records.map(record => requestArticle(record, true)) : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label="All requests in this view">
             <ul>{records.map(record => <li key={record.id}><Link className="queue-detail-link" href={`${base}&item=${record.id}`} aria-current={record.id === selected?.id ? "true" : undefined}>
-              <span>{current.role === "admin" ? record.student : categoryLabel[record.category]}</span><span className="tag">{statuses[record.status]}</span></Link></li>)}</ul>
+              <span>{current.role === "admin" ? record.student : categoryLabel[record.category]}</span><span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span></Link></li>)}</ul>
           </nav>
           <div className="stack" aria-label="Chosen request" role="region">
             <Link className="queue-detail-back" href={base}>Back to all requests</Link>
@@ -115,12 +121,12 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         <h2 id="ask-title">Make a request</h2>
         <p className="meta">Your request goes to the desk that handles it, or to the general office.</p>
         <FilledNote show={asked} button="Submit request" />
-        <ActionForm key={`${certificate.purpose}|${asked}|${general.title}`} action={connected} context={current} operation="create-request" label="Submit request" draft={asked ? false : undefined}>
+        <ActionForm key={`${certificate.purpose}|${asked}|${general.title}`} action={connected} context={current} operation="create-request" label="Submit request" once draft={asked ? false : undefined}>
           <GuidedStep step={1} of={3} title="Choose what you need">
-            <label>Kind of request<select name="category" defaultValue={general.asked ? general.title === "fees" ? "fees" : "other" : "enrollment_letter"}>{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+            <Field label="Kind of request" name="category" as="select" defaultValue={general.asked ? general.title === "fees" ? "fees" : "other" : "enrollment_letter"}>{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</Field>
           </GuidedStep>
           <GuidedStep step={2} of={3} title="Say why and how you want it">
-            <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required defaultValue={certificate.asked ? `Bonafide certificate${certificate.purpose ? ` for ${certificate.purpose[0].toLowerCase()}${certificate.purpose.slice(1)}` : ""}.` : undefined} /></label>
+            <Field label="Purpose and delivery needs" name="description" as="textarea" missing="Say what you need and why." maxLength={4000} required defaultValue={certificate.asked ? `Bonafide certificate${certificate.purpose ? ` for ${certificate.purpose[0].toLowerCase()}${certificate.purpose.slice(1)}` : ""}.` : undefined} />
           </GuidedStep>
           <GuidedStep step={3} of={3} title="Check and send">
             <p className="meta">Read it once more. After you submit, it appears under Your requests with where it stands.</p>

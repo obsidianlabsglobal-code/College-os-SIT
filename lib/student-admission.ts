@@ -4,6 +4,7 @@ import { usnField } from "./usn";
 import { z } from "zod";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
+import { onlyFor, stale } from "./workflow-error";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
@@ -190,13 +191,13 @@ const approves = (section: string) => `EXISTS (SELECT 1 FROM membership am WHERE
 export type PendingStudent = { id: string; name: string; typed_name: string; email: string; usn: string; semester: number; section: string; phone: string | null;
   state: string; reason: string | null; created_at: Date;
   /** Waiting requests only: the day this person's earlier student post here ended, and whether the office ended it that day by hand. */
-  left_on: Date | null; removed: boolean };
+  left_on: Date | null; removed: boolean; /** The reader approved this person moments ago and may still undo it. */ undo: boolean };
 export const DECIDED_SHOWN = 100;
 /** Requests in the approver's own sections: every one still waiting, however many, then the newest decisions of the last 30 days. */
 export async function sectionRequests(scope: Scope) {
   if (!studentApproverRoles.includes(scope.role)) return [];
   return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at,
-      earlier.ended_at AS left_on,coalesce(earlier.removed,false) AS removed
+      earlier.ended_at AS left_on,coalesce(earlier.removed,false) AS removed,(${canUndo}) AS undo
     FROM signup_request r JOIN "user" u ON u.id=r.account_id JOIN section s ON (s.institution_id,s.id)=(r.institution_id,r.section_id)
     LEFT JOIN LATERAL (SELECT m.ended_at,EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=m.institution_id
           AND e.occurred_at BETWEEN m.ended_at-interval '1 minute' AND m.ended_at+interval '1 minute'
@@ -219,19 +220,21 @@ const decision = z.object({ requests: z.array(z.uuid()).min(1).max(300), decisio
 /** Approve or reject one or many requests the approver may decide; all succeed or none do. */
 export function decideJoinRequests(scope: Scope, raw: unknown) {
   const input = decision.parse(raw);
-  if (input.decision === "rejected" && !input.reason) throw new WorkflowError("Give a reason the student will see.");
-  if (!studentApproverRoles.includes(scope.role)) throw unavailable();
+  if (input.decision === "rejected" && !input.reason) throw new WorkflowError("Give a reason the student will see.", { reason: "Give a reason the student will see." });
+  if (!studentApproverRoles.includes(scope.role)) throw onlyFor("faculty", "hod", "admin");
   return transaction(async client => {
     const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
-    if (!active) throw unavailable();
+    if (!active) throw stale();
+    let done = 0, already = 0;
     // A student approved after their class moved to the next semester joins that semester, whatever the term was when they asked. The
     // class list is locked before the term is read, so a move that is being made right now is waited for (lib/semester-move.ts).
-    for (const requestId of [...new Set(input.requests)]) {
+    // In one order for everybody, so two people approving the same list wait for each other instead of blocking each other.
+    for (const requestId of [...new Set(input.requests)].sort()) {
       const { rows: [asked] } = await client.query<{ section_id: string }>("SELECT section_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, requestId]);
       if (asked && input.decision === "approved") await lockSectionRoster(client, scope.institution, asked.section_id);
-      const { rows: [r] } = await client.query<{ state: string; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
-        phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.account_id,r.section_id,t.term_id,r.usn,r.phone,r.name,
+      const { rows: [r] } = await client.query<{ state: string; decided_by: string | null; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
+        phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.decided_by,r.account_id,r.section_id,t.term_id,r.usn,r.phone,r.name,
           coalesce((SELECT mv.to_semester FROM semester_move mv WHERE mv.institution_id=$1 AND mv.section_id=r.section_id AND mv.from_term_id=r.term_id AND mv.to_term_id=t.term_id
             AND mv.from_semester=r.semester AND mv.undone_at IS NULL),r.semester) AS semester,
           lower(u.email) AS email,${approvesAs("r.section_id", "$4::text")} AS allowed,
@@ -242,11 +245,14 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
         CROSS JOIN LATERAL (SELECT ${newestTerm("$1", "r.section_id")} AS term_id) t WHERE r.institution_id=$1 AND r.id=$3 FOR UPDATE OF r`, [scope.institution, scope.account, requestId, scope.role]);
       if (!r || !r.allowed) throw new WorkflowError(scope.role === "faculty" ? "You can decide requests only for sections you teach or mentor."
         : "You can decide requests only for sections of your department.");
-      if (r.state !== "pending") throw new WorkflowError("One of these requests was already decided. Refresh and try again.");
+      // Approved already, by a second press or by somebody else a moment ago: what this person asked for is true, so nothing is written twice.
+      if (r.state === input.decision && (r.state === "approved" || r.decided_by === scope.account)) { already++; continue; }
+      if (r.state !== "pending") throw new WorkflowError(`${r.name} was already ${r.state} by somebody else, so nothing here was changed. Refresh and try again.`);
       if (input.decision === "rejected") {
         await client.query("UPDATE signup_request SET state='rejected',reason=$3,decided_by=$4,decided_at=clock_timestamp() WHERE institution_id=$1 AND id=$2",
           [scope.institution, requestId, input.reason, scope.account]);
         await audit(client, scope, requestId, "signup.rejected", undefined, r.account_id);
+        done++;
         continue;
       }
       if (!r.open) throw new WorkflowError("This section's department is not switched on.");
@@ -259,8 +265,48 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
       await client.query("UPDATE signup_request SET state='approved',decided_by=$3,decided_at=clock_timestamp(),admission_id=$4 WHERE institution_id=$1 AND id=$2",
         [scope.institution, requestId, scope.account, admission.id]);
       await audit(client, scope, requestId, "signup.approved", undefined, r.account_id);
+      done++;
     }
-    return input.requests.length;
+    return { done, already };
+  });
+}
+
+export const UNDO_MINUTES = 10;
+// $1 institution, $2 the approver, $3 their role. Their own approval of request `r`, made in the last minutes, of a student who has not
+// used the class yet: no attendance, work handed in or marks since.
+const canUndo = `r.state='approved' AND r.decided_by=$2 AND r.decided_at>clock_timestamp()-interval '${UNDO_MINUTES} minutes'
+  AND ${approvesAs("r.section_id", "$3::text")}
+  AND EXISTS (SELECT 1 FROM student_admission a WHERE a.institution_id=$1 AND a.id=r.admission_id AND a.revoked_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM class_attendance_mark cm JOIN class_attendance_revision cr ON (cr.institution_id,cr.session_id,cr.revision)=(cm.institution_id,cm.session_id,cm.revision)
+    WHERE cm.institution_id=$1 AND cm.student_id=r.account_id AND cr.recorded_at>=r.decided_at)
+  AND NOT EXISTS (SELECT 1 FROM submission sb WHERE sb.institution_id=$1 AND sb.student_id=r.account_id AND sb.submitted_at>=r.decided_at)
+  AND NOT EXISTS (SELECT 1 FROM internal_mark im WHERE im.institution_id=$1 AND im.student_id=r.account_id AND im.recorded_at>=r.decided_at)`;
+
+/** Undoes this approver's own approval of one student within a few minutes: the class access it gave ends and the request waits again.
+ * Nobody can undo another person's decision here; the office's own way to end access stays as it was. */
+export function undoApproval(scope: Scope, raw: unknown) {
+  const { request } = z.object({ request: z.uuid() }).parse(raw);
+  if (!studentApproverRoles.includes(scope.role)) throw onlyFor("faculty", "hod", "admin");
+  return transaction(async client => {
+    const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role]);
+    if (!active) throw stale();
+    const { rows: [asked] } = await client.query<{ section_id: string }>("SELECT section_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
+    if (!asked) throw stale();
+    await lockSectionRoster(client, scope.institution, asked.section_id);
+    const { rows: [r] } = await client.query<{ account_id: string; admission_id: string; usn: string; name: string; undo: boolean; mine: boolean }>(
+      `SELECT r.account_id,r.admission_id,r.usn,r.name,(${canUndo}) AS undo,(r.decided_by=$2 AND r.state='approved') AS mine FROM signup_request r WHERE r.institution_id=$1 AND r.id=$4 FOR UPDATE OF r`,
+      [scope.institution, scope.account, scope.role, request]);
+    if (!r || !r.mine) throw stale();
+    if (!r.undo) throw new WorkflowError(`This can no longer be undone here, because more than ${UNDO_MINUTES} minutes have passed or the student has already used the class. Ask the college office to end their access.`);
+    await client.query("UPDATE student_admission SET revoked_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND revoked_at IS NULL", [scope.institution, r.admission_id]);
+    await endStudentRosters(client, scope.institution, r.account_id);
+    await client.query("UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [scope.institution, r.account_id]);
+    // The USN is free again for the student it belongs to, in case the wrong person had typed it.
+    await client.query("UPDATE person_detail SET usn=NULL,updated_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND usn=$3", [scope.institution, r.account_id, r.usn]);
+    await client.query("UPDATE signup_request SET state='pending',decided_by=NULL,decided_at=NULL,admission_id=NULL WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
+    await audit(client, scope, request, "signup.approval_undone", undefined, r.account_id);
+    return r.name;
   });
 }
 

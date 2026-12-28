@@ -46,8 +46,8 @@ export function MarksForm({ context, offering, assessment, max, start, published
       <input type="hidden" name="offering" value={offering} />
       {assessment ? <input type="hidden" name="assessment" value={assessment} /> : <>
         <div className={styles.test}>
-          <Field label="Test name" name="name" required maxLength={60} defaultValue={start?.name} placeholder="IA-1" />
-          <Field label="Out of (maximum marks)" name="max_marks" type="number" inputMode="numeric" min={1} max={200} required defaultValue={start?.max} />
+          <Field label="Test name" name="name" missing="Give the test a name, for example IA-1." required maxLength={60} defaultValue={start?.name} placeholder="IA-1" />
+          <Field label="Out of (maximum marks)" name="max_marks" missing="Say how many marks the test is out of." type="number" inputMode="numeric" min={1} max={200} required defaultValue={start?.max} />
         </div>
         <details><summary>Weight and date (optional)</summary><div className={styles.test}>
           <Field label="Weight in internal marks, %" name="weight" type="number" inputMode="numeric" min={1} max={100} />

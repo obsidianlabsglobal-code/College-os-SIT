@@ -4,7 +4,7 @@ import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import styles from "./leave.module.css";
 
 export const stateLabel: Record<LeaveRow["state"], string> = { pending: "Waiting for the department head", with_principal: "Waiting for the principal",
-  approved: "Approved", declined: "Declined" };
+  approved: "Approved", declined: "Declined", withdrawn: "Taken back" };
 export type Formatters = { day: (iso: string) => string; time: Intl.DateTimeFormat };
 export function formatters(timezone: string): Formatters {
   const day = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
