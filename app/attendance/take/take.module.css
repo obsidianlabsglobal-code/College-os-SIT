@@ -17,6 +17,7 @@
 /* On a phone the roll sheet is one job: its own bar takes the place of the menu bar while it is open. Today and Sign out stay at the top. */
 @media (max-width: 54.99rem) {
   :global(.app-shell):has(.sheetPage form) :global(.nx-rail .app-sidebar) { display: none; }
+  :global(.app-shell.app-shell):has(.sheetPage form) :global(.nx-rail)::after { content: none; }
   :global(.app-main):has(.sheetPage form) { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
   .sheetPage section { --bar-gap: calc(.625rem + env(safe-area-inset-bottom)); }
 }

@@ -48,7 +48,9 @@
 
 /* The bar in thumb reach: how many, Undo, and the one way on. */
 .bar { position: sticky; z-index: 6; bottom: var(--bar-gap); display: flex; align-items: center; gap: .5rem; padding: .5rem; border: 1px solid #FFFFFF24; border-radius: 20px;
-  background: #0C0C0E; color: var(--slab-text); box-shadow: 0 14px 34px -14px #000000B3; }
+  background: #0C0C0E; color: var(--slab-text);
+  /* The paper around and below the bar, so no row is read through the gap under it. */
+  box-shadow: 0 1.75rem 0 1rem var(--canvas); }
 .bar > :global(.button) { flex: none; min-height: 48px; padding-inline: 1rem; border-color: var(--volt); background: var(--volt); color: var(--volt-ink); }
 .bar > :global(.button):hover:not(:disabled) { border-color: #E4FF7A; background: #E4FF7A; color: var(--volt-ink); }
 .bar :focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }

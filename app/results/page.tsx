@@ -1,3 +1,4 @@
+import { subjectHue } from "../../lib/areas";
 import Link from "next/link";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
@@ -37,7 +38,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
         <table className={marks.sheet} aria-label={`Semester ${s.semester} results`}>
           <thead><tr><th scope="col">Subject</th><th scope="col">Credits</th><th scope="col">Internal</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Grade</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>{s.courses.map(c => <tr key={c.id}>
-            <th scope="row">{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</th>
+            <th scope="row"><span className="nx-subject" data-hue={subjectHue(c.course_name ?? c.course_code)}>{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</span></th>
             <td data-label="Credits" className={marks.num}>{c.credits}</td>
             <td data-label="Internal" className={marks.num}>{c.internal_marks} / 50</td>
             <td data-label="Exam" className={marks.num}>{c.external_marks === null ? "Absent" : `${c.external_marks} / 50`}</td>

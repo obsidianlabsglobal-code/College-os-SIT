@@ -33,9 +33,11 @@ function DestinationLink({ item, secondary = false, compact = false, onNavigate 
 /** One group of pages, closed until it is needed; the group of the page that is open now starts open. A plain disclosure, so it works
  * before the page's scripts load. A count waiting inside (people to approve) shows on the closed group too. */
 function Group({ group, compact, onNavigate }: { group: NavigationGroup; compact?: boolean; onNavigate?: () => void }) {
+  // A group is known by its first page's icon and colour; the one that holds the settings by the settings'.
+  const face = group.items.find(item => item.icon === "gear") ?? group.items[0];
   const waiting = group.items.reduce((n, item) => n + (item.badge ?? 0), 0);
   return <details className="nx-nav-group" open={group.items.some(item => item.active) || undefined}>
-    <summary data-area={group.items[0].area}><i className="nx-tile"><Icon name={group.items[0].icon} /></i><span>{group.name}</span>{waiting > 0 && <span className="nx-badge">{waiting > 99 ? "99+" : waiting}<span className="sr-only"> waiting</span></span>}
+    <summary data-area={face.area}><i className="nx-tile"><Icon name={face.icon} /></i><span>{group.name}</span>{waiting > 0 && <span className="nx-badge">{waiting > 99 ? "99+" : waiting}<span className="sr-only"> waiting</span></span>}
       <Icon name="chevron" size={16} /></summary>
     <div className={compact ? "nx-nav-links" : "nx-sheet-grid"}>{group.items.map(item =>
       <DestinationLink key={item.href} item={item} secondary compact={compact} onNavigate={onNavigate} />)}</div>

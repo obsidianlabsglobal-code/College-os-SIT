@@ -97,6 +97,15 @@ for (const [person, dock] of Object.entries(docks)) {
     // Each place in the phone's menu bar shows one line that fits inside it (Study materials reads "Materials" there).
     expect(await nav.locator("a:visible").evaluateAll(links => links.filter(link => { const label = link.querySelector(".nx-short") ?? link.querySelector(".nx-link-text")!, box = label.getBoundingClientRect();
       return box.height > 20 || label.scrollWidth > link.clientWidth; }).map(link => link.textContent))).toEqual([]);
+    // Help is one tap from any page, for every role; the person's own menu holds the rest, and Sign out is never a stray tap away.
+    await expect(page.getByRole("banner").getByRole("link", { name: "Help", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Your account" }).click();
+    const mine = page.getByRole("dialog", { name: "Your account" });
+    for (const entry of ["Settings", "Help"]) await expect(mine.getByRole("link", { name: entry })).toBeVisible();
+    await expect(mine.getByRole("button", { name: "Sign out", exact: true })).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(mine).toBeHidden();
     const more = nav.getByRole("button", { name: "More", exact: true });
     await expect(more).toBeVisible();
     expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
