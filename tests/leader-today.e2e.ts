@@ -53,7 +53,7 @@ test("office overview counts students and staff waiting and links pilot health",
   await expect(needs.getByRole("link", { name: /Review staff|Staff approvals/ })).toHaveAttribute("href", /\/approvals\/staff\?/);
   await expect(needs.getByRole("link", { name: "Check setup" })).toHaveAttribute("href", /\/admin\/pilot-health\?/);
   // The queue button on the slab keeps its own colours (it used to inherit the slab's link colour and vanish).
-  const queue = page.getByRole("link", { name: /Open my queue|Assign waiting requests/ });
+  const queue = page.getByRole("link", { name: /Open my requests|Assign waiting requests/ });
   expect(await queue.evaluate(el => getComputedStyle(el).color)).not.toBe(await queue.evaluate(el => getComputedStyle(el).backgroundColor));
   await noOverflow(page, "admin-today", testInfo);
 });

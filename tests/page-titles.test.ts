@@ -8,7 +8,7 @@ import { test } from "node:test";
 const named = ["app/admin/page.tsx", "app/clubverse/[id]/page.tsx", "app/courses/[id]/page.tsx", "app/innovation/[experiment]/page.tsx", "app/join/[kind]/page.tsx"];
 const pages = globSync("app/**/page.tsx").sort();
 const fixed = (file: string) => existsSync(file) ? readFileSync(file, "utf8").match(/export const metadata\b[^=]*=\s*\{\s*title:\s*"([^"]+)"/)?.[1] : undefined;
-const titleOf = (page: string) => fixed(page) ?? fixed(join(dirname(page), "layout.tsx"));
+const titleOf = (page: string) => page === "app/page.tsx" ? readFileSync(page, "utf8").match(/title: \{ absolute: "([^"]+) · College OS" \}/)?.[1] : fixed(page) ?? fixed(join(dirname(page), "layout.tsx"));
 
 test("every page has a title of its own", () => {
   assert.ok(pages.length > 140);

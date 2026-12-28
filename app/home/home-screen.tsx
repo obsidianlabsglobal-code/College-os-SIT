@@ -72,7 +72,7 @@ export function HomeGroups({ groups, role, query }: { groups: Groups; role: Role
       <button className="button secondary">Find</button>
     </form>
     <div className={styles.groups}>{groups.map(group => <details key={group.name} className={styles.group}>
-      <summary><span><strong>{group.name}</strong><span>{group.items.slice(0, 3).map(i => i.label).join(", ")}</span></span><Icon name="chevron" size={18} /></summary>
+      <summary><span><strong>{group.name}</strong><span>{group.items.slice(0, 3).map(i => i.plain ?? i.label).join(", ")}</span></span><Icon name="chevron" size={18} /></summary>
       <ul>{group.items.map(item => <li key={item.path}><Link href={item.href}><Icon name={item.icon} size={18} /><span><strong>{item.label}</strong><span>{item.hint}</span></span></Link></li>)}</ul>
     </details>)}</div>
   </section>;

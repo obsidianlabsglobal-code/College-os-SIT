@@ -237,7 +237,7 @@ export async function HodBoard({ current, attendance, all }: { current: Scope; a
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>College at a glance</p>
       <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing had waited too long at the last check"}</h2>
-      <p className="meta">A request lands here when the office has not looked at it for 48 hours. {soon ? "It shows here soon after that, once someone uses the app." : "NEXUS checks once a day, so it can show up to a day late."} The office still decides it.</p>
+      <p className="meta">A request lands here when the office has not looked at it for 48 hours. {soon ? "It shows here soon after that, once someone uses the app." : "The app checks once a day, so it can show up to a day late."} The office still decides it.</p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>
@@ -377,15 +377,15 @@ export async function AdminBoard({ current, timezone, settings, attendance, all 
       <h2 id="admin-focus">{open === 0 ? "No open service requests" : [plural(open, "open request"),
         ops?.unassigned ? `${ops.unassigned} without an owner` : null,
         ops?.oldest_open_hours != null ? `oldest waiting ${ops.oldest_open_hours} h` : null].filter(Boolean).join(" · ")}</h2>
-      <p className="meta">Current enrollment-letter requests in this institution. Starting review claims an unassigned request for you.</p>
-      <dl className={styles.kpis} aria-label="Enrollment-letter queue">
+      <p className="meta">Letter requests from students. Open one that nobody has taken and it becomes yours.</p>
+      <dl className={styles.kpis} aria-label="Letter requests">
         <div><dt>Awaiting review</dt><dd>{counts.submitted}</dd></div>
         <div><dt>In review</dt><dd>{counts.in_review}</dd></div>
-        <div><dt>Without an owner</dt><dd>{ops?.unassigned ?? 0}</dd></div>
-        <div><dt>Unread routed items</dt><dd>{inbox.filter(item => !item.read_at).length}</dd></div>
+        <div><dt>Nobody has it yet</dt><dd>{ops?.unassigned ?? 0}</dd></div>
+        <div><dt>Unread items</dt><dd>{inbox.filter(item => !item.read_at).length}</dd></div>
       </dl>
       <div className="row"><Link className="button" href={`/requests?${query}&view=${ops?.unassigned ? "unassigned" : "mine"}`}>
-        {ops?.unassigned ? "Assign waiting requests" : "Open my queue"}</Link></div>
+        {ops?.unassigned ? "Assign waiting requests" : "Open my requests"}</Link></div>
     </section>
     {waiting.length > 0 && <section className="panel" aria-labelledby="allocation-decisions">
       <h2 id="allocation-decisions">Teaching allocation proposals</h2>

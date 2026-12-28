@@ -26,7 +26,7 @@ export async function NeedsYou({ current }: { current: Scope }) {
       ? { key: "unmarked", count: unmarked, title: unmarked ? `${unmarked === 1 ? "class" : "classes"} not marked today` : "No class is missing attendance today",
         detail: "Classes held so far today without an attendance record.", href: "#department-attendance", action: "See attendance" }
       : { key: "unmarked", title: "Missed attendance shows once the timetable is published",
-        detail: "Until each class’s week is on the weekly timetable, NEXUS cannot tell which classes went unmarked.", href: `/timetable/grid?${query}`, action: "Open weekly timetable" }] : [],
+        detail: "Until each class’s week is on the weekly timetable, the app cannot tell which classes went unmarked.", href: `/timetable/grid?${query}`, action: "Open weekly timetable" }] : [],
     ...current.role === "hod" ? [{ key: "eligibility", count: condoning, title: condoning ? `condonation ${condoning === 1 ? "request" : "requests"} waiting` : "Exam eligibility",
       detail: "Review who can sit each semester-end exam, then freeze each course's list.", href: `/eligibility?${query}`, action: condoning ? "Review requests" : "Review eligibility" }] : [],
     ...insights && !scheduled ? [] : [{ key: "timetable", title: "Weekly timetable", detail: "Build each class’s week and publish it.", href: `/timetable/grid?${query}`, action: "Open timetable" }],

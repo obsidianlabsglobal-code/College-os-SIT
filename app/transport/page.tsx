@@ -69,7 +69,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <PageHeader title="Driver transport tools" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}}
       context="Only use the boarding controls when the vehicle is parked." />
     <section className="panel stack"><h2>Bus boarding screen</h2>
-      <p>Ask the transport office for the credential assigned to this bus. No personal phone number or rider roster is shown on the screen.</p>
+      <p>Ask the transport office for the code for this bus. No personal phone number or list of riders is shown on the screen.</p>
       <p><Link href="/transport/board" className="button">Open boarding screen</Link></p>
       <p><Link href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
     </section>
@@ -105,7 +105,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {yourBus(null)}
     <section className="panel stack" aria-label="Bus routes not published yet">
       <h2>Bus routes aren’t published yet</h2>
-      <p>Your college’s transport office hasn’t added its bus routes to NEXUS yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
+      <p>Your college’s transport office hasn’t added its bus routes yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
       <p className="meta">Nothing to do for now. Questions about the college bus go to the transport office.</p>
     </section>
     <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
@@ -121,7 +121,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const noticeExpiries=notices.flatMap(n=>!n.expired&&n.expires_at?[n.expires_at.getTime()]:[]);
   return <Chrome user={user} current={s} section="/transport">
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Today"}}
-      context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
+      context={office?"Set up routes, their stops in order, buses and the weekly timetable.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!office && <NoBusesToday days={noBuses}/>}

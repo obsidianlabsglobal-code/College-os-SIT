@@ -260,7 +260,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
         <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>
         <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
-          : "Accepting writes a new attendance revision that marks the student present. Both decisions are recorded with your reason and sent to the student."}</p>
+          : "Accepting saves the attendance again with the student present. Both decisions are recorded with your reason and sent to the student."}</p>
         {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id}>
           <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
             <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
@@ -317,9 +317,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         {changes[0]&&<aside aria-label="Verified room change">
           <h3>Verified room change</h3>
           <p>Moved from {changes[0].from_room_name} to {changes[0].to_room_name}. Go to {changes[0].current_room} at the displayed time.</p>
-          <p className="meta">Timetable revision {changes[0].revision} · Published {date.format(changes[0].published_at)} at {time.format(changes[0].published_at)} · {changes[0].reason}</p>
+          <p className="meta">Timetable version {changes[0].revision} · Published {date.format(changes[0].published_at)} at {time.format(changes[0].published_at)} · {changes[0].reason}</p>
           {current.role==="admin"&&<PreparedMessage title="Room-change announcement" buttonLabel="Copy room-change update"
-            description="The published timetable is the source. Paste this only to the affected class or authorized staff channel."
+            description="The published timetable is the source. Paste this only to the affected class or the staff group of this college."
             message={roomChangeMessage({course:detail.row.course,section:detail.row.section,
               date:periodLabel.format(new Date(date.format(detail.row.start))),time:`${time.format(detail.row.start)} (${timezone})`,
               oldRoom:changes[0].from_room_name,newRoom:changes[0].to_room_name})}/>}

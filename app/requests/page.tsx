@@ -95,8 +95,8 @@ export default async function Requests({ searchParams }: { searchParams: Promise
       <RequestFlow title="Where every request stands now" counts={counts} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
-        <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>
-        {current.role === "admin" && <nav className="row" aria-label="Queue view">{(Object.keys(views) as QueueView[]).map(key =>
+        <h2>{current.role === "admin" ? "Student requests" : "Your requests"}</h2>
+        {current.role === "admin" && <nav className="row" data-view-tabs aria-label="Which ones to show">{(Object.keys(views) as QueueView[]).map(key =>
           <Link key={key} href={`/requests?${query}&view=${key}`} aria-current={key === view ? "page" : undefined}
             className={key === view ? "button" : "button secondary"}>{views[key]}</Link>)}</nav>}
         {!records.length && <p className="empty-state">{view === "mine" ? "No requests are assigned to you." : view === "unassigned" ? "Every open request has an owner."

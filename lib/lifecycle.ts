@@ -35,7 +35,7 @@ export async function scheduleAccess(scope: Scope, raw: unknown) {
         SELECT $1,$2,$3::date,$4,$5 WHERE $3::date > ${today}
         ON CONFLICT (institution_id,account_id) DO UPDATE SET ends_on=EXCLUDED.ends_on,reason=EXCLUDED.reason,set_by=EXCLUDED.set_by,set_at=clock_timestamp()
           WHERE account_expiry.done_at IS NULL`, [scope.institution, x.account, x.endsOn, x.reason, scope.account]);
-      if (!n) throw new WorkflowError("Choose a future date. To end access today, use "Someone has left the college".");
+      if (!n) throw new WorkflowError("Choose a future date. To end access today, use Someone has left the college.");
     }
     await audit(client, scope, scope.institution, `account.expiry_${x.operation === "cancel" ? "cancelled" : "scheduled"}`, undefined, x.account);
   });

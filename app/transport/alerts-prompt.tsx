@@ -97,21 +97,21 @@ export function AlertsPrompt({ publicKey, target }: { publicKey: string | null; 
       {state === "checking" && <p className={styles.note}>Checking this phone…</p>}
 
       {state === "install" && <div className={styles.install}>
-        <p className={styles.text}>On iPhone and iPad, phone alerts only work from the NEXUS app on your home screen, not from a Safari tab. Add it once:</p>
+        <p className={styles.text}>On iPhone and iPad, phone alerts only work from the app on your home screen, not from a Safari tab. Add it once:</p>
         <ol className={styles.steps}>
           <li className={styles.step}><ShareIcon /><span className={styles.stepText}>Tap the Share button in Safari (at the bottom on iPhone, at the top on iPad).</span></li>
           <li className={styles.step}><AddIcon /><span className={styles.stepText}>Scroll down, tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</span></li>
-          <li className={styles.step}><HomeIcon /><span className={styles.stepText}>Open NEXUS from your home screen and come back here to allow bus alerts.</span></li>
+          <li className={styles.step}><HomeIcon /><span className={styles.stepText}>Open the app from your home screen and come back here to allow bus alerts.</span></li>
         </ol>
       </div>}
 
-      {state === "unsupported" && <p className={styles.text}>This browser cannot show phone alerts. Bus alerts still appear here in the app. On a phone, open NEXUS in Chrome or Safari.</p>}
+      {state === "unsupported" && <p className={styles.text}>This browser cannot show phone alerts. Bus alerts still appear here in the app. On a phone, open this page in Chrome or Safari.</p>}
       {state === "unavailable" && <p className={styles.text}>Phone alerts are not set up on this server yet. Bus alerts still appear here in the app.</p>}
 
       {(state === "off" || state === "working") && <button type="button" className={styles.allow} onClick={turnOn} disabled={state === "working"}>
         {state === "working" ? "Please wait…" : "Allow bus alerts"}</button>}
 
-      {state === "blocked" && <p className={styles.text}>Alerts are blocked for this site. Allow notifications for NEXUS in your browser or phone settings, then reload this page.</p>}
+      {state === "blocked" && <p className={styles.text}>Alerts are blocked for this site. Allow notifications for this app in your browser or phone settings, then reload this page.</p>}
 
       {state === "on" && <div className={styles.on}>
         <p className={styles.status}><span className={styles.dot} aria-hidden="true" />Bus alerts are on for this phone.</p>

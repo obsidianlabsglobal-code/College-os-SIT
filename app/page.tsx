@@ -20,7 +20,8 @@ import { TeacherToday } from "./home/teacher-today";
 import { homeView } from "../lib/home";
 import { SemesterNote } from "./semester-note";
 
-export const metadata = { title: "Today" };
+// The first page sits beside the layout that holds the "… · College OS" pattern, so it writes its title in full.
+export const metadata = { title: { absolute: "Today · College OS" } };
 
 // Today: one calm screen for every role. What to do now, at most five lines that need the person, then the menu's groups. Charts, reports
 // and long lists are on /overview.
