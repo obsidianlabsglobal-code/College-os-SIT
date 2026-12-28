@@ -99,6 +99,8 @@ test("room supply names the largest coming section", async () => {
     VALUES ($1,gen_random_uuid(),$2,$3,$4,$5,tstzrange(now()+interval '20 days',now()+interval '20 days 1 hour'),'published',$4,now(),true)`, [i, offering, section, as.get("faculty")!.account, room]);
   const row = (await resourcePlanning(as.get("principal")!))!.rooms.find(r => r.name === `Speed room ${tag}`)!;
   assert.deepEqual([row.hours, row.largest], [0, 3], "20 days ahead is not this week's use, but the section is still the largest there");
+  // This class stands at the hour of the run; left behind it would keep this teacher busy in other tests' weeks.
+  await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND offering_id=$2 AND state='published'", [i, offering]);
 });
 
 test("one course's classes are found by an index", async () => {

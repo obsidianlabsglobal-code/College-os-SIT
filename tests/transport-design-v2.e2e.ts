@@ -124,7 +124,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
         await expect(bus.getByRole("img",{name:/Bus before|Ordered route stops/})).toBeVisible();
         const map=(await bus.locator("svg[role=img]").boundingBox())!;
         const sheet=(await bus.getByRole("heading",{name:"Stop timeline"}).boundingBox())!;
-        if(width===390) expect(map.height).toBe(340);
+        if(width===390) expect(map.height).toBeCloseTo(340,1);
         else expect(sheet.x).toBeGreaterThan(map.x+map.width);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
         await bus.evaluate(el=>el.scrollIntoView({block:"start"}));

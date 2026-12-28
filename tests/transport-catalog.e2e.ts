@@ -22,6 +22,9 @@ test("office sets up a fictional route and stops; student saves an eligible choi
   page.setDefaultTimeout(9000);
   const suffix=randomUUID().slice(0,7),code=`SIM-${suffix}`,name="Fictional Cedar shuttle",bus=`Fictional vehicle ${suffix}`;
   const grant=await grantFakeTransportOffice(owner);
+  // The student has picked no stop yet, whatever an earlier test left; it is put back at the end.
+  const {rows:[student]}=await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")]);
+  const {rows:[before]}=await owner.query("DELETE FROM transport_choice WHERE institution_id=$1 AND student_id=$2 RETURNING route_id,stop_id",[f.institution,student.id]);
   const card=()=>page.getByRole("region",{name,exact:true});
   await page.setViewportSize({width:390,height:844});
   await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.208.82"});
@@ -75,6 +78,7 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await expect(page.getByText(name,{exact:false})).toHaveCount(0);
   } finally {
     await clearTransportFixture(owner,[code],[bus],grant);
+    if(before) await owner.query("INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[f.institution,student.id,before.route_id,before.stop_id]);
     await owner.end();
   }
 });

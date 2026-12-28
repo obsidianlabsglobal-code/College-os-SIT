@@ -1,5 +1,5 @@
 // covers: AD-020
-// A page is asked for when its link is pressed down, once, and never by looking or pointing; a phone that saves data asks only when the press ends.
+// A page is asked for when its link is pressed down (one that writes down that it was opened: when the press ends), once, and never by looking or pointing; a phone that saves data asks only when the press ends.
 // The times are printed for the record. They depend on the machine, so the test holds only the order and the number of requests.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { at, signInAs } from "./support/core-jobs";
@@ -30,8 +30,11 @@ test("pointing asks for nothing, pressing asks once, and that answer opens the p
     await page.waitForTimeout(300);
     expect(asked, "pointed at only").toEqual([]);
     await page.mouse.down();
-    await expect.poll(() => asked).toEqual([path]);
+    // Opening notices marks them as read, so that page waits until the press ends (lib/open-ahead.ts).
+    const waits = path === "/notices";
+    if (!waits) await expect.poll(() => asked).toEqual([path]);
     await page.waitForTimeout(80);  // how long a person's press lasts, about
+    expect(asked, "while pressed").toEqual(waits ? [] : [path]);
     const up = Date.now();
     await page.mouse.up();
     await expect(page).toHaveURL(url => url.pathname === path);
