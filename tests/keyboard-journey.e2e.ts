@@ -141,9 +141,8 @@ test("bus: another stop chosen", async ({ page }) => {
     await page.keyboard.press("Enter");
   }
   await tabTo(page, stop);
-  const before = await stop.inputValue();
-  await page.keyboard.press("ArrowDown");
-  await expect(stop).not.toHaveValue(before);
+  for (let n = 0; n < 60 && !(await stop.inputValue()).startsWith(fx.bus); n++) await page.keyboard.press("ArrowDown");
+  expect((await stop.inputValue()).startsWith(fx.bus)).toBe(true);
   await tabTo(page, send(form));
   await page.keyboard.press("Enter");
   await expect.poll(() => fx.count("transport_bus_rider WHERE institution_id=$1 AND account_id=$2 AND bus_id=$3 AND active", [fx.student, fx.bus])).toBe(1);

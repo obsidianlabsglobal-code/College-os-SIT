@@ -56,9 +56,6 @@ export async function MissionControl({ current, timezone, all }: { current: Scop
   const query = workspaceQuery(current);
   // Row 377: each card says where its figures come from; they are read live for this page, so "as of" is this moment.
   const readAt = clockTime(new Date(), timezone);
-  // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
-  const rightNow = new Date();
-  const now = new Date(rightNow.getTime() - rightNow.getTime() % 300_000);
   const waiting = attendanceWork.filter(item=>item.state==="published");
   const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
   const teaching = courses.filter(c => !c.retired && c.phase === "current");
