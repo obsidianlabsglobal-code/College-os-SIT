@@ -73,6 +73,8 @@ export const pages: Place[] = [
   { key: "page:/policies", path: "/policies", label: "Policies", hint: "Approved rules of the college", roles: college, when: ["POLICY", "POLICY LEAVE", "POLICY ATTENDANCE", "POLICY EXAM", "POLICY LIBRARY", "POLICY FEES"] },
   { key: "page:/aura", path: "/aura", label: "AURA", hint: "Ask a question about your studies", roles: ["student", "faculty"], when: ["AURA QUESTION?"] },
   { key: "page:/aura/agents", path: "/aura/agents", label: "AURA agents", hint: "Assistants that prepare work for you to check", roles: ["admin", "principal", "transport"], when: ["AURA"] },
+  { key: "page:/settings/data", path: "/settings/data", label: "Your data", hint: "What is kept about you, a copy of it, and asking for a change", roles: everyone, when: ["PRIVACY MY? SHOW? WHAT? CHANGE? DELETE?"] },
+  { key: "page:/admin/privacy", path: "/admin/privacy", label: "Privacy and staff sign-in", hint: "Who to ask about data, and which staff use a second step", roles: ["admin"], when: ["PRIVACY CHANGE?"] },
   { key: "page:/settings", path: "/settings", label: "Settings", hint: "Language, text size, theme and alerts", roles: everyone, when: ["SETTINGS CHANGE? NOTICE?"] },
   { key: "page:/help", path: "/help", label: "Help", hint: "How to use College OS, step by step", roles: everyone, when: ["HELP HOW?"] },
   { key: "page:/#class-attendance", path: "/overview#class-attendance", label: "Class attendance", hint: "Who is below the minimum in your classes", roles: ["faculty"], when: ["SHORTAGE ATTENDANCE? STUDENT? SHOW?"] },

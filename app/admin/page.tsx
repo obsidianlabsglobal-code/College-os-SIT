@@ -48,7 +48,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Se
   const waiting = [[students, "student", "/approvals/students"], [staff, "staff member", "/approvals/staff"]] as const;
   const also = [["/subjects", "Class subjects", "Which subjects a class has, and who teaches them"], ["/admin/semester", "Next semester", "Move a class to its next semester"],
     ["/admin/roster-import", "Import teachers and students", "From the college’s own sheet"], ["/admin/students", "Student records", "Names, USNs and classes"],
-    ["/admin/pilot-health", "Setup progress", "What is done and what is left"], ["/admin/channels", "Phone, email and text alerts", "Which alerts can go out"]] as const;
+    ["/admin/pilot-health", "Setup progress", "What is done and what is left"], ["/admin/channels", "Phone, email and text alerts", "Which alerts can go out"],
+    ["/admin/privacy", "Privacy and staff sign-in", "Who to ask about data, and which staff use a second step"]] as const;
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="College setup" parent={{ href: `/?${query}`, label: "Today" }} context="Choose what you want to change." />
     <div className={styles.home}>

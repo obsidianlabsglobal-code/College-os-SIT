@@ -633,6 +633,9 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .workspace-sheet .nx-sheet-action { margin-bottom: .625rem; }
 .nx-rail #workspace-navigation .nx-menu-action { margin: .25rem 0 .5rem; min-height: 52px; background: var(--volt); color: var(--volt-ink); font: 700 var(--text-md)/1.2 var(--font-display); }
 .nx-rail #workspace-navigation .nx-menu-action:hover { background: var(--volt); color: var(--volt-ink); box-shadow: 0 0 0 3px #FFFFFF; }
+/* One lime bar at a time: beside the main button, the page that is open is marked by an outline. */
+@media (min-width: 55rem) { .nx-rail #workspace-navigation .nx-menu-action ~ a[aria-current="page"], .nx-rail #workspace-navigation .nx-menu-action ~ * a[aria-current="page"] { background: transparent; color: #FFFFFF; box-shadow: inset 0 0 0 2px var(--volt); }
+  .nx-rail #workspace-navigation .nx-menu-action ~ a[aria-current="page"] :is(.nx-icon, .nx-hint), .nx-rail #workspace-navigation .nx-menu-action ~ * a[aria-current="page"] :is(.nx-icon, .nx-hint) { color: var(--volt); } }
 /* On phones the side menu becomes the dock, which keeps its five places; the big button lives in the More sheet there. */
 @media (max-width: 54.99rem) { .nx-rail #workspace-navigation .nx-menu-action, #workspace-navigation .nx-menu-action { display: none !important; } }
 

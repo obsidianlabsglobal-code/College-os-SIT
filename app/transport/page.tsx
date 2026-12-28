@@ -98,7 +98,8 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
   // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
   // Live times join only when the bus runs as a published route and the student's active trip is on that route.
   const view=await busView(p.view), publicKey=office?null:await pushPublicKey();
-  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList} removed={removed} view={view} base={`/transport?${workspaceQuery(s)}`}
+  // A pickup from a published route is already on the page; an empty bus list above it would say the opposite.
+  const yourBus=(liveHref:string|null)=>office||(!bus&&!removed&&!busList.length&&timeline)?null:<YourBus scope={s} data={bus} choices={busList} removed={removed} view={view} base={`/transport?${workspaceQuery(s)}`}
     publicKey={publicKey} updatedAt={timeline?.observedAt??null}
     live={bus?.liveTrip&&timeline?.trip===bus.liveTrip?timeline.timeline:null} liveHref={liveHref}/>;
   // With a bus on the college list, the live map is the Map view; the Stops view already carries the live times.
