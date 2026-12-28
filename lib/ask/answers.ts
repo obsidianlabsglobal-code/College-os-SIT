@@ -73,7 +73,7 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
         items: rows.map(a => ({ title: a.title, detail: `${a.course}. Due ${long.format(a.deadline)}` })) };
     }
     case "answer:absent_today": {
-      const section = choice.details.section?.replace(/[^a-z0-9]/g, ""), classes = (await teacherInsights(scope)), link = { label: "Open class attendance", path: "/#class-attendance" }, source = "The classes you teach";
+      const section = choice.details.section?.replace(/[^a-z0-9]/g, ""), classes = (await teacherInsights(scope)), link = { label: "Open class attendance", path: "/overview#class-attendance" }, source = "The classes you teach";
       const named = section ? classes.filter(c => (c.label.split(" · ").at(-1) ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").endsWith(section)) : classes;
       const title = "Absent today";
       if (section && !named.length) return { title, summary: `No attendance is recorded in a class you teach in ${choice.details.section!.toUpperCase()}.`, source, link, ...none };

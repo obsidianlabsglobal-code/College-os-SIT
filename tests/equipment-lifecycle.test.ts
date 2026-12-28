@@ -16,7 +16,7 @@ const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL })
 const as = new Map<string, Scope>();
 const i = fixtures.institution;
 const tag = randomUUID().slice(0, 8);
-const kit = { projector: randomUUID(), printer: randomUUID() };
+const kit = { projector: randomUUID(), printer: randomUUID() }, room = randomUUID();
 const rejects = (run: () => Promise<unknown>, pattern?: RegExp) =>
   assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)));
 const day = (d: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + d * 86400000));
@@ -28,14 +28,14 @@ before(async () => {
     const { rows: [row] } = await owner.query('SELECT id FROM "user" WHERE email=$1', [demoEmail(alias)]);
     as.set(alias, { account: row.id, role, institution: alias === "tenant" ? fixtures.otherInstitution : fixtures.institution });
   }
-  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'equipment','Fictional AV room'),($1,$4,$5,'equipment','Fictional AV room')",
-    [i, kit.projector, `Projector ${tag}`, kit.printer, `3D printer ${tag}`]);
+  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'equipment','Fictional AV room'),($1,$4,$5,'equipment','Fictional AV room'),($1,$6,$7,'room','Fictional block')",
+    [i, kit.projector, `Projector ${tag}`, kit.printer, `3D printer ${tag}`, room, `Room ${tag}`]);
 });
 after(async () => {
   const items = Object.values(kit);
   for (const table of ["equipment_request", "custody_loan", "equipment_lifecycle_change", "equipment_move", "equipment_maintenance"])
     await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND resource_id=ANY($2)`, [i, items]);
-  await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, items]);
+  await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, [...items, room]]);
   await Promise.all([db.end(), owner.end()]);
 });
 
@@ -78,7 +78,7 @@ test("equipment goes for repair, back into service, and is retired only when it 
   await assert.rejects(owner.query("INSERT INTO equipment_move (institution_id,resource_id,from_location,to_location,reason,moved_by) VALUES ($1,$2,'a','b','x',$3)",
     [i, kit.projector, admin.account]), /cannot be moved/);
   await assert.rejects(owner.query("UPDATE equipment_request SET state='approved' WHERE institution_id=$1 AND id=$2", [i, reserved]), /not in service/);
-  await assert.rejects(owner.query("UPDATE campus_resource SET lifecycle='retired' WHERE institution_id=$1 AND kind='room' AND id=(SELECT id FROM campus_resource WHERE institution_id=$1 AND kind='room' LIMIT 1)", [i]),
+  await assert.rejects(owner.query("UPDATE campus_resource SET lifecycle='retired' WHERE institution_id=$1 AND id=$2", [i, room]),
     /campus_resource_lifecycle_kind/);
 
   const history = (await item(admin, kit.projector))!.history;
