@@ -1,6 +1,7 @@
 // "Can I miss this class?" in the words students type: a question becomes a small fixed plan, or nothing. No model and no records here:
 // lib/aura/attendance-answer.ts matches the subject words against the asker's own subjects and does the arithmetic. Text that fits no
 // pattern below stays with the router's other rules, so an instruction hidden in a question is only ever words that match nothing.
+import { kannadaAttendance } from "../ask/kannada-words";
 
 export type When = { kind: "this" | "next" } | { kind: "day"; offset: number } | { kind: "weekday"; day: number; next: boolean } | { kind: "week"; next: boolean };
 export type AttendanceQuestion = {
@@ -16,6 +17,8 @@ export type AttendanceQuestion = {
   unsure: boolean;
   /** "both": right only for two named subjects or one stated day. */
   both: boolean;
+  /** "Together", "in total": the number is one amount for everything named, so it fits one subject only. */
+  total: boolean;
   /** A stated percentage; otherwise the college's own minimum is used. */
   goal: number | null;
   /** A part of the day asked about: a start time in minutes, before or after noon, or the first or last class. */
@@ -49,10 +52,16 @@ const missWords = set("miss missing skip skips skipping skp bunk bunks bunking a
 const pastWords = set("missed skipped bunked");
 const tomorrowWords = set("tomorrow tmrw tmr tmw tmrow 2moro 2morrow tomoro kal nale naale");
 const todayWords = set("today todays tdy 2day aaj ivattu");
+/** The day after tomorrow in one word. */
+const overmorrowWords = new Set(["overmorrow", "parso", "parson", "dayafter", ...kannadaAttendance.dayAfter]);
+/** "3 classes of control and power together": one number shared by the subjects, not that many in each. */
+const totalWords = set("together total totally combined altogether overall milake");
+/** Again and again without a number: how many classes that is can't be known. */
+const repeated = /\b(?:(?:every )?now and then|on and off|off and on|again and again|time and again|here and there|back to back|in a row|one after (?:another|other|the other)|once in a while|from time to time|keeps? (?:on )?miss|kept miss|many times|times times|repeatedly|continuously|continuous|consecutive|consecutively|constantly|sometimes|occasionally|mostly|usually|habitually|randomly|whenever)\b/;
 /** Words for how many or how long, in the spellings and languages students use. */
 const amounts: Record<string, string> = Object.fromEntries(Object.entries({ all: "sab sabhi saare sare saari sari ella yella everything entire whole full poora pura puri poori", every: "each har", remaining: "rest baki baaki leftover balance",
   daily: "roz rozana everyday", week: "wk hafta hafte", weeks: "wks", month: "mahina mahine", days: "din", half: "aadha aadhi adha", times: "baar bar", except: "excluding besides apart alawa siway siwa barring minus excpt",
-  until: "till til untill upto", sem: "semester semster term sems semesters", few: "several couple handful bunch lots lot loads most majority plenty", onwards: "onward onwords", leaves: "leavs" })
+  until: "till til untill upto", sem: "semester semster term sems semesters", few: "several couple handful bunch lots lot loads most majority plenty", onwards: "onward onwords", leaves: "leavs", after: "aftr afta aftar", and: `aur ${kannadaAttendance.and}`, consecutive: "lagatar" })
   .flatMap(([to, from]) => from.split(" ").map(word => [word, to])));
 const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const weekdayWord = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(day|nesday|rsday|urday|sday)?$/;
@@ -71,6 +80,7 @@ const plain = set(`a an the this that these those it is am are was be been being
   toh to agar jaunga jaungi jau jana jaaye jaye jayega jaega jayegi padega padegi padta kaise kaisa kab aur ya nahi nai na se tak wala wali
   badhaye badhau badhao badhana badhega sudhar sudharu sudhare bachega
   all every remaining daily week weeks month months days half times except until sem few onwards leaves thrice another other others alternate always forever regularly often frequently fortnight weekly monthly
+  together total totally combined altogether overall milake overmorrow again repeatedly continuously continuous consecutive consecutively constantly sometimes occasionally mostly usually habitually randomly whenever keep keeps kept row off here
   weekend weekends since starting between second third fourth fifth both
   morning afternoon evening once twice time times mass proxy effect going about like want wanna gonna lets let there im ill id its thats exactly per cent wise subject subjects course paper kuch`
   .split(/\s+/).join(" "));
@@ -86,6 +96,7 @@ function canonical(raw: string): string {
   if (labWords.has(raw)) return "lab";
   if (missWords.has(raw)) return "miss";
   if (pastWords.has(raw)) return "missed";
+  if (overmorrowWords.has(raw)) return "overmorrow";
   if (tomorrowWords.has(raw) || (raw.length >= 6 && distance(raw, "tomorrow") <= 2)) return "tomorrow";
   if (todayWords.has(raw)) return "today";
   if (raw in amounts) return amounts[raw];
@@ -105,8 +116,9 @@ export function attendanceQuestion(message: string): AttendanceQuestion | null {
   const sentences = message.split(/(?<=[.?!;])\s+|\n+/).filter(part => part.trim());
   if (sentences.length > 1) for (const part of sentences.slice(0, 10)) {
     const q = readSentence(part);
-    // "Can I miss control class? For 2 weeks.": a sentence that only says how many or how long belongs to the question.
-    if (q?.sure) return q.intent === "miss" && sentences.some(other => other !== part && onlyAmount(other)) ? { ...q, unsure: true } : q;
+    // "Can I miss control class? For 2 weeks.": a sentence that only says how many or how long belongs to the question. So does one that
+    // gives a length or a day of its own: "I am out of station for ten days. Can I miss control class", "… tomorrow. And also on Friday".
+    if (q?.sure) return q.intent === "miss" && sentences.some(other => other !== part && (onlyAmount(other) || saysWhen(other, q))) ? { ...q, unsure: true } : q;
   }
   return readSentence(message);
 }
@@ -136,6 +148,10 @@ function extent(tokens: Token[], used: (i: number) => boolean, when: When | null
     if (months.test(x.raw) || x.raw === "may" && (tokens[i - 1]?.n || tokens[i + 1]?.n)) return "DATE";
     if (weekdayWord.test(x.raw) && (x.raw.length > 3 || !["sat", "sun"].includes(x.raw) || /^(on|this|next|and|or|to)$/.test(before ?? ""))) return "WEEKDAY";
     if (/^(sun|mon|tues|wednes|thurs|fri|satur)days$/.test(x.raw)) return "WEEKDAYS";
+    // "Kal se", "Friday tak": from then on, and until then.
+    if (/^(se|inda|yinda)$/.test(x.raw) && (/^(today|tomorrow|overmorrow)$/.test(before ?? "") || weekdayWord.test(tokens[i - 1]?.raw ?? ""))) return "from";
+    if (x.raw === "tak") return "until";
+    if (/^(consecutive|continuous|straight)$/.test(x.w) && (tokens[i - 1]?.n || before! in numberWords)) return "more";  // "2 consecutive classes"
     if (x.w === "once") return "1 times"; if (x.w === "twice") return "2 times"; if (x.w === "thrice") return "3 times";
     if (x.raw === "one" && /^(this|that|the|next|am|pm|which)$/.test(before ?? "")) return "·";  // "the one at 10"
     if (x.raw in hindi) return /^(class|lab|times|days|week|weeks)$/.test(after ?? "") ? String(hindi[x.raw]) : x.raw === "do" ? "do" : "§";
@@ -157,6 +173,7 @@ function extent(tokens: Token[], used: (i: number) => boolean, when: When | null
   take(/\bday after tomorrow\b/, () => time.add("2")); take(/\btomorrow\b/, () => time.add("1")); take(/\btoday\b/, () => time.add("0"));
   take(/\b(?:this|next) (?:all )?week\b/, m => time.add(m[0].includes("next") ? "next" : "week"));
   take(/\b(?:(?:this|next|coming) )?WEEKDAY\b/, () => { time.add(`day${whens++}`); });
+  take(/\bovermorrow\b/, () => time.add("2"));
   const oneDay = when !== null && (when.kind === "day" || when.kind === "weekday"), dated = oneDay || when?.kind === "week";
   if (oneDay) take(/\b(?:(?:all|1|a|the|that|same) )?day\b/);
   // A part of the day.
@@ -178,7 +195,10 @@ function extent(tokens: Token[], used: (i: number) => boolean, when: When | null
   // Digits that belong to a subject's name ("maths 3") are checked against the subjects themselves.
   take(/(?<=§ )\d(?= |$)/);
   if (time.size > 1 || ats > 1 || leftover.test(v) || /\bmiss some\b|\bsome (?:§ )?class/.test(v) || !dated && /\b(?:classes|leave)\b/.test(v)) unsure = true;
-  return { count, rest, unsure, perDay, both: tokens.some(x => x.w === "both") };
+  // "Now and then", "again and again", "keep missing": more than one class, and nobody said how many. "3 back to back" is 3.
+  const said = tokens.map(x => x.w).join(" ");
+  if ((count === null || /\bonce in a while\b/.test(said)) && repeated.test(said)) { unsure = true; rest = false; }
+  return { count, rest, unsure, perDay, both: tokens.some(x => x.w === "both"), total: tokens.some(x => totalWords.has(x.raw)) };
 }
 
 /** A sentence with little but a number, period or date in it: "for 2 weeks", "all of them", "twice". */
@@ -187,6 +207,19 @@ function onlyAmount(sentence: string) {
   if (!tokens.length || tokens.length > 8 || tokens.filter(x => !known(x)).length > 1 || tokens.some(x => x.w === "pct" || x.w === "att")) return false;
   const read = extent(tokens, () => false, null);
   return read.unsure || read.rest || read.count !== null;
+}
+
+/** Whether another sentence gives a stretch of time, or a day the question itself does not have. What is over ("I missed 3 days") adds nothing. */
+function saysWhen(sentence: string, q: AttendanceQuestion) {
+  const tokens = tokenize(lowered(sentence)), t = tokens.map(x => x.w in numberWords ? String(numberWords[x.w]) : x.w).join(" ");
+  if (/\b(missed|already|yesterday|last (?:week|month|sem)|did|was|were|had)\b/.test(t) && !/\b(will|going|gonna|next|more|until|till|from|and)\b/.test(t)) return false;
+  if (/\b\d+ (?:more )?(?:days?|weeks?|months?|class|times)\b|\b(?:for|till|until|from|since|whole|entire|all|every|rest|remaining|next|this) (?:the |a |of |this |next |all )*(?:days?|weeks?|months?|sem|end)\b|\bfortnight\b/.test(t)) return true;
+  if (tokens.some((x, i) => months.test(x.raw) && (tokens[i - 1]?.n || tokens[i + 1]?.n || /^(st|nd|rd|th)$/.test(tokens[i - 1]?.w ?? "")))) return true;
+  if (q.when?.kind === "this") return false;
+  const day = /\b(today|tomorrow|overmorrow)\b/.exec(t)?.[1], offset = day ? ["today", "tomorrow", "overmorrow"].indexOf(day) : null;
+  if (offset !== null && !(q.when?.kind === "day" && q.when.offset === offset)) return true;
+  const named = tokens.find(x => weekdayWord.test(x.raw) && (x.raw.length > 3 || !["sun", "sat"].includes(x.raw)));
+  return named !== undefined && !(q.when?.kind === "weekday" && q.when.day === weekdays.indexOf(named.raw.slice(0, 3)));
 }
 
 function readSentence(message: string): AttendanceQuestion | null {
@@ -247,12 +280,12 @@ function readSentence(message: string): AttendanceQuestion | null {
 
   // When. "Kal" is also yesterday in Hindi; a question about missing a class can only mean tomorrow.
   const named = tokens.find(x => weekdayWord.test(x.raw) && !["sun", "sat"].includes(x.raw));
-  const when: When | null = /\b(day after tomorrow|parso|overmorrow)\b/.test(t) ? { kind: "day", offset: 2 } : has("tomorrow") ? { kind: "day", offset: 1 } : has("today") ? { kind: "day", offset: 0 }
+  const when: When | null = /\b(day after tomorrow|overmorrow)\b/.test(t) ? { kind: "day", offset: 2 } : has("tomorrow") ? { kind: "day", offset: 1 } : has("today") ? { kind: "day", offset: 0 }
     : /\bnext (all )?week\b/.test(t) ? { kind: "week", next: true } : /\bthis (all )?week\b/.test(t) ? { kind: "week", next: false }
     : named ? { kind: "weekday", day: weekdays.indexOf(named.raw.slice(0, 3)), next: tokens[tokens.indexOf(named) - 1]?.w === "next" }
     : /\bnext (\w+ )?class\b/.test(t) ? { kind: "next" } : /\b(this|current|now|ongoing) ?(\w+ )?(class|lab)?\b/.test(t) && cls ? { kind: "this" } : null;
 
-  const { count, rest, unsure, perDay, both } = asksMiss ? extent(tokens, i => used.has(i), when) : { count: null, rest: false, unsure: false, perDay: false, both: false };
+  const { count, rest, unsure, perDay, both, total } = asksMiss ? extent(tokens, i => used.has(i), when) : { count: null, rest: false, unsure: false, perDay: false, both: false, total: false };
 
   // What is asked.
   const number = /\b(how many|how much|kitn[aei]|no of|number of|max|maximum|safe|count of|(remaining|balance) miss|miss limit)\b/.test(t) || (count === null && /\bafford to miss\b|\bmiss (any |some )?more class\b/.test(t));
@@ -289,6 +322,6 @@ function readSentence(message: string): AttendanceQuestion | null {
   const about = possessive && !known({ raw: possessive[1], w: canonical(possessive[1]), n: null }) ? possessive[1] : aux >= 0 ? tokens[aux + 1].raw : null;
   const bunk = tokens.some(x => /^bunk/.test(x.raw));
   const settled = asksMiss ? cls || att || bunk || (when !== null && !words.length) || (number && !words.length) || /\bleaves?\b/.test(away?.[0] ?? "") : intent === "spare" ? att : intent !== "goal" || att || !words.length;
-  return { intent, when, count, perDay, rest, unsure, both, goal, at, lab: has("lab"), words: words.slice(0, 8), named: place, about, sure: settled && about === null,
+  return { intent, when, count, perDay, rest, unsure, both, total, goal, at, lab: has("lab"), words: words.slice(0, 8), named: place, about, sure: settled && about === null,
     assumed: goal !== null && !att && !cls && !asksMiss };
 }

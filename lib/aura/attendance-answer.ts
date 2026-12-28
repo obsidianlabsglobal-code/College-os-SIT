@@ -234,7 +234,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
   const askBack = () => answer("I'm not sure which classes you mean, so I haven't counted them. Ask again with a number of classes, all remaining classes, today, tomorrow, one weekday, this week or next week. How many you can miss in all:",
     on.map(x => ({ title: `${x.course}: ${now(plan.get(x.id)!)}`, detail: spareWords(plan.get(x.id)!, aimOf(plan.get(x.id)!)).text, href: attendanceLink })), on, [...notes, ...caveats(on)]);
   const simple = !q.when && q.count === null && !q.rest;
-  if (q.unsure || q.both && picked.length !== 2 && !(q.when && q.when.kind !== "this" && q.when.kind !== "next") || q.perDay && !picked.length
+  if (q.unsure || q.total && q.count !== null && picked.length !== 1 || q.both && picked.length !== 2 && !(q.when && q.when.kind !== "this" && q.when.kind !== "next") || q.perDay && !picked.length
     || found.loose.some(word => /\d/.test(word)) || simple && found.loose.length || q.lab && !picked.length && !labs.length && (q.count !== null || q.rest)) return askBack();
   // Every class left this term.
   if (q.rest) {

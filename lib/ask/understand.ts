@@ -24,7 +24,7 @@ const turns = new Set(["NOT", "CANCEL", "DELETE", "REJECT"]);
 const stateChange = /^(ADD|SEND|ENTER|TAKE|APPROVE|UPLOAD|ASSIGN|IMPORT|CHANGE)$/;
 
 const sectionWords = /(?:^|\s)(?:(\d)(?:\s?(?:st|nd|rd|th))?\s?(?:sem|semester)\s)?(eee|ece|cse|ise|mech|civil|aiml|ec|ee|cs|cv)[\s-]?([a-f])(?=\s|$)(?:\s(?:section|sec|class))?/;
-const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?\d{2,4}[a-z]?)|lab(?: no| number)? (\d{1,3}[a-z]?)|([a-z]?\d{3}[a-z]?))(?=\s|$)/;
+const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?\d{2,4}[a-z]?)|lab(?: no| number)? (\d{1,3}[a-z]?)|([a-z]?\d{3}[a-z]?))(?=\s|$)(?! (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|people|students|days|classes))/;
 
 const subjectLetters = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^(and|of|the|for|in|to|with)$/.test(w));
 function namesSubject(word: string, subjects: readonly string[]) {
@@ -66,11 +66,12 @@ export function understand(text: string, setting: Setting): Understanding {
   if (words.some((x, i) => used.has(i) && x.meaning === "TOMORROW")) weights.set("TOMORROW", 0.05);
   const total = [...weights.values()].reduce((a, b) => a + b, 0), turned = [...weights.keys()].some(m => turns.has(m));
 
+  const asked = said.from !== null || ["WANT", "APPLY", "LETTER", "HALF"].some(m => weights.has(m)) || Object.keys(kinds).some(m => weights.has(m));
   const found: (Choice & { explained: number })[] = [];
   const weigh = (list: Place[], type: Choice["type"], lift: number) => {
     for (const item of list) {
       if (!item.roles.includes(role)) continue;
-      const best = item.when.map(phrase => fit(phrase, weights, total, item.free ?? false)).sort((a, b) => b.score - a.score || b.explained - a.explained)[0];
+      const best = item.when.map(phrase => fit(phrase, weights, total, item.free === "asked" ? asked : item.free ?? false)).sort((a, b) => b.score - a.score || b.explained - a.explained)[0];
       if (best.score > 0) found.push({ key: item.key, type, path: item.path, label: item.label, hint: item.hint, score: best.score + lift, explained: best.explained, details: {} });
     }
   };

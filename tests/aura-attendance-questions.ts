@@ -230,3 +230,37 @@ export const askedAmountsLater: [string, Expected][] = [
   ["can i miss both networks classes", back(["NET"])],
   ["can i miss networks this weekend", back(["NET"])],
 ];
+
+/** Left over from the independent tester: the length in another sentence, "now and then", two days joined in Hindi or Kannada, one number for two
+ * subjects. The first ten are the tester's; before the correction 19 of these 28 were answered for one class, one day or that many in each subject. */
+export const askedSpans: [string, Expected][] = [
+  ["i am out of station for ten days. can i miss networks class", back(["NET"])],
+  ["can i miss networks class tomorrow. and also on friday", back(["NET"])],
+  ["can i miss networks class now and then", back(["NET"])],
+  ["can i miss networks class again and again", back(["NET"])],
+  ["what if i keep missing networks class", back(["NET"])],
+  ["can i miss networks class back to back", back(["NET"])],
+  ["can i miss networks class tomorow n day aftr", back(["NET"])],
+  ["naale mattu nadiddu networks class miss madbahuda", back(["NET"])],
+  ["kal se networks class bunk karu kya", back(["NET"])],
+  ["can i miss 3 classes of networks and signals together", back(["SIG", "NET"])],
+  ["kal aur parso networks class miss karu", back(["NET"])],
+  ["friday tak networks class miss karu", back(["NET"])],
+  ["can i miss networks class on and off", back(["NET"])],
+  ["can i miss networks class. i will be back on monday", back(["NET"])],
+  ["going home on 5th jan. can i miss networks class", back(["NET"])],
+  ["can i miss 4 signals and networks classes in total", back(["SIG", "NET"])],
+  ["can i miss networks class sometimes", back(["NET"])],
+  ["can i miss networks class once in a while", back(["NET"])],
+  ["i missed one class yesterday and will be away for 6 days. can i miss networks class", back(["NET"])],
+  ["my sister is getting married next week. can i miss networks class", back(["NET"])],
+  // Still counted: the whole question was understood.
+  ["can i miss 3 networks classes back to back", miss(["NET"], "36 of 43", "83.7%")],
+  ["can i miss 3 networks classes in total", miss(["NET"], "36 of 43", "83.7%")],
+  ["can i miss 2 consecutive classes of networks", miss(["NET"], "36 of 42", "85.7%")],
+  ["can i miss networks class again", miss(["NET"], "36 of 41", "87.8%")],
+  ["i have a fever. can i miss networks class tomorrow", miss(["NET"], ...net1)],
+  ["can i miss networks class tomorrow. my cousin's wedding is tomorrow", miss(["NET"], ...net1)],
+  ["my friend is waiting. can i miss this class?", miss(["SIG"], ...sig1)],
+  ["bhai can i miss networks class kal. bus nahi hai", miss(["NET"], ...net1)],
+];

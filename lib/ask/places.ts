@@ -4,8 +4,9 @@ import type { Role } from "../scope";
 // `when` holds the meanings (lib/ask/words.ts) that name it; every meaning in one phrase must be there, and one ending in "?" may be.
 // The roles are the same as the menu's (app/chrome.tsx); tests/ask.test.ts compares the two. The page itself still decides who may open it.
 export type Place = { key: string; path: string; label: string; hint: string; roles: readonly Role[]; when: string[];
-  /** Other words are fine here: a subject's name for notes, what is broken for a repair. */
-  free?: boolean };
+  /** Other words are fine here: a subject's name for notes, what is broken for a repair. "asked": only with a day or an asking word, so a reason
+   * for leave is fine ("leave on friday, my cousin's marriage") and "leave me alone" is not. */
+  free?: boolean | "asked" };
 
 const staff: Role[] = ["faculty", "hod", "admin", "principal"], college: Role[] = ["student", ...staff], everyone: Role[] = [...college, "transport", "driver"];
 
@@ -36,12 +37,12 @@ export const pages: Place[] = [
   { key: "page:/certificates", path: "/certificates", label: "Certificates", hint: "Prepare, check and issue certificates", roles: ["admin"], when: ["BONAFIDE CERTIFICATE? BORROWED?", "CERTIFICATE BORROWED"] },
   { key: "page:/clubverse", path: "/clubverse", label: "CLUBVERSE", hint: "Clubs and campus groups", roles: ["student", "faculty", "admin"], when: ["CLUB JOIN? MY? ALL?", "CLUB EVENT"] },
   { key: "page:/sports", path: "/sports", label: "Sports", hint: "Teams, matches and practice", roles: ["student", "faculty", "hod", "admin"], when: ["SPORTS REACH? WHEN? JOIN? PRACTICE?"] },
-  { key: "page:/volunteering", path: "/volunteering", label: "Volunteering", hint: "Ways to help and hours served", roles: ["student", "faculty", "admin"], when: ["VOLUNTEER JOIN?"] },
+  { key: "page:/volunteering", path: "/volunteering", label: "Volunteering", hint: "Ways to help and hours served", roles: ["student", "faculty", "admin"], when: ["VOLUNTEER JOIN? CAMP?"] },
   { key: "page:/careers", path: "/careers", label: "Careers", hint: "Jobs, internships and placement", roles: ["student", "admin", "principal"], when: ["PLACEMENT NEXT? STATUS? COMPANY?", "COMPANY", "INTERNSHIP PLACEMENT"] },
   { key: "page:/opportunities", path: "/opportunities", label: "Opportunities", hint: "Events, competitions and programmes", roles: ["student", "admin"], when: ["OPPORTUNITY NEXT? SHOW? ALL?"] },
   { key: "page:/scholarships", path: "/scholarships", label: "Scholarships", hint: "Scholarships and applications", roles: ["student", "admin", "principal"], when: ["SCHOLARSHIP FORMS? LETTER? APPLY? STATUS? REQUEST? MY?"] },
   { key: "page:/facilities", path: "/facilities", label: "Rooms, labs and library", hint: "Book rooms and labs, find and borrow books", roles: ["student", "faculty", "hod", "admin"], when: ["LIBRARY SHOW? BOOK? FREE?", "ROOM BOOK", "ROOM FREE SHOW?", "LAB FREE SHOW?", "HALL FREE", "ROOM", "BOOK SHOW", "BOOK STATUS", "BOOK FREE"] },
-  { key: "page:/requests", path: "/requests", label: "Service requests", hint: "Ask the office for something and follow it", roles: ["student", "admin"], when: ["REQUEST MY? STATUS? STUDENT?", "APPLY STATUS", "BONAFIDE REQUEST", "CERTIFICATE REQUEST"] },
+  { key: "page:/requests", path: "/requests", label: "Service requests", hint: "Ask the office for something and follow it", roles: ["student", "admin"], when: ["REQUEST MY? STATUS? STUDENT? PENDING? HOWMUCH?", "APPLY STATUS", "BONAFIDE REQUEST", "CERTIFICATE REQUEST"] },
   { key: "page:/cases", path: "/cases", label: "Cases", hint: "Problems reported and their replies", roles: everyone, when: ["CASES", "COMPLAINT MY? STATUS? SHOW?", "BROKEN COMPLAINT", "BROKEN STATUS", "BUS COMPLAINT", "LOST BELONGING?", "PROBLEM"] },
   { key: "page:/support", path: "/support", label: "Support services", hint: "Counselling and other help", roles: everyone, when: ["SUPPORT HELP? WANT? TELL? SHOW?"] },
   { key: "page:/letters", path: "/letters", label: "Letter drafts", hint: "Write a letter to the office", roles: college, when: ["LETTER ADD?"] },
@@ -53,7 +54,7 @@ export const pages: Place[] = [
   { key: "page:/approvals/staff", path: "/approvals/staff", label: "Staff approvals", hint: "Staff asking to join, waiting for a yes", roles: ["admin"], when: ["APPROVE TEACHER JOIN?", "TEACHER JOIN"] },
   { key: "page:/subjects", path: "/subjects", label: "Class subjects", hint: "Subjects taught in each class, and who teaches them", roles: ["hod", "admin"], free: true, when: ["COURSE TEACHER ASSIGN? CLASS?", "ASSIGN COURSE", "TEACHER ASSIGN", "COURSE CLASS? ADD?"] },
   { key: "page:/meetings", path: "/meetings", label: "Meetings", hint: "Plan meetings and note what was agreed", roles: staff, when: ["MEETING ADD? BOOK? SCHEDULE? NOTES? MY? TIMETABLE? HOD?"] },
-  { key: "page:/leave", path: "/leave", label: "Leave", hint: "Leave requests and replies", roles: staff, when: ["LEAVE MY? STATUS?", "LEAVE REQUEST", "LEAVE APPLY", "LEAVE APPROVE TEACHER?", "LEAVE WHO TODAY? TEACHER?", "SUBSTITUTE ARRANGE? TEACHER? WANT?", "LEAVE SETTINGS"] },
+  { key: "page:/leave", path: "/leave", label: "Leave", hint: "Leave requests and replies", roles: staff, when: ["LEAVE MY? STATUS?", "LEAVE REQUEST", "LEAVE APPLY", "LEAVE APPROVE TEACHER?", "LEAVE WHO TODAY? TEACHER?", "LEAVE TEACHER WHO?", "SUBSTITUTE ARRANGE? TEACHER? WANT?", "LEAVE SETTINGS"] },
   { key: "page:/growth", path: "/growth", label: "Development and research", hint: "Training, research and funding", roles: staff, when: ["RESEARCH MY?"] },
   { key: "page:/procurement", path: "/procurement", label: "Purchase requests", hint: "Ask to buy something", roles: staff, free: true, when: ["PURCHASE REQUEST? APPROVE? APPLY? THING? WANT?"] },
   { key: "page:/budgets", path: "/budgets", label: "Budgets and spending", hint: "Money planned and spent", roles: ["hod", "admin", "principal"], when: ["BUDGET DEPARTMENT?"] },
@@ -75,13 +76,13 @@ export const pages: Place[] = [
   { key: "page:/settings", path: "/settings", label: "Settings", hint: "Language, text size, theme and alerts", roles: everyone, when: ["SETTINGS CHANGE? NOTICE?"] },
   { key: "page:/help", path: "/help", label: "Help", hint: "How to use College OS, step by step", roles: everyone, when: ["HELP HOW?"] },
   { key: "page:/#class-attendance", path: "/#class-attendance", label: "Class attendance", hint: "Who is below the minimum in your classes", roles: ["faculty"], when: ["SHORTAGE ATTENDANCE? STUDENT? SHOW?"] },
-  { key: "page:/#department-attendance", path: "/#department-attendance", label: "Department attendance", hint: "Classes not marked today and the shortage list", roles: ["hod"], when: ["ATTENDANCE", "SHORTAGE ATTENDANCE? STUDENT? SHOW?", "ABSENT STUDENT? SHOW? WHO? TODAY?", "NOTMARKED ATTENDANCE? WHO?"] },
+  { key: "page:/#department-attendance", path: "/#department-attendance", label: "Department attendance", hint: "Classes not marked today and the shortage list", roles: ["hod"], when: ["ATTENDANCE", "SHORTAGE ATTENDANCE? STUDENT? SHOW?", "ABSENT STUDENT? SHOW? WHO? TODAY?", "NOTMARKED ATTENDANCE? WHO? CLASS? WHAT?"] },
 ];
 
 export const forms: Place[] = [
   { key: "do:take_attendance", path: "/attendance", label: "Take attendance", hint: "Open the roll sheet for your class", roles: ["faculty"], when: ["TAKE ATTENDANCE CLASS? STUDENT?", "ATTENDANCE", "ENTER ATTENDANCE", "ADD ATTENDANCE", "ROLL"] },
-  { key: "do:leave", path: "/leave", label: "Ask for leave", hint: "Opens the leave form", roles: ["faculty"], when: ["LEAVE APPLY? WANT? KIND? LETTER?", "KIND", "KIND LEAVE APPLY? WANT?"] },
-  { key: "do:leave", path: "/letters", label: "Write a leave letter", hint: "Opens the letter form for the office", roles: ["student", "hod"], when: ["LEAVE APPLY? WANT? KIND? LETTER? ADD? SEND?"] },
+  { key: "do:leave", path: "/leave", label: "Ask for leave", hint: "Opens the leave form", roles: ["faculty"], free: "asked", when: ["LEAVE APPLY? WANT? KIND? LETTER?", "KIND", "KIND LEAVE APPLY? WANT?"] },
+  { key: "do:leave", path: "/letters", label: "Write a leave letter", hint: "Opens the letter form for the office", roles: ["student", "hod"], free: "asked", when: ["LEAVE APPLY? WANT? KIND? LETTER? ADD? SEND?"] },
   { key: "do:letter", path: "/letters", label: "Write a permission letter", hint: "Opens the letter form for the office", roles: ["student", "faculty", "hod"], free: true, when: ["PERMISSION LETTER? ADD? WANT? OPPORTUNITY? EVENT? CLUB? SPORTS?", "LETTER HOD? ADD?"] },
   { key: "do:certificate", path: "/requests", label: "Ask for a bonafide certificate", hint: "Opens the request form for the office", roles: ["student"], free: true, when: ["BONAFIDE CERTIFICATE? WANT? APPLY? LETTER? SCHOLARSHIP? INTERNSHIP? PURPOSE? BANK? PASS?", "CERTIFICATE WANT", "CERTIFICATE APPLY", "CERTIFICATE PURPOSE", "CERTIFICATE SCHOLARSHIP", "INTERNSHIP LETTER WANT?"] },
   { key: "do:request", path: "/requests", label: "Ask the office", hint: "Opens the request form for the office", roles: ["student"], when: ["FEES HOW? PURPOSE? WANT?", "REQUEST ADD", "REQUEST SEND"] },
@@ -91,16 +92,16 @@ export const forms: Place[] = [
   { key: "do:grievance", path: "/cases", label: "Raise a grievance", hint: "A private complaint to the office", roles: ["student"], when: ["COMPLAINT AGAINST? TEACHER? WANT? ADD? REPORT? SEND?"] },
   { key: "do:ragging", path: "/cases/anti-ragging", label: "Report ragging", hint: "By name or without your name. Help numbers are on the page", roles: everyone, free: true, when: ["RAGGING SENIORS? COMPLAINT? REPORT? HELP? PROBLEM?"] },
   { key: "do:lost", path: "/cases", label: "Report a lost item", hint: "Opens the lost and found form for college buses", roles: ["student", "faculty"], free: true, when: ["LOST BUS BELONGING?", "LOST BELONGING"] },
-  { key: "do:bus_problem", path: "/cases", label: "Report a bus problem", hint: "Goes to the transport office", roles: ["student", "faculty", "driver"], free: true, when: ["BUS RASH DRIVER? REPORT?", "DRIVER RASH", "BUS PROBLEM REPORT?", "BUS COMPLAINT", "BUS BROKEN", "DRIVER COMPLAINT"] },
+  { key: "do:bus_problem", path: "/cases", label: "Report a bus problem", hint: "Goes to the transport office", roles: ["student", "faculty", "driver"], free: true, when: ["BUS RASH DRIVER? REPORT?", "DRIVER RASH", "RASH", "BUS PROBLEM REPORT?", "BUS COMPLAINT", "BUS BROKEN", "DRIVER COMPLAINT"] },
   { key: "do:book_room", path: "/facilities", label: "Request a room or lab", hint: "Opens the booking form. The office decides", roles: ["student", "faculty", "hod"], free: true, when: ["BOOK LAB EVENT? CLUB?", "BOOK HALL EVENT? CLUB? MEETING?", "BOOK ROOM EVENT? CLUB? MEETING?", "HALL WANT", "LAB WANT", "ROOM WANT", "HALL APPLY", "LAB APPLY"] },
-  { key: "do:notice", path: "/notices", label: "Write a notice", hint: "Opens the notice form. Nobody is told until you post it", roles: staff, free: true, when: ["NOTICE ADD HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "NOTICE SEND HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "SEND CLASS", "SEND STUDENT", "SEND STUDENT CLASS", "NOTICE HOLIDAY ALL? SEND?", "NOTICE ALL", "NOTICE DEPARTMENT", "NOTICE TEACHER", "NOTICE STUDENT"] },
+  { key: "do:notice", path: "/notices", label: "Write a notice", hint: "Opens the notice form. Nobody is told until you post it", roles: staff, free: true, when: ["NOTICE ADD HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "NOTICE SEND HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "SEND CLASS", "SEND STUDENT", "SEND STUDENT CLASS", "NOTICE HOLIDAY ALL? SEND?", "SEND HOLIDAY", "NOTICE ALL", "NOTICE DEPARTMENT", "NOTICE TEACHER", "NOTICE STUDENT"] },
   { key: "do:assignment", path: "/#create-assignment", label: "Create an assignment", hint: "Opens the form. Students see it after you publish it", roles: ["faculty"], free: true, when: ["ASSIGNMENT ADD", "ASSIGNMENT SEND", "ASSIGNMENT SHOW", "ASSIGNMENT"] },
   { key: "do:exam", path: "/exams#draft-title", label: "Draft an exam sitting", hint: "Opens the form. Nothing is published yet", roles: ["admin"], when: ["EXAM ADD", "EXAM TIMETABLE ADD", "EXAM SCHEDULE"] },
 ];
 
 export const answers: Place[] = [
   { key: "answer:attendance", path: "/academics", label: "Your attendance", hint: "In each subject", roles: ["student"], when: ["ATTENDANCE HOWMUCH? MY? PERCENT? SHOW? WHAT? STATUS? COURSE? SUBJECT?"] },
-  { key: "answer:next_exam", path: "/exams", label: "Your next exam", hint: "Date, time and room", roles: ["student", "faculty"], when: ["EXAM NEXT? WHEN? MY? WHERE? IA? SUBJECT?", "EXAM TIMETABLE", "EXAM SCHEDULE", "INVIGILATION WHEN", "IA WHEN NEXT? EXAM?", "EXAM REACH"] },
+  { key: "answer:next_exam", path: "/exams", label: "Your next exam", hint: "Date, time and room", roles: ["student", "faculty"], when: ["EXAM NEXT? WHEN? MY? WHERE? IA? SUBJECT?", "EXAM TIMETABLE", "EXAM SCHEDULE", "INVIGILATION WHEN", "IA WHEN NEXT? EXAM?", "EXAM REACH", "IA START WHEN?", "EXAM START WHEN?", "EXAM HALL WHAT? MY?"] },
   { key: "answer:next_class", path: "/timetable", label: "Your next class", hint: "Time and room", roles: ["student", "faculty"], when: ["CLASS NEXT? WHERE? WHEN? WHAT? MY?", "WHERE LAB NEXT? MY?", "NEXT LAB"] },
   { key: "answer:bus", path: "/transport", label: "Your bus", hint: "Your stop and the time", roles: ["student", "faculty"], when: ["BUS WHERE? WHEN? MY? REACH? NEXT? LATE? START?", "BUS STOP REACH WHEN? MY?", "BUS STOP WHERE MY?"] },
   { key: "answer:library_due", path: "/facilities#loans-title", label: "Your library books", hint: "What you have and when it is due", roles: ["student", "faculty", "hod"], when: ["LIBRARY PENDING BOOK? WHEN? MY?", "BOOK PENDING WHEN? MY?", "BOOK RENEW LIBRARY?", "LIBRARY RENEW", "BOOK RETURN LIBRARY? WHEN?", "LIBRARY RETURN", "BOOK BORROWED LIBRARY? MY?"] },
