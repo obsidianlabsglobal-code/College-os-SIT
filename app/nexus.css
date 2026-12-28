@@ -361,6 +361,10 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
   background-position: left, right, left, right; background-size: 2.5rem 100%, 2.5rem 100%, .875rem 100%, .875rem 100%; background-repeat: no-repeat; background-attachment: local, local, scroll, scroll;
   --edge: light-dark(#0C0C0E24, #FFFFFF24); }
 table { font-size: var(--text-sm); }
+/* The name of a table stays in view on a phone, however far the table is scrolled sideways. */
+caption { position: sticky; inset-inline-start: 0; box-sizing: border-box; padding: .875rem .875rem .375rem; color: var(--ink); font: 620 var(--text-base)/1.35 var(--font-body); text-align: start; }
+.table-scroll:has(> table > caption) { container-type: inline-size; }
+.table-scroll > table > caption:not([class]) { width: min(100%, 100cqi); }
 th, td { padding: .75rem .875rem; border-bottom: 1px solid var(--border); text-align: start; }
 thead th { background: none; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-body); }
 tbody tr:last-child > * { border-bottom: 0; }
@@ -677,7 +681,7 @@ input[autocomplete="one-time-code"]:focus-visible { outline: 3px solid var(--foc
   border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px var(--sky-strong); }
 .items.nx-timeline > li::after { content: ""; position: absolute; inset-inline-start: calc(.3rem + .3125rem - 1px); inset-block: 1.9rem -.3rem; inline-size: 2px; background: var(--chart-grid); }
 .items.nx-timeline > li:last-child::after { display: none; }
-.items.nx-timeline > li:first-child::before { background: var(--sky-strong); }
+.items.nx-timeline > li:first-child::before { background: var(--area-strong); }
 /* Focus timer ring (Bible p15): the clock sits inside a ring that fills as the session runs. */
 .focus-ring { position: relative; display: grid; place-items: center; inline-size: 13rem; aspect-ratio: 1; }
 .focus-ring svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }

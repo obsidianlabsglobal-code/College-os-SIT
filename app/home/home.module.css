@@ -40,7 +40,7 @@
 .list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); overflow: hidden; }
 .list li + li { border-top: 1px solid var(--border); }
 .list li > a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .125rem .75rem; min-height: 60px; padding: .75rem .75rem .75rem .875rem; color: var(--ink); text-decoration: none; }
-.mark { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 12px; background: var(--area-tint); color: var(--area-text); }
+.mark { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 13px; background: var(--area-tint); color: var(--area-text); }
 .list li > a:hover { background: var(--control-hover); }
 .list li > a:focus-visible { outline-offset: -3px; }
 .list li > a > svg { grid-column: 3; grid-row: 1; color: var(--faint); }

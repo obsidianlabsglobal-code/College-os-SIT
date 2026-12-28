@@ -8,7 +8,6 @@ import { Chrome } from "../chrome";
 import { MissionControl } from "../faculty/mission-control";
 import { AdminBoard, HodBoard, PrincipalBoard } from "../leadership/boards";
 import { OpenAtHash } from "../experience/open-at-hash";
-import styles from "./fold.module.css";
 import Link from "next/link";
 import { Framed } from "../skeleton";
 import { PageHeader } from "../page-header";
@@ -26,8 +25,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const timezone = (await workspaces(user.id)).find(o => o.id === current.institution && o.role === current.role)?.timezone ?? "Asia/Kolkata";
   const query = workspaceQuery(current), all = params.all === "1", charts = (heading: string) => <AttendanceCharts current={current} timezone={timezone} heading={heading} />;
   return <Chrome user={user} current={current} section="/overview">
-    <PageHeader title="Full overview" parent={{ href: `/?${query}`, label: "Today" }} context="Charts, lists and reports for your role. Open the part you want." />
-    <p><Link className={styles.all} href={`/overview?${query}${all ? "" : "&all=1"}`}>{all ? "Close all parts" : "Open all parts"}</Link></p>
+    <PageHeader title="Full overview" parent={{ href: `/?${query}`, label: "Today" }} context="Charts, lists and reports for your role. Open the part you want."
+      actions={<Link className="button secondary" href={`/overview?${query}${all ? "" : "&all=1"}`}>{all ? "Close all parts" : "Open all parts"}</Link>} />
     {current.role !== "student" && <OpenAtHash />}
     {current.role === "student" && <Framed fallback={<StudentHomeLoading />}><StudentHome key={String(all)} current={current} timezone={timezone} all={all} /></Framed>}
     {current.role === "faculty" && <MissionControl key={String(all)} current={current} timezone={timezone} all={all} />}

@@ -63,7 +63,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
   const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference <span title={record.id}>{record.id.slice(0, 8).toUpperCase()}</span></p>
-            <span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span>
+            <p className="row" style={{ gap: ".375rem", marginBlock: ".5rem" }}><span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></p>
             {!record.withdrawn && <StateGraph title="Where this request can go next" columns={requestStates} current={record.status} />}
             {current.role === "admin" && !record.withdrawn && <ReviewClock submitted={new Date(record.created_at)} now={now} reviewing={record.status === "in_progress"} targetHours={reviewMark ? REVIEW_TARGET_HOURS : null}
               started={(s => s && new Date(s))(stepAt(record.id, "service_request.in_progress"))}
