@@ -68,6 +68,15 @@ export function missWords(p: AttendancePlan | undefined, c: { live: boolean; mar
   return { text: `You can miss ${spare} more${left === null ? "" : " this term"}`, tone: "ok" };
 }
 
+/** The same for a list of subjects, where the figure stands beside it: what to do from now on. */
+export function standWords(p: AttendancePlan): { text: string; tone: "ok" | "warn" | "plain" } {
+  const said = missWords(p, { live: false });
+  if (!said) return { text: p.frozen ? "The list is closed" : p.remaining === 0 ? "No more classes this term" : "Shortage excused", tone: "plain" };
+  if (said.tone !== "warn" || !p.counted || p.minimum === null) return said;
+  const needed = classesNeeded(p.present, p.counted, p.minimum);
+  return { tone: "warn", text: needed === null || p.remaining !== null && needed > p.remaining ? "Talk to your teacher" : needed ? `Attend the next ${needed === 1 ? "one" : needed}` : "Don't miss the next one" };
+}
+
 function attendancePrompts({ now, timezone, query, plans, classes, said }: HomeSources): HomeItem[] {
   const next = heldClasses(classes, now).filter(c => c.start > now);
   return plans.flatMap((p): HomeItem[] => {

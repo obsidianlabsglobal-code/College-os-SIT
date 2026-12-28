@@ -15,7 +15,7 @@ export function DayLine({ line }: { line: Line }) {
     <p className={styles.label} id="home-day">{line.label}</p>
     <ol className={styles.parts} aria-labelledby="home-day">{line.parts.map((p, i) => p.id
       ? <li key={p.id} className={styles.class} data-family={familyFor(p.course)} data-state={p.state} aria-current={p.state === "now" ? "time" : undefined} style={{ flexGrow: p.minutes }}>
-        <span className={styles.name}>{p.name}</span> <span className={styles.at}>{p.at}</span>{p.now && <Marker {...p.now} />}</li>
+        <span className={styles.name}>{p.course}</span> <span className={styles.at}>{p.at}{p.section && ` · ${p.section}`}</span>{p.now && <Marker {...p.now} />}</li>
       : <li key={i} className={styles.free} aria-hidden="true" style={{ flexGrow: p.minutes }}>{p.now && <Marker {...p.now} />}</li>)}</ol>
   </div>;
 }

@@ -116,7 +116,7 @@ async function busy(base: string) {
       worst = { all: Math.max(worst.all, m.all), phone: Math.max(worst.phone, m.phone), press: Math.max(worst.press, m.press) };
       console.log(`${x.s.note.padEnd(20)} ${page.status}  phone ${String(m.phone).padStart(3)} words  all text ${String(m.all).padStart(3)}  to press ${m.press}\n    ${m.text}`);
     }
-    console.log(`worst of ${students.length}: phone ${worst.phone} words, all text ${worst.all}, ${worst.press} to press. From the third visit in a browser tab: 12 words and 2 to press more, last on the page.`);
+    console.log(`worst of ${students.length}: phone ${worst.phone} words, all text ${worst.all}, ${worst.press} to press. From the third visit in a browser tab: 9 words and 2 to press more, last on the page.`);
   } finally { await client.end(); }
 }
 

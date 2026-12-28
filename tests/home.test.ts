@@ -343,7 +343,7 @@ test("the bus stands on home all day, from the college's list or from a chosen r
 test("a teacher's line of the day has their own classes and those they cover, and nobody else's", async () => {
   await during(async () => { await lesson(id.signals, until("12:00"), until("12:30")); await lesson(id.maths, until("13:00"), until("13:30"), "cancelled", "Fictional"); }, async () => {
     const line = (await teacherHome(who("riya"), tz))!.day;
-    assert.ok(line === null || line!.parts.filter(p => p.id).every(p => p.name === "Fictional Signals, EEE A"));
+    assert.ok(line === null || line!.parts.filter(p => p.id).every(p => p.course === "Fictional Signals" && p.section === "EEE A"));
     assert.deepEqual((await teacherDays(who("riya"), new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(new Date()))).map(c => c.course), ["Fictional Signals"]);
     assert.deepEqual(await teacherDays(who("dev", "faculty"), "2027-01-01"), []);
     assert.deepEqual(await teacherDays(who("asha"), "2027-01-01"), []);

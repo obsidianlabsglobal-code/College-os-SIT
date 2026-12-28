@@ -35,7 +35,7 @@ test("two batches at the same time, and an evening class, still make one line th
   const line = dayLine([{ ...c("x", 0, "09:00", "11:00"), section: "A · Batch 1" }, c("y", 0, "09:00", "10:00"), c("z", 0, "17:00", "18:30")], at(0, "08:00"), tz)!;
   assert.deepEqual(line.parts.map(p => p.id), ["y", "x", null, "z"]);
   assert.equal(line.parts.reduce((n, p) => n + p.minutes, 0), 9.5 * 60);
-  assert.equal(line.parts[1].name, "Subject x, A · Batch 1");
+  assert.deepEqual([line.parts[1].course, line.parts[1].section], ["Subject x", "A · Batch 1"]);
 });
 
 test("a leader's figures add up to the day, and the sentence never counts more marked classes than are over", () => {

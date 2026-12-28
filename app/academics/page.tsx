@@ -10,7 +10,7 @@ import { Icon } from "../experience/workspace-icon";
 import { NeedsYou } from "../student/needs-you";
 import { studentFacts } from "../../lib/student-facts";
 import { academicSnapshot, type AcademicSnapshot, type SubjectSnapshot } from "../../lib/academic-snapshot";
-import { missWords } from "../../lib/home-prompts";
+import { standWords } from "../../lib/home-prompts";
 import { formats, type Formats } from "../../lib/locale-format";
 import { preferences } from "../../lib/preferences";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
@@ -36,7 +36,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   if (!data) notFound();
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary, missing } = data;
   // Lowest first: the subject to be careful with leads. A subject with no class counted yet has nothing to say here.
-  const standing = subjects.flatMap(s => s.plan?.counted ? [{ s, plan: s.plan, words: missWords(s.plan, { live: false }) }] : []).sort((a, b) => a.plan.present / a.plan.counted - b.plan.present / b.plan.counted || a.s.course.localeCompare(b.s.course));
+  const standing = subjects.flatMap(s => s.plan?.counted ? [{ s, plan: s.plan, words: standWords(s.plan) }] : []).sort((a, b) => a.plan.present / a.plan.counted - b.plan.present / b.plan.counted || a.s.course.localeCompare(b.s.course));
   const all = [...facts, ...missing.includes("your exams") ? [] : [{ key: "exam", label: "Next exam", empty: !summary.exam, value: summary.exam ? summary.exam.course : "", href: `/exams?${query}`,
     detail: summary.exam ? `${dayWords(summary.exam.start, now, timezone)}, ${summary.exam.title}` : "" }]], known = all.filter(fact => !fact.empty), none = all.filter(fact => fact.empty);
   const { shown, more } = visibleActions(actions, FIRST);
@@ -55,8 +55,8 @@ export default async function Academics({ searchParams }: { searchParams: Promis
 
       {standing.length > 0 && <section className="panel" aria-labelledby="miss-title">
         <h2 id="miss-title"><Icon name="check" />Can I miss a class?</h2>
-        <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words?.tone}>
-          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words?.text ?? (plan.frozen ? "The list is closed" : plan.remaining === 0 ? "No more classes this term" : "Shortage excused")}</span></a>
+        <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
+          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a>
           <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} family={familyFor(s.course)} label={`${s.percent}% attendance`} />
           <span className={styles.percent}>{s.percent}%</span></li>)}</ul>
       </section>}

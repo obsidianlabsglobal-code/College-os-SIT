@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { termAdvice, type AttendancePlan } from "../lib/attendance-insights";
 import { classesNeeded, meetsMinimum } from "../lib/attendance-math";
-import { heldClasses, missWords, PROMPTS, STUDENT_LINES, studentHomeList, studentPrompts, type ComingClass, type HomeSources } from "../lib/home-prompts";
+import { heldClasses, missWords, standWords, PROMPTS, STUDENT_LINES, studentHomeList, studentPrompts, type ComingClass, type HomeSources } from "../lib/home-prompts";
 
 // The student's home list as a pure function: the wording, the order, and the edge cases (85% exactly, nothing counted, a cancelled class, a
 // holiday, a class that is over). Monday 4 January 2027, 9:00 in the morning in India.
@@ -100,6 +100,15 @@ test("can I miss it: the number My academics gives, a warning on the edge and be
   assert.equal(say(plan("a", 17, 20, { remaining: 0 }), { live: true }), "Don't miss it: 85.0% now");
   assert.equal(say(plan("a", 17, 20, { remaining: 5 }), { live: true, marked: true }), "Don't miss the next one: 85.0% now");
   assert.equal(say(plan("a", 17, 20, { remaining: 0 }), { live: true, marked: true }), null);
+});
+
+test("My academics says what to do in each subject, with the same figures", () => {
+  const say = (p: AttendancePlan) => standWords(p).text;
+  assert.equal(say(plan("a", 20, 20)), missWords(plan("a", 20, 20), { live: false })!.text);
+  assert.equal(say(plan("a", 17, 20)), "Don't miss the next one");
+  assert.equal(say(plan("a", 16, 20)), `Attend the next ${classesNeeded(16, 20, 85)}`);
+  assert.equal(say(plan("a", 5, 20, { remaining: 3 })), "Talk to your teacher");
+  assert.deepEqual([say(plan("a", 9, 20, { frozen: true })), say(plan("a", 20, 20, { remaining: 0 })), say(plan("a", 16, 20, { status: "eligible" }))], ["The list is closed", "No more classes this term", "Shortage excused"]);
 });
 
 test("at most three prompts, earliest first, and attendance never takes all three", () => {

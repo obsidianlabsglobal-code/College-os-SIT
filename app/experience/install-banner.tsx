@@ -58,7 +58,7 @@ export function InstallBanner({ installableOnly = false, inline = false }: { ins
     if (outcome === "accepted") setClosed(true);
   };
   return <aside className={inline ? styles.inline : `install-banner row ${styles.banner}`} aria-label="Install College OS">
-    <span>{inline ? "Keep College OS on your home screen." : "Get NEXUS as an app for alerts and one-tap access."}</span>
+    <span>{inline ? "Better as an app." : "Get NEXUS as an app for alerts and one-tap access."}</span>
     {canInstall ? <button type="button" className={inline ? "button secondary" : "button"} onClick={install}>Install NEXUS</button>
       : <Link className={inline ? "button secondary" : "button"} href="/get-app">How to install</Link>}
     <button type="button" className="button secondary" onClick={() => { try { sessionStorage.setItem("nexus-install-dismissed", "1"); } catch { /* ignore */ } setClosed(true); }}>Not now</button>

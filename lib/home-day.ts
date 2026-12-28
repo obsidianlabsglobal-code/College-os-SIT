@@ -5,7 +5,7 @@ import { clockTime, dateFormat } from "./time-format";
 // day stands now. When today's classes are over it is the next day that has any. A pure function over the timetable the home already read.
 
 export type DayClass = { id: string; course: string; /** Who is taught, on a teacher's line. */ section?: string; start: Date; finish: Date };
-export type DayPart = { /** Null: free time. */ id: string | null; /** The subject, which gives the colour. */ course: string; name: string; /** "9:00": on a line that goes from morning to afternoon the words AM and PM add nothing. */ at: string; minutes: number; state: "over" | "now" | "next";
+export type DayPart = { /** Null: free time. */ id: string | null; /** The subject, which gives the colour. */ course: string; section?: string; /** "9:00": on a line that goes from morning to afternoon the words AM and PM add nothing. */ at: string; minutes: number; state: "over" | "now" | "next";
   /** The present moment is inside this part: how much of it is gone (0 to 1), and the seconds left. */ now?: { gone: number; left: number } };
 export type DayLine = { /** "Today", "Tomorrow", "Friday 2 Jan". */ label: string; parts: DayPart[] };
 
@@ -31,7 +31,7 @@ export function dayLine(classes: readonly DayClass[], now: Date, timeZone: strin
   const add = (c: DayClass | null, start: number, finish: number) => {
     if (finish - start < MINUTE) return;
     const inside = away === 0 && start <= time && time < finish;
-    parts.push({ id: c?.id ?? null, course: c?.course ?? "", name: c ? c.section ? `${c.course}, ${c.section}` : c.course : "", at: c ? clockTime(start, timeZone).slice(0, -3) : "", minutes: Math.round((finish - start) / MINUTE), state: finish <= time ? "over" : inside ? "now" : "next",
+    parts.push({ id: c?.id ?? null, course: c?.course ?? "", ...c?.section ? { section: c.section } : {}, at: c ? clockTime(start, timeZone).slice(0, -3) : "", minutes: Math.round((finish - start) / MINUTE), state: finish <= time ? "over" : inside ? "now" : "next",
       ...inside ? { now: { gone: Math.round((time - start) / (finish - start) * 1000) / 1000, left: Math.round((finish - time) / 1000) } } : {} });
   };
   let end = from;
