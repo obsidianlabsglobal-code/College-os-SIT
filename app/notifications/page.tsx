@@ -16,7 +16,7 @@ const kindLabel: Record<string, string> = { attendance_shortage: "Attendance bel
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
   bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",
   fee: "Fee due reminders (status only, never a payment link)", library_hold: "A library book you asked for is ready to collect",
-  loan_due: "Library books and borrowed equipment: due soon, due today and overdue", notice: "College notices", cover: "Classes you cover for a colleague", safety: "Safety report with no owner (always sent to the office and principal)" };
+  loan_due: "Library books and borrowed equipment: due soon, due today and overdue", notice: "College notices", cover: "Classes you cover for a colleague", record_watch: "Many private records opened", safety: "Safety report with no owner (always sent to the office and principal)" };
 
 type Entry = { key: string; title: string; href: string; channel: string; at: Date; status: string; attention: boolean };
 
@@ -64,7 +64,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
             : <p className="meta">Not sent to phones</p>}
         </fieldset>)}
         {phoneKinds.filter(kind => !appKinds.includes(kind)).map(kind => <fieldset key={kind}><legend>{kindLabel[kind]}</legend>
-          <p className="meta">Always listed in your history below</p>
+          <p className="meta">{kind === "notice" ? "Notices always show in the app" : "Always listed in your history below"}</p>
           <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
         </fieldset>)}
       </ActionForm>

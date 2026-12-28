@@ -140,7 +140,7 @@ export function FounderIdea({ idea, actor, projects }: { idea: Idea; actor: Scop
 export function CellIdea({ idea, actor }: { idea: Idea; actor: Scope }) {
   const app = idea.application;
   const target = app && <><input type="hidden" name="application" value={app.id} /><input type="hidden" name="revision" value={app.revision} /></>;
-  return <article aria-label={idea.title} className="stack">
+  return <article id={app ? `item-${app.id}` : undefined} aria-label={idea.title} className="stack">
     <div className="row spread"><h3>{idea.title}</h3><span className="tag">{app ? applicationLabel[app.state] : "Shared, no application"}</span></div>
     <p className="meta">Owner: {idea.owner_name}</p>
     <p style={{ whiteSpace: "pre-wrap" }}>{idea.summary}</p>
@@ -157,7 +157,7 @@ export function CellIdea({ idea, actor }: { idea: Idea; actor: Scope }) {
           <label>Reason<textarea name="reason" required maxLength={1000} /></label></ActionForm></details>}
       {app.state === "accepted" && <>
         <Milestones milestones={app.milestones} title={idea.title} />
-        {app.milestones.filter(m => m.state === "submitted").map(m => <details key={m.id}><summary>Review evidence for {m.title}</summary>
+        {app.milestones.filter(m => m.state === "submitted").map(m => <details key={m.id} id={`item-${m.id}`}><summary>Review evidence for {m.title}</summary>
           <ActionForm action={incubationAction} context={actor} operation="assess" label="Save review">
             <input type="hidden" name="milestone" value={m.id} /><input type="hidden" name="revision" value={m.revision} />
             <p>{m.evidence}</p>

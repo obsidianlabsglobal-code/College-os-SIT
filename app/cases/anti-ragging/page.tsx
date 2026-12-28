@@ -71,7 +71,7 @@ export default async function AntiRagging({ searchParams }: { searchParams: Prom
     {(member || current.role === "principal") && <section className="panel stack" aria-labelledby="reports-title">
       <h2 id="reports-title">Reports to the committee</h2>
       <p className="meta">{member ? "Anonymous reporters are not shown to anyone on the committee." : "You can read every report. You can reveal an anonymous reporter only with a reason, which is recorded."}</p>
-      {reports.length ? <ul className="items">{reports.map(r => <li key={r.id} className="stack" aria-label={`Report from ${day.format(r.created_at)}`}>
+      {reports.length ? <ul className="items">{reports.map(r => <li key={r.id} id={`item-${r.id}`} className="stack" aria-label={`Report from ${day.format(r.created_at)}`}>
         <div className="row spread"><strong>{day.format(r.created_at)} · {r.reporter ?? "Anonymous"}</strong><span className="tag">{stateLabels[r.state]}</span></div>
         {r.revealed && !r.reporter && <p className="meta">The principal has revealed this reporter.</p>}
         <p className={styles.wrap}>{r.what_happened}</p>

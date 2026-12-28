@@ -50,7 +50,7 @@ export async function PrincipalFees({ actor }: { actor: Scope }) {
   return <section className="panel stack" aria-labelledby="fee-decisions-title">
     <h2 id="fee-decisions-title">Fees waiting for your decision</h2>
     <p className="meta">The office recorded these fees. Only approved fees are matched to payments and shown to students.</p>
-    {pending.length ? <ul className="items">{pending.map(r => <li key={r.id}><article className="stack" aria-label={`${r.label} · ${r.student}`}>
+    {pending.length ? <ul className="items">{pending.map(r => <li key={r.id} id={`item-${r.id}`}><article className="stack" aria-label={`${r.label} · ${r.student}`}>
       <div className="row spread"><h3>{r.label} · {r.student}</h3><span className="tag tag-attention">{feeStateLabels[r.state]}</span></div>
       <p className="meta">{r.usn ? `USN ${r.usn} · ` : ""}Fee code {r.code} · {feeRupees(r.amount_paise)} · Due {r.due_on}</p>
       <ActionForm action={financeAction} context={actor} operation="fee-decide" label="Record decision">

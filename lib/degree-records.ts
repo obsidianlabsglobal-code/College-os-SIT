@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { tellDeciders } from "./waiting";
 import { WorkflowError } from "./assignments";
 import type { Upload } from "./files";
 import { studentName } from "./student-name";
@@ -72,6 +73,7 @@ export async function addEntry(scope: Scope, raw: unknown, proof: Upload | null)
     if (!row) throw new WorkflowError("Check the dates.");
     await client.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id) VALUES ($1,$2,$3,'student_record.added',$2)",
       [scope.institution, scope.account, row.id]);
+    await tellDeciders(client, scope.institution, scope.account, row.id, "student_record.added");
     return row.id;
   });
 }

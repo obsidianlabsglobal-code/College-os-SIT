@@ -17,6 +17,7 @@ import { transportMemberSql } from "./transport/catalog";
 import { transportCommandCentre } from "./transport/command-centre";
 import { officeDriverQueue } from "./transport/driver-office";
 import { busSosDesk } from "./transport/sos";
+import { waiting } from "./waiting";
 import { caseWork, myWork, type WorkItem } from "./work";
 
 // The homes of everyone who works for the college. What waits comes from the functions behind the pages that own it (lib/work.ts, the
@@ -46,9 +47,11 @@ const kinds: [source: string, words: Words][] = [
   ["Development record", { one: named, many: n => [`${n} development records to check`, "Courses and training teachers completed"] }],
   ["Research proposal", { one: named, many: n => [`${n} research proposals to decide`, "Sent by teachers of your department"] }],
 ];
-/** Student approvals are left out: the home counts them itself. */
+/** Every other kind of request (lib/waiting.ts), in its own words. Joiners are left out: the home counts them itself. */
+const others: typeof kinds = waiting.filter(w => !["Student approvals", "Staff approvals"].includes(w.source) && !kinds.some(([source]) => source === w.source))
+  .map(w => [w.source, { one: i => [`${w.source}: ${i.title}`, i.detail], many: n => [`${n} ${w.many}`, "Waiting for your answer"] }]);
 export function workLines(work: readonly WorkItem[]): HomeItem[] {
-  return kinds.flatMap(([source, words]) => {
+  return [...kinds, ...others].flatMap(([source, words]) => {
     const same = work.filter(w => w.source === source);
     if (!same.length) return [];
     const [what, why] = same.length === 1 ? words.one(same[0]) : words.many(same.length);

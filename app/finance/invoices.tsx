@@ -44,7 +44,7 @@ export async function FinanceInvoices({ actor }: { actor: Scope }) {
         <label>Due date<input name="due" type="date" required /></label>
       </ActionForm>
     </details>}
-    {rows.length ? <ul className="items">{rows.map(v => <li key={v.id}><article className="stack" aria-label={`${v.vendor} · ${v.invoice_number}`}>
+    {rows.length ? <ul className="items">{rows.map(v => <li key={v.id} id={`item-${v.id}`}><article className="stack" aria-label={`${v.vendor} · ${v.invoice_number}`}>
       <div className="row spread"><h3>{v.vendor} · {v.invoice_number}</h3>
         <span className={["awaiting_approval", "returned", "paid"].includes(v.state) ? "tag tag-attention" : "tag"}>{invoiceStateLabels[v.state]}</span></div>
       <p>{v.description}</p>

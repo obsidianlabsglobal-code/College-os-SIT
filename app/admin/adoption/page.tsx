@@ -101,7 +101,7 @@ export default async function Adoption({ searchParams }: { searchParams: Promise
 
     <section className="panel stack" aria-labelledby="help-title">
       <h2 id="help-title">Help requests from staff</h2>
-      {data.requests.length ? <ul className="items">{data.requests.map(r => <li key={r.id}><article aria-label={`Request from ${r.requester}`} className="stack">
+      {data.requests.length ? <ul className="items">{data.requests.map(r => <li key={r.id} id={`item-${r.id}`}><article aria-label={`Request from ${r.requester}`} className="stack">
         <p><strong>{r.requester}</strong> <span className="meta">· {when.format(r.created_at)}</span></p>
         <p>{r.body}</p>
         {r.answer ? <p className="meta">Answered by {r.answered_by} on {when.format(r.answered_at!)}: {r.answer}</p>

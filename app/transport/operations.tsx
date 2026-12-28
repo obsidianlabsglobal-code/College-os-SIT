@@ -117,7 +117,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
           <option value="permit">Permit</option><option value="puc">PUC</option></select></label>
         <label>Expiry date<input type="date" name="expiry" required/></label>
       </ActionForm>
-      {driverQueue.requests.map(r=><div key={r.id}><p>{r.driver} · {r.vehicle} · {r.day} · {transportLabel(r.kind)} · {transportLabel(r.state)}</p>
+      {driverQueue.requests.map(r=><div key={r.id} id={`item-${r.id}`}><p>{r.driver} · {r.vehicle} · {r.day} · {transportLabel(r.kind)} · {transportLabel(r.state)}</p>
         {r.state==="pending"&&<ActionForm action={transportAction} context={current} operation="driver-decide-leave" label="Record leave decision">
           {hidden("request",r.id)}<label>Decision<select name="decision"><option value="approved">Approve</option><option value="rejected">Reject</option></select></label>
         </ActionForm>}

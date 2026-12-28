@@ -38,7 +38,7 @@ function Application({ actor, item }: { actor: Scope; item: GrantApplication }) 
   const hidden = <><input type="hidden" name="application" value={item.id} /><input type="hidden" name="expected" value={item.revision} /></>;
   const applicant = actor.role === "faculty" && item.mine;
   const deciding = (actor.role === "hod" && item.state === "hod_review") || (actor.role === "principal" && item.state === "principal_review");
-  return <li><article aria-label={item.title} className="stack">
+  return <li id={`item-${item.id}`}><article aria-label={item.title} className="stack">
     <div className="row spread"><h3>{item.title}</h3>
       <span className={["hod_review", "principal_review", "approved"].includes(item.state) ? "tag tag-attention" : "tag"}>{stateLabels[item.state]}</span></div>
     <p className="meta">{item.funder} · {item.call} · closes {item.closes_on} · {item.department} · Applicant {item.applicant}

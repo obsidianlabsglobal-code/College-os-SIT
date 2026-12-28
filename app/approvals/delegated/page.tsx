@@ -103,7 +103,7 @@ export default async function DelegatedApprovals({ searchParams }: { searchParam
 
     {current.role === "principal" && <section className="panel stack" aria-labelledby="names-title">
       <h2 id="names-title">Name corrections waiting for a decision</h2>
-      {names.length ? <ul className="items">{names.map(n => <li key={n.id}><article aria-label={`Name correction for ${n.student}`} className="stack">
+      {names.length ? <ul className="items">{names.map(n => <li key={n.id} id={`item-${n.id}`}><article aria-label={`Name correction for ${n.student}`} className="stack">
         <p><strong>{n.old_name}</strong> → <strong>{n.new_name}</strong></p>
         <p className="meta">{n.reason} · asked by {n.requested_by}</p>
         <ActionForm action={nameCorrectionAction} context={current} operation="name-decide" label="Record name decision">

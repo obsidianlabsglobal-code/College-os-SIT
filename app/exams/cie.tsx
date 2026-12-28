@@ -32,7 +32,7 @@ export function CieSection({ current, courses, sittings, timezone }: { current: 
     <p className="meta">{current.role === "student"
       ? "Which tests and tasks count in each subject, and how much each one is worth out of 100."
       : `The course teacher proposes the components; the department head approves or returns them. Weights must total ${CIE_TOTAL_WEIGHT}%. An approved set stays until a new version is approved.`}</p>
-    {shown.length ? <ul className="items">{shown.map(c => <li key={c.offering_id}><article aria-label={`Components for ${c.course} ${c.section}`} className="stack">
+    {shown.length ? <ul className="items">{shown.map(c => <li key={c.offering_id} id={`item-${c.offering_id}`}><article aria-label={`Components for ${c.course} ${c.section}`} className="stack">
       <div className="row spread"><h3>{c.course} · {c.section} · {c.term}</h3>
         <span className={c.approved ? "tag" : "tag tag-attention"}>{c.approved ? `Approved · version ${c.approved.version}` : "No approved components yet"}</span></div>
       {c.approved && <>

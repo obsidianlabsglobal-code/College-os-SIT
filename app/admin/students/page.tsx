@@ -44,7 +44,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
     {waiting.length > 0 && <section className="panel stack" aria-labelledby="names-title">
       <h2 id="names-title">Name corrections waiting for a decision</h2>
       <p className="meta">A different office member from the one who asked, or the principal, approves or rejects each one.</p>
-      <ul className="items">{waiting.map(n => <li key={n.id}><article aria-label={`Name correction for ${n.student}`} className="stack">
+      <ul className="items">{waiting.map(n => <li key={n.id} id={`item-${n.id}`}><article aria-label={`Name correction for ${n.student}`} className="stack">
         <p><strong>{n.old_name}</strong> → <strong>{n.new_name}</strong></p>
         <p className="meta">{n.reason} · asked by {n.requested_by} · {when.format(n.requested_at)}</p>
         {n.mine ? <p className="meta">You asked for this, so someone else decides it.</p> :

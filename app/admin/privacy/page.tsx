@@ -38,7 +38,7 @@ export default async function PrivacyDesk({ searchParams }: { searchParams: Prom
     <section className="panel stack" aria-labelledby="requests-title">
       <h2 id="requests-title">Requests to delete data</h2>
       <p className="meta">You decide and answer. Answering deletes nothing. When you agree to delete everything, the next step appears below. If you agree to a part, the office changes those records itself.</p>
-      {open.length ? <ul className="items">{open.map(request => <li key={request.id} className="stack">
+      {open.length ? <ul className="items">{open.map(request => <li key={request.id} id={`item-${request.id}`} className="stack">
         <strong>{request.name || request.email}</strong><span className="meta">{request.email} · {request.roles} · asked on {when.format(request.asked_at)}</span>
         <span>{request.what === "everything" ? "Everything the college may delete." : "Some records."} {request.details}</span>
         <ActionForm action={yourDataAction} context={current} operation="delete-answer" label="Send the answer">

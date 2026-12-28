@@ -71,7 +71,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
 
     {current.role !== "student" && <section className="panel stack" aria-labelledby="waiting-title">
       <h2 id="waiting-title">{current.role === "admin" ? "Check and send to the principal" : "Awaiting your decision"}</h2>
-      {waiting.length ? <ul className="items">{waiting.map(a => <li key={a.id}><article className="stack" aria-label={`${a.student}, ${a.scheme}`}>
+      {waiting.length ? <ul className="items">{waiting.map(a => <li key={a.id} id={`item-${a.id}`}><article className="stack" aria-label={`${a.student}, ${a.scheme}`}>
         <div className="row spread"><h3>{a.student} · {a.scheme}</h3><span className="tag">{stateLabel[a.state]}</span></div>
         <p className="meta">{a.usn ?? "No university number on record"}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{a.statement}</p>

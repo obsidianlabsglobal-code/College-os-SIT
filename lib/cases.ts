@@ -22,6 +22,12 @@ import { stale } from "./workflow-error";
 //   safety    — OP-011: a safety incident reported by any member, owned by the office; the principal reads them, and an
 //               unassigned open report is escalated after the approved response window (24 hours unless changed).
 export type CaseKind = "support" | "grievance" | "facility" | "integrity" | "department" | "representation" | "letter" | "transport_incident" | "lost_and_found" | "safety";
+/** Which kind a case is, for a link that names only the case. It opens nothing: who may see it is decided by cases(). */
+export async function caseKind(scope: Scope, id: string): Promise<CaseKind | undefined> {
+  if (!z.uuid().safeParse(id).success) return undefined;
+  return (await db.query<{ kind: CaseKind }>("SELECT kind FROM case_record WHERE institution_id=$1 AND id=$2 AND kind=ANY($3)", [scope.institution, id, caseKinds[scope.role]])).rows[0]?.kind;
+}
+
 /** Kinds a role works with, in display order. */
 export const caseKinds: Record<Scope["role"], CaseKind[]> = {
   student: ["grievance", "integrity", "department", "representation", "facility", "safety", "letter", "transport_incident", "lost_and_found"],

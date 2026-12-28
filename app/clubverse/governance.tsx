@@ -38,7 +38,7 @@ export function RecognitionPolicy({current,data}:{current:Scope;data:Recognition
     </details>}
     {!office && data.invites.some(i=>i.mine) && <section aria-label="Founding invitations">
       <h3>Founding invitations</h3>
-      <ul className="items">{data.invites.filter(i=>i.mine).map(invite=><li key={invite.id}>
+      <ul className="items">{data.invites.filter(i=>i.mine).map(invite=><li key={invite.id} id={`item-${invite.id}`}>
         <strong>{invite.club}</strong><p>{invite.initial_officer?"Founding officer":"Founding member"} · {invite.accepted_at?"Accepted":"Waiting for your decision"}</p>
         {!invite.accepted_at && <GovernanceForm current={current} operation="accept-founder" label="Accept founding invitation" values={{proposal:invite.id}}/>}
         <GovernanceForm current={current} operation="withdraw-founder" label="Withdraw from proposal" values={{proposal:invite.id,person:current.account}}/>
@@ -85,7 +85,7 @@ export function ClubGovernance({current,club,timezone,record,data,lead,policyAll
     {data.elections.map(election=>{
       const candidates=data.candidates.filter(c=>c.election_id===election.id);
       const choices=candidates.filter(c=>c.eligible);
-      return <article className="stack" key={election.id}>
+      return <article className="stack" key={election.id} id={`item-${election.id}`}>
         <h3>{election.title}</h3><p>{date.format(election.opens_at)} – {date.format(election.closes_at)}</p>
         <p>{election.closed_at?"Archived":election.approved_at?(election.can_vote?"Voting open":"Approved"):"Awaiting office approval"}</p>
         {!!candidates.length && <ul className="items">{candidates.map(c=><li key={c.account_id}>

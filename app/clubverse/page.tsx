@@ -72,7 +72,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
           {proposals.map(proposal => {
             const values = { id:proposal.id,revision:proposal.revision };
             const editable = !admin && ["draft","changes_requested"].includes(proposal.state);
-            return <article className="stack" key={proposal.id}>
+            return <article className="stack" key={proposal.id} id={`item-${proposal.id}`}>
               <div><h3>{proposal.name}</h3><span className="tag">{stateText(proposal.state)}</span></div>
               <StepFlow {...formation(proposal.state)} />
               <p className="prose-text">{proposal.purpose}</p>

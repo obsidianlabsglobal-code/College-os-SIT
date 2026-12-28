@@ -155,7 +155,7 @@ function Queue({ current, items }: { current: Scope; items: QueueItem[] }) {
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <section className="panel stack" aria-labelledby="queue-title">
     <h2 id="queue-title">Condonation requests</h2>
-    {open.length ? <ul className={styles.courses}>{open.map(i => <li key={i.id} className={styles.course}>
+    {open.length ? <ul className={styles.courses}>{open.map(i => <li key={i.id} id={`item-${i.id}`} className={styles.course}>
       <div className="row spread"><h3>{i.student}</h3><span className="tag tag-attention">Attendance {i.attendance_percent}%</span></div>
       <p>{i.course} · {i.section}{i.usn ? ` · ${i.usn}` : ""}</p>
       <p><strong>Reason:</strong> {i.reason}</p>

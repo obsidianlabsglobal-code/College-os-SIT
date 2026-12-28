@@ -60,7 +60,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
     {done}
     {invitations.length > 0 && <section className="panel stack" aria-labelledby="invitations-title">
       <h2 id="invitations-title">Invitations</h2>
-      <ul className="items">{invitations.map(group => <li key={group.id}><article aria-label={group.name} className="stack">
+      <ul className="items">{invitations.map(group => <li key={group.id} id={`item-${group.id}`}><article aria-label={group.name} className="stack">
         <h3>{group.name}</h3>
         <p className="meta">Invited by {group.owner}{group.expires_at && ` · open until ${when.format(group.expires_at)}`}</p>
         <p className="prose-text">{group.purpose}</p>

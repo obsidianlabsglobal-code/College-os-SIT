@@ -65,7 +65,7 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
     </section>}
     {proposals.length > 0 && <section className="panel stack" aria-labelledby="proposals-title">
       <h2 id="proposals-title">Criteria awaiting your decision</h2>
-      <ul className="items">{proposals.map(c => <li key={c.id}><article className="stack" aria-label={`Decide ${label(c)}`}>
+      <ul className="items">{proposals.map(c => <li key={c.id} id={`item-${c.id}`}><article className="stack" aria-label={`Decide ${label(c)}`}>
         <h3>{label(c)}</h3><p>{c.description}</p><p className="meta">{applies[c.applicability]} · Proposed by {c.proposed_by}</p>
         <ActionForm action={oversightAction} context={current} operation="criterion-decide" label="Record decision">
           <input type="hidden" name="criterion" value={c.id} />
@@ -99,7 +99,7 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
     </section>}
     {waiting.length > 0 && <section className="panel stack" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Awaiting your decision</h2>
-      <ul className="items">{waiting.map(e => <li key={e.id}><article className="stack" aria-label={`${e.criterion} · ${e.source ?? "record"}`}>
+      <ul className="items">{waiting.map(e => <li key={e.id} id={`item-${e.id}`}><article className="stack" aria-label={`${e.criterion} · ${e.source ?? "record"}`}>
         <h3>{e.criterion}</h3><p>{e.claim}</p>
         <p className="meta">{source(e)} · {provenance(e)} · {e.department ?? "Institution"} · Submitted by {e.submitted_by}</p>{status(e)}
         {!e.criterion_id && <p className="meta">Not yet filed under an approved criterion.</p>}

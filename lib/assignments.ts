@@ -3,6 +3,7 @@ import { cache } from "react";
 import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
+import { tellDeciders } from "./waiting";
 import { phaseOrder, semesterJoin, subjectClosed, type SemesterPhase } from "./semester-dates";
 import { stale, WorkflowError } from "./workflow-error";
 import { studentName } from "./student-name";
@@ -40,10 +41,11 @@ async function requireRoster(client: PoolClient, scope: Scope, offering: string,
 }
 
 export async function audit(client: PoolClient, scope: Scope, entity: string, action: string, revision?: number, subject?: string) {
-  await client.query(
-    "INSERT INTO audit_event (institution_id,actor_id,entity_id,action,revision,subject_id) VALUES ($1,$2,$3,$4,$5,$6)",
+  const { rows: [event] } = await client.query<{ id: string }>(
+    "INSERT INTO audit_event (institution_id,actor_id,entity_id,action,revision,subject_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     [scope.institution, scope.account, entity, action, revision, subject],
   );
+  await tellDeciders(client, scope.institution, scope.account, entity, action, event?.id);
 }
 
 type Assignment = { id: string; offering_id: string; author_id: string | null; title: string; description: string; deadline: Date; max_marks: number; rubric: string | null; published_at: Date | null; accepting: boolean; course: string; section: string; timezone: string };

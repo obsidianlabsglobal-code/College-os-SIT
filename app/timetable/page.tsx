@@ -272,7 +272,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>
         <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
           : "Accepting saves the attendance again with the student present. Both decisions are recorded with your reason and sent to the student."}</p>
-        {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id}>
+        {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id} id={`item-${row.id}`}>
           <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
             <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
           <p className="meta">{current.role==="faculty" && `${row.student} · `}Requested {date.format(row.created_at)}</p>
@@ -286,8 +286,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
           </ActionForm>}
         </li>)}</ul> : <p className="empty-state">No correction requests.</p>}
       </section>}
-      {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} />}
-      {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
+      {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} chosen={params.change} />}
+      {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} chosen={params.change} />}
       {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
       {current.role==="admin" && <LabBatches sections={batches} current={current} />}
       {current.role==="admin" && <section className="panel stack">

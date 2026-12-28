@@ -32,7 +32,7 @@ export async function MentorDiscovery({current, selected}: {current:Scope;select
     </li>)}</ul> : <p>{page === 1 ? "No mentor listings to show yet." : "No listings on this page."}</p>)}
     {current.role !== "admin" && <>
       <h3>Contact requests</h3>
-      {requests.length ? <ul className="items">{requests.map(request=><li key={request.id}>
+      {requests.length ? <ul className="items">{requests.map(request=><li key={request.id} id={`item-${request.id}`}>
         <strong>{request.name}</strong><p className="prose-text">{request.message}</p><p>Status: {request.state}</p>
         {current.role === "faculty" && request.state === "pending" && <ActionForm action={mentorDiscoveryAction} context={current} operation="decide" label="Record decision">
           <input type="hidden" name="request" value={request.id}/>

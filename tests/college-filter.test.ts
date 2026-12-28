@@ -82,7 +82,9 @@ const allowed: [string, Record<string, string>][] = [
 ];
 /** Small helpers that send the text they are given. Those texts are literals of the same file (or of the callers) and are read there. */
 const passedOn = ["app/api/health/route.ts#GET", "lib/allocation.ts#offboard", "lib/automation.ts#notify", "lib/concept-maps.ts#changeConceptMap", "lib/data-copy.ts#dataCopy", "lib/db.ts#PagePool",
-  "lib/db.ts#readQuery", "lib/knowledge-hub.ts#changeKnowledgeHub", "lib/learning.ts#changeLearning", "lib/push.ts#deliverPush", "lib/quick-alerts.ts#quickSteps", "lib/your-data.ts#takeBack"];
+  "lib/db.ts#readQuery", "lib/knowledge-hub.ts#changeKnowledgeHub", "lib/learning.ts#changeLearning", "lib/push.ts#deliverPush", "lib/quick-alerts.ts#quickSteps", "lib/your-data.ts#takeBack",
+  // Put together from the list in lib/waiting.ts; tests/waiting.test.ts reads every one of them with the same check.
+  "lib/waiting.ts#stillWaiting", "lib/waiting.ts#waitingFor"];
 
 let owned: Set<string>;
 const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });

@@ -29,7 +29,7 @@ export function ClubFinancePanel({current,club,officer,records}:{
     {!records.length&&<p className="empty-state">No budget or sponsorship proposals yet.</p>}
     <BudgetBreakdown money={amount} lines={records.filter(r=>r.kind==="budget").map(r=>({id:r.id,title:r.title,amount:r.amount_paise,
       spent:r.evidence.reduce((n,e)=>n+e.amount_paise,0),state:r.decision==="approved"?"approved" as const:r.decision==="declined"?"declined" as const:"waiting" as const}))}/>
-    {records.map(record=><article key={record.id} className={`stack ${styles.detail}`}>
+    {records.map(record=><article key={record.id} id={`item-${record.id}`} className={`stack ${styles.detail}`}>
       <h3>{record.title}</h3>
       <p>{record.kind==="budget"?"Budget":"Sponsorship proposal"} · {amount(record.amount_paise)} · {record.decision==="approved"?"Approved":record.decision==="declined"?"Declined":"Awaiting office decision"}</p>
       <p className="prose-text">{record.justification}</p>

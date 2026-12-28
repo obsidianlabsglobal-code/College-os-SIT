@@ -152,7 +152,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         items={visibleTeams.flatMap(t => t.training.map(x => ({ key: x.id, row: t.id, day: dayIn(new Date(x.starts_at), zone),
           time: `${timeOnly.format(new Date(x.starts_at))} – ${timeOnly.format(new Date(x.ends_at))}`, text: x.venue, tone: "training" as const })))}
         note="Training for the teams you coach or play in. Each session is also listed under its team below." />
-      {visibleTeams.length ? <ul className="items">{visibleTeams.map(t => <li key={t.id}><article aria-label={t.name} className="stack">
+      {visibleTeams.length ? <ul className="items">{visibleTeams.map(t => <li key={t.id} id={`item-${t.id}`}><article aria-label={t.name} className="stack">
         <div className="row spread"><h3>{t.name}</h3><span className="tag">{t.sport}{t.department ? ` · ${t.department}` : ""}</span></div>
         <p className="meta">Coach: {t.coach ?? "not assigned"} · {t.selected} selected · Trials {t.trials_open ? "open" : "closed"}</p>
         {current.role === "student" && (t.my_state ? <><p><strong>{stateLabel[t.my_state]}</strong>{t.my_reason ? ` · ${t.my_reason}` : ""}</p><StepFlow {...trialSteps(t.my_state)} /></>
@@ -271,7 +271,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Departs<input type="datetime-local" name="departs" required /></label>
           <label>Returns<input type="datetime-local" name="returns" required /></label>
         </ActionForm></details>}
-      {travel.length ? <ul className="items">{travel.map(t => <li key={t.id}><article aria-label={`${t.team} to ${t.destination}`} className="stack">
+      {travel.length ? <ul className="items">{travel.map(t => <li key={t.id} id={`item-${t.id}`}><article aria-label={`${t.team} to ${t.destination}`} className="stack">
         <div className="row spread"><h3>{t.team} to {t.destination}</h3><span className={t.state === "requested" ? "tag tag-attention" : "tag"}>{travelLabel[t.state]}</span></div>
         <p className="meta">{t.tournament} · {when.format(t.departs)} to {when.format(t.returns)} · Coach {t.coach}</p>
         <p className="meta">{t.purpose} · Squad: {t.squad.join(", ")}</p>
