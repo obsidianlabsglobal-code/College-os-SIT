@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { agentRun, runAgent } from "../lib/aura/catalog/runtime";
 import { cases } from "../lib/cases";
 import { CLOSED_REQUESTS_SHOWN, markNoticesRead, noticePage, NOTICES_SHOWN, requestPage, requests } from "../lib/connected";
 import { db } from "../lib/db";
@@ -162,4 +163,15 @@ test("PR-011: the notices page and the principal's board do not promise an alert
   assert.doesNotMatch(page, /is told in the app|tells the audience in the app|within a minute|straight away/);
   assert.match(page, /can take up to a day/);
   assert.doesNotMatch(board, /"Nothing has waited too long"/);
+});
+
+test("suspicion cleared: an AURA agent answer closes as soon as its owner leaves a course they were on when it was made", async () => {
+  const student = as.get("student")!;
+  const run = await runAgent(student, "opportunity-radar", {});
+  assert.ok((await agentRun(student, run))!.preview, "open while the student is on every course");
+  const { rows: [place] } = await owner.query("UPDATE roster SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL AND offering_id=$3 RETURNING offering_id", [i, student.account, f.offering]);
+  try {
+    const later = (await agentRun(student, run))!;
+    assert.deepEqual([later.preview, later.draft, later.expired], [null, null, true]);
+  } finally { await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='student' AND offering_id=$3", [i, student.account, place.offering_id]); }
 });

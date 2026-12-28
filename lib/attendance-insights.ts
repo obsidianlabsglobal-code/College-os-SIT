@@ -146,6 +146,11 @@ const scoped = `FROM roster r JOIN membership m ON (m.institution_id,m.account_i
   JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
   JOIN "user" u ON u.id=r.account_id`;
 
+// SQL: the newest saved roll of class `s` as `latest.revision`. Over the whole college one grouped read is quicker than a look-up per class.
+const newestRoll = (who: Reach) => who === "principal" || who === "office"
+  ? "JOIN (SELECT v.session_id,max(v.revision) AS revision FROM class_attendance_revision v WHERE v.institution_id=$1 GROUP BY v.session_id) latest ON latest.session_id=s.id"
+  : "CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE v.institution_id=$1 AND v.session_id=s.id) latest";
+
 /** Present and recorded per student, offering and college-local week (Monday) for the current and previous seven weeks, and in one row
  * without a week what came before them: where the running totals of the weekly trend start. The class's week and newest saved roll are
  * found once per class, then its marks are counted: every other figure here comes from these totals, so the marks are read once. */
@@ -156,15 +161,15 @@ const tallies = cache(async function tallies(scope: Scope, who: Reach) {
         CASE WHEN lower(s.slot) >= (date_trunc('week',now() AT TIME ZONE i.timezone)-interval '49 days') AT TIME ZONE i.timezone
           THEN date_trunc('week',lower(s.slot) AT TIME ZONE i.timezone)::date END AS week
       FROM class_session s JOIN institution i ON i.id=s.institution_id
-      CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE v.institution_id=$1 AND v.session_id=s.id) latest
+      ${newestRoll(who)}
       WHERE s.institution_id=$1 AND s.state='conducted' AND s.offering_id IN (SELECT offering FROM seen)),
     sums AS (SELECT c.offering_id,m.student_id,c.week,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded
       FROM classes c JOIN class_attendance_mark m ON m.institution_id=$1 AND m.session_id=c.id AND m.revision>=c.revision ${who === "student" ? "AND m.student_id=$2" : ""}
       GROUP BY c.offering_id,m.student_id,c.week)
     SELECT seen.student,seen.offering,to_char(sums.week,'YYYY-MM-DD') AS week,sums.present,sums.recorded
-    FROM seen JOIN sums ON (sums.offering_id,sums.student_id)=(seen.offering,seen.student) ORDER BY sums.week`, [scope.institution, scope.account])).rows;
+    FROM seen JOIN sums ON (sums.offering_id,sums.student_id)=(seen.offering,seen.student)`, [scope.institution, scope.account])).rows;
 });
-const dated = (rows: Awaited<ReturnType<typeof tallies>>) => rows.filter((r): r is Week => r.week !== null);
+const dated = (rows: Awaited<ReturnType<typeof tallies>>) => rows.filter((r): r is Week => r.week !== null).sort((a, b) => a.week < b.week ? -1 : a.week > b.week ? 1 : 0);
 
 /** Each student on each subject this role may see, by subject, class and name. `standing` adds the totals and leaves out subjects with no recorded class. */
 const people = cache(async function people(scope: Scope, who: Reach) {

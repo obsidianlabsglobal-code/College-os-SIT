@@ -59,6 +59,7 @@ export async function decideJoinAction(_state: ActionState, form: FormData): Pro
   const requests = form.getAll("request").map(String);
   const decision = form.get("decision") === "rejected" ? "rejected" : "approved";
   if (!requests.length) return { error: "Select at least one request." };
+  if (requests.length > 300) return { error: `You selected ${requests.length} students. Decide up to 300 at a time, for example one class at a time.` };
   try {
     const count = await decideJoinRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined });
     revalidatePath("/", "layout");
