@@ -85,7 +85,7 @@ test("the study plan downloads as a calendar file with only the owner's current 
     assert.match(first, new RegExp(`UID:${kept}@study-plan.nexus`));
     assert.match(first, new RegExp(`DTSTART;TZID=Asia/Kolkata:${ist(1).replace(/-/g, "")}T183000`));
     assert.match(first, /DURATION:PT60M/);
-    assert.match(first, /SUMMARY:Study: Thevenin\; Norton problems/, "text is escaped");
+    assert.match(first, /SUMMARY:Study: Thevenin\\; Norton problems/, "text is escaped");
     assert.match(first, /DESCRIPTION:Revision for your goal: Revise circuits\\, part 2/);
     assert.match(events[1], /SUMMARY:Done: Flashcards/);
     assert.match(ics, /DTSTAMP:20261130T070000Z/);
