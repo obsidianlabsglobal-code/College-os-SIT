@@ -1,6 +1,6 @@
 import { assessmentHistory, studentAssignmentSummaries } from "./assignments";
 import { cases } from "./cases";
-import { requests } from "./connected";
+import { requestNames, requests } from "./connected";
 import { feeRecords, feeRupees } from "./fee-office";
 import { ownMarks } from "./internal-marks";
 import { localeDateFormat } from "./locale-format";
@@ -22,7 +22,7 @@ export async function publishedMarks(scope: Scope): Promise<Mark[]> {
 
 export type Sent = { title: string; at: Date; state: string; note: string | null; href: string };
 const states: Record<string, string> = { submitted: "Sent. The office has not opened it yet", in_progress: "The office is working on it", open: "Sent. The office has not opened it yet", resolved: "Done", declined: "Declined" };
-const kinds: Record<string, string> = { enrollment_letter: "Bonafide or enrolment letter", examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
+const kinds: Record<string, string> = { enrollment_letter: requestNames.enrollment_letter, examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
 /** What the student sent to the office, newest first, with where it stands in plain words. */
 export async function sentRequests(scope: Scope): Promise<Sent[]> {
   const [asked, letters] = await Promise.all([requests(scope), cases(scope, "letter")]);

@@ -13,7 +13,7 @@ import { onlyFor, stale } from "./workflow-error";
 // administrator with a verification code, and revocable with a reason. Students see only issued certificates.
 const unavailable = stale;
 export type CertificateKind = "bonafide" | "attendance" | "results";
-export const kindLabel: Record<CertificateKind, string> = { bonafide: "Bonafide (enrollment)", attendance: "Attendance", results: "Published results" };
+export const kindLabel: Record<CertificateKind, string> = { bonafide: "Bonafide", attendance: "Attendance", results: "Published results" };
 const admin = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
 
 /** SQL: the holder's name exactly as certificate `k` has it in its text, so the page, public verification and the office's check can
@@ -84,7 +84,7 @@ export async function draftCertificate(scope: Scope, raw: unknown) {
   return prepare(scope, draftInput.parse(raw));
 }
 
-/** A bonafide (enrollment) certificate prepared for the student who asked, from that student's open enrollment-letter request.
+/** A bonafide certificate prepared for the student who asked, from that student's open enrollment-letter request.
  * The draft carries the request; issuing it resolves the request. One request gives at most one certificate. */
 export async function draftCertificateFromRequest(scope: Scope, request: unknown) {
   const id = z.uuid().parse(request);

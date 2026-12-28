@@ -82,7 +82,7 @@ test("words that undo, refuse or say no never open anything by themselves", () =
   assert.equal(say("projector not working in 217", "faculty").sure, true, "\"not working\" is a repair, not a no");
 });
 
-test("dates: coming days, ranges and lengths; anything unclear or past is left to the person", () => {
+test("dates: coming days, ranges and lengths; anything unclear is left to the person", () => {
   const said = (words: string) => readDates(read(words), monday).said;
   const span = (words: string) => { const s = said(words); return [s.from, s.to]; };
   assert.deepEqual(span("friday"), ["2027-01-01", "2027-01-01"]);
@@ -95,7 +95,7 @@ test("dates: coming days, ranges and lengths; anything unclear or past is left t
   assert.deepEqual(span("tomorrow for 3 days"), ["2026-12-29", "2026-12-31"]);
   assert.deepEqual(span("15/01"), ["2027-01-15", "2027-01-15"]);
   assert.deepEqual(span("nadiddu"), ["2026-12-30", "2026-12-30"]);
-  for (const words of ["yesterday", "friday and monday", "31/02", "next week", "for 2 weeks", "30 feb"]) assert.deepEqual(span(words), [null, null], words);
+  for (const words of ["friday and monday", "31/02", "next week", "for 2 weeks", "30 feb"]) assert.deepEqual(span(words), [null, null], words);
   assert.deepEqual([said("tomorrow 2 pm").time, said("tomorrow at 10").time, said("at 2").time, said("9:30 am").time], ["14:00", "10:00", "14:00", "09:30"]);
 });
 

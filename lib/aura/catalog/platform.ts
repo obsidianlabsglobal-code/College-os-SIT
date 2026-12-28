@@ -32,15 +32,15 @@ const knowledgeAssistant = defineAgent({
   id: "AI-017", key: "knowledge-assistant", area: "campus", version: 1, mode: "model", grounding: "sentence",
   roles: ["student", "faculty", "hod", "admin", "principal"],
   label: "Institutional knowledge assistant",
-  purpose: "Explains a college process, such as getting an enrollment letter, from approved sources only, and offers the next step you may take.",
+  purpose: "Explains a college process, such as getting a bonafide certificate, from approved sources only, and offers the next step you may take.",
   tools: [
     { name: "search_approved_sources", domainService: "approvedPassages", permission: "Approved policies, published notices and current course materials you can open" },
     { name: "list_own_requests", domainService: "requests", permission: "Your own service requests (students only)" },
   ],
   maxToolCalls: 2,
   fields: [
-    { name: "question", label: "What would you like to know", kind: "textarea", max: 300, required: true, example: "How do I get an enrollment letter?",
-      help: "For example: how do I get an enrollment letter?" },
+    { name: "question", label: "What would you like to know", kind: "textarea", max: 300, required: true, example: "How do I get a bonafide certificate?",
+      help: "For example: how do I get a bonafide certificate?" },
     { name: "purpose", label: "Why you need the letter", kind: "text", max: 300, help: "Students only. Used if you choose to request a letter." },
   ],
   input: z.object({ question: z.string().trim().min(3, "Type a question.").max(300), purpose: z.string().trim().max(300).optional() }).strict(),
@@ -57,7 +57,7 @@ const knowledgeAssistant = defineAgent({
       { heading: "What the approved sources say", empty: "No approved policy, published notice or course material you can open answers this.",
         items: passages.map((item, index): AgentItem => ({ title: item.title, detail: clip(item.lines.join(" "), 600), href: item.href,
           source: clip(`S${index + 1} · ${item.citation}`, 200) })) },
-      ...(scope.role === "student" && letter ? [{ heading: "Your enrollment letter requests", empty: "You have no open letter requests.",
+      ...(scope.role === "student" && letter ? [{ heading: "Your bonafide certificate requests", empty: "You have no open request for one.",
         items: open.map((row): AgentItem => ({ title: clip(row.description, 120), detail: `Status: ${row.status.replaceAll("_", " ")} · Sent ${when(row.created_at, timezone)}`,
           href: "/requests", source: "Your service requests" })) }] : []),
     ];
@@ -68,8 +68,8 @@ const knowledgeAssistant = defineAgent({
         : "No approved source answers this. Ask the office, or try other words.",
       sections, generated: generated ?? undefined,
       needsModel: generated || !passages.length ? undefined : "A written explanation needs an approved AI model, which is not set up for this college. The approved sources are quoted below.",
-      draft: offer ? { label: "Enrollment letter request", target: "Sent to the office as a new enrollment letter request in your service requests",
-        fields: { description: `Enrollment letter request. Purpose: ${input.purpose || "(add the purpose and how you want to receive it)"}` },
+      draft: offer ? { label: "Bonafide certificate request", target: "Sent to the office as a new bonafide certificate request in your service requests",
+        fields: { description: `Bonafide certificate request. Purpose: ${input.purpose || "(add the purpose and how you want to receive it)"}` },
         fieldLabels: { description: "Request to the office" } } : undefined,
     };
   },

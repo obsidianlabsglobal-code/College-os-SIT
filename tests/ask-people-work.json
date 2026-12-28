@@ -56,7 +56,7 @@
   {"role":"student","words":"hod name please","accept":["answer:hod"]},
   {"role":"faculty","words":"is my leave approved","accept":["page:/leave","answer:requests"]},
   {"role":"student","words":"how much balance fees my father has to pay","accept":["answer:fees"]},
-  {"role":"student","words":"who is our class teacher","accept":["answer:mentor","answer:teacher","unsure"]},
+  {"role":"student","words":"who is our class teacher","accept":["answer:hod","answer:mentor","answer:teacher","unsure"]},
   {"role":"faculty","words":"do i have any class after 2 today","accept":["answer:day_classes"],"slots":{"date":"2026-12-28","after":"14:00"}},
   {"role":"student","words":"need permission letter for hackathon at nie on friday","accept":["do:letter"],"slots":{"date":"2027-01-01"}}
 ]

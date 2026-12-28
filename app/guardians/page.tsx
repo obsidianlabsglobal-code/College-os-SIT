@@ -3,7 +3,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { guardianWorkspace } from "../actions/guardian";
-import { requestCategories, type RequestCategory } from "../../lib/connected";
+import { requestCategories, requestNames } from "../../lib/connected";
 import {
   evidenceLabel, evidenceTypes, guardianPolicy, guardianStudentOptions, MAX_GRANT_DAYS, myGuardianLinks, officeGuardianLinks, recordLabel, recordTypes,
   relationshipLabel, relationships, teacherGuardianInbox, type LinkState,
@@ -19,8 +19,7 @@ const stateLabel: Record<LinkState, string> = {
 };
 const meetingState: Record<string, string> = { requested: "Waiting for you", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled by the guardian",
   held: "Held", missed: "Missed" };
-const categoryLabel: Record<RequestCategory, string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
-  library: "Library", transport: "Transport", other: "Something else" };
+const categoryLabel = requestNames;
 
 export const metadata = { title: "Guardian access" };
 

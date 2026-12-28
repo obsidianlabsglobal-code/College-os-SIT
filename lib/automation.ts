@@ -66,7 +66,7 @@ async function sportDecision(client: PoolClient, job: Job, state: string, title:
      WHERE e.id=$3 AND t.institution_id=$1 AND t.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id, title, state]);
 }
 /** The kind of request in an alert, with a space after it; a general one is just a "request". The office's names (app/requests). */
-const requestKind = (q: string) => `coalesce(CASE ${q}.category WHEN 'enrollment_letter' THEN 'enrollment letter ' WHEN 'examinations' THEN 'examinations '
+const requestKind = (q: string) => `coalesce(CASE ${q}.category WHEN 'enrollment_letter' THEN 'bonafide certificate ' WHEN 'examinations' THEN 'examinations '
   WHEN 'fees' THEN 'fees ' WHEN 'library' THEN 'library ' WHEN 'transport' THEN 'transport ' END,'')`;
 /** The student who asked is told in the app that their request is resolved or declined. The title names the kind of request,
  * never the outcome text; they read that on their request. No e-mail, text or phone alert. */
@@ -186,7 +186,7 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     if (!live.rowCount) return { skip: "state_changed" };
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
-       SELECT m.institution_id,m.account_id,$3::bigint,'request',$2::uuid,'New enrollment-letter request awaiting review'
+       SELECT m.institution_id,m.account_id,$3::bigint,'request',$2::uuid,'New bonafide certificate request awaiting review'
        FROM membership m JOIN service_request q ON q.institution_id=m.institution_id AND q.id=$2::uuid
        WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL AND q.category='enrollment_letter'
          -- OP-012: a request routed to a desk pages that desk's members; the general office pages the whole office.

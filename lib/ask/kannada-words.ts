@@ -8,7 +8,7 @@ export const kannadaLatin: Record<string, string> = {
   TODAY: "ivattu ivathu indu",
   TOMORROW: "nale naale nalge naalege",
   DAYAFTER: "nadiddu naadiddu",
-  YESTERDAY: "ninne nenne",
+  YESTERDAY: "ninne nenne monne",
   MONDAY: "somavara somvaara", TUESDAY: "mangalavara", WEDNESDAY: "budhavara", THURSDAY: "guruvara", FRIDAY: "shukravara", SATURDAY: "shanivara", SUNDAY: "bhanuvara",
   WANT: "beku bekittu bekagide kodi kodu",
   SHOW: "torisu torsi thorisu nodu nodbeku nodi",

@@ -1,8 +1,9 @@
 import type { Role } from "../scope";
 import { attendanceQuestion } from "../aura/attendance-question";
-import { plusDays, readDates } from "./dates";
+import { pastTense, readDates } from "./dates";
 import { answers, forms, pages, type Place } from "./places";
 import { frames, quiet, type Heard } from "./frames";
+import { asksHow, guideFor } from "./how-to";
 import { periodSaid, senderSaid, subjectSaid, testSaid, timeSaid, type Sender } from "./slots";
 import { normal, read, weight, type Read } from "./words";
 
@@ -13,7 +14,7 @@ import { normal, read, weight, type Read } from "./words";
 export type Details = { from?: string; to?: string; half?: boolean; kind?: "casual" | "earned" | "duty"; room?: string; section?: string; date?: string; time?: string;
   people?: number; minutes?: number; title?: string; purpose?: string;
   /** The person's own subjects that were named, the part of the day, which class of the day or test, and who a notice is from. */
-  subjects?: string[]; at?: string; after?: string; before?: string; nth?: number | "first" | "last"; test?: string; sender?: Sender; who?: "hod" | "principal"; festival?: string; fee?: string; department?: string;
+  subjects?: string[]; at?: string; after?: string; before?: string; nth?: number | "first" | "last"; test?: string; sender?: Sender; who?: "hod" | "principal" | "classteacher"; /** Which guide answers a "how do I", and the words that name one thing of theirs. */ topic?: string; about?: string[]; festival?: string; fee?: string; department?: string;
   /** The question in the words of the attendance reader, where the person used others. */ ask?: string };
 export type Choice = { key: string; type: "page" | "do" | "answer"; path: string; label: string; hint: string; score: number; details: Details };
 export type Understanding = { sure: boolean; choices: Choice[]; words: Read[];
@@ -37,9 +38,12 @@ const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?
 /** Words of College OS that are also words of subject names ("Innovation and Design Thinking"): a subject when the person is on it. */
 const lent = new Set(["INNOVATION", "OPPORTUNITY", "RESOURCE", "RESEARCH", "PARTNER", "DECISION", "PRACTICE", "INDICATORS", "BUDGET", "PURCHASE", "DEPARTMENT", "FINANCE", "GRADE", "THING", "SETUP", "AUTOMATION", "AURA", "CASES", "SUPPORT"]);
 
+/** The answers that hold for a day that is over: the record of that day is still there. */
+const looksBack = new Set(["answer:requests", "answer:corrections", "answer:day_marks", "answer:day_classes", "answer:changes", "answer:holiday", "answer:next_exam", "answer:notices"]);
+
 /** What each answer can narrow itself to. A part of the question that the answer can't use means the box is not sure of it. */
 const takes: Record<string, string> = { "answer:attendance": "subject", "answer:marks": "subject test", "answer:next_exam": "subject day test week", "answer:seat": "subject day", "answer:next_class": "subject", "answer:day_classes": "subject day time", "answer:changes": "subject day",
-  "answer:holiday": "day month", "answer:notices": "sender week subject", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day" };
+  "answer:holiday": "day month", "answer:notices": "sender week subject day", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day", "answer:howto": "subject", "answer:sent_work": "subject", "answer:office": "", "answer:hod": "subject" };
 
 /** Scores one phrase against the words: how much of what was said it explains. Zero when a meaning it needs isn't there. */
 function fit(phrase: string, said: Map<string, number>, total: number, free: boolean) {
@@ -67,7 +71,7 @@ export function understand(text: string, setting: Setting): Understanding {
   const time = timeSaid(rest), test = testSaid(rest), sender = senderSaid(rest);
   // "First hour" is a class. The times themselves stay for ./dates.ts, which gives a booking its hour.
   if (time.nth) rest = rest.replace(time.text.at(-1)!, " class ");
-  const words = read(rest), { said, used } = readDates(words, today);
+  const words = read(rest), { said, used } = readDates(words, today, pastTense.test(rest));
   // The subject is looked for in the words that mean nothing else here, and in the few that a subject's name shares with a page's.
   const loose = words.flatMap((x, i) => used.has(i) || x.meaning && !x.slip && !lent.has(x.meaning) && x.meaning !== "LAB" ? [] : [x.word]), subject = subjectSaid(loose, setting.subjects ?? []);
   const isSubject = (x: Read) => subject.words.has(x.word) && (!x.meaning || x.slip || lent.has(x.meaning) && subject.subjects.length > 0);
@@ -98,7 +102,7 @@ export function understand(text: string, setting: Setting): Understanding {
       if (best.score > 0) found.push({ key: item.key, type, path: item.path, label: item.label, hint: item.hint, score: best.score + lift, explained: best.explained, details: {} });
     }
   };
-  const day = said.from, otherDay = day !== null && day !== today || said.unclear;
+  const day = said.from, otherDay = day !== null && day !== today || said.unclear, past = day !== null && day < today;
   weigh(pages, "page", 0);
   if (setting.fees && role !== "faculty" && role !== "transport" && role !== "driver") weigh([{ key: "page:/fees", path: "/fees", label: "Fees and dues", hint: "What you have paid and still owe", roles: [role], when: ["FEES HOW? MY? STATUS?"] }], "page", 0.03);
   weigh(forms, "do", 0.02);
@@ -116,13 +120,13 @@ export function understand(text: string, setting: Setting): Understanding {
   // Frames: the same meanings read as record, question, subject, person, day and time (./frames.ts).
   const has = (...m: string[]) => m.some(x => weights.has(x)), number = /\b(\d{2,3})\b(?! ?(?:st|nd|rd|th|am|pm))/.exec(rest)?.[1];
   const heard: Heard = { role, text: rest, has, all: (...m) => m.every(x => weights.has(x)), subject: subject.subjects.length > 0 || role !== "student" && !!subject.other, other: !!subject.other, time, sender,
-    day: day !== null || words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY"), past: words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY"), section: !!label, number: number ? Number(number) : null };
+    day: day !== null, past, section: !!label, number: number ? Number(number) : null };
   const allowed = new Set<string>(), framed = new Set<string>();
   for (const frame of frames) {
     if (!frame.roles.includes(role) || !frame.when(heard)) continue;
     const uses = new Set(frame.uses.split(" ")), left = frame.uses === "*" ? 0 : [...weights.keys()].filter(m => m !== "?" && !uses.has(m) && !quiet.has(m) && !(m === "NOT" && frame.key.startsWith("answer:"))).reduce((n, m) => n + weight(m) * 0.4, 0);
     // A subject that is not theirs is no doubt about what is asked; lib/ask/index.ts says that they are not on it.
-    const strange = Math.max(0, unknown - (subject.other && role === "student" ? 1 : 0)), key = frame.key === "answer:goal" ? "answer:miss" : frame.key, place = [...pages, ...forms, ...answers].find(p => p.key === key && p.roles.includes(role));
+    const strange = frame.names ? 0 : Math.max(0, unknown - (subject.other && role === "student" ? 1 : 0)), key = frame.key === "answer:goal" ? "answer:miss" : frame.key, place = [...pages, ...forms, ...answers].find(p => p.key === key && p.roles.includes(role));
     const value = key.startsWith("answer:");
     const full = (frame.worth ?? 1.1) - left * (value ? 1.5 : 1) - strange * (value ? 0.4 : key.startsWith("do:") && key !== "do:correction" ? 0.08 : 0.24), points = value && strange ? Math.min(full, 0.7) : full;  // a word nobody knows may be a name: never a sure value beside it
     if (frame.not) allowed.add(key);
@@ -130,6 +134,12 @@ export function understand(text: string, setting: Setting): Understanding {
     framed.add(key);
     found.push(key === "answer:miss" ? { key, type: "answer", path: "/academics", label: "Your attendance if you miss class", hint: "Worked out from your own attendance", score: points, explained: 8, details: { ask: `how many classes do i need to reach ${number}% attendance` } }
       : { key, type: key.startsWith("do:") ? "do" : key.startsWith("page:") ? "page" : "answer", path: place!.path, label: place!.label, hint: place!.hint, score: points, explained: 8, details: {} });
+  }
+
+  const how = asksHow.test(rest) ? guideFor(role, rest, m => weights.has(m)) : undefined;
+  if (how) {
+    const left = how.uses[0] === "*" ? 0 : [...weights.keys()].filter(m => m !== "?" && !how.uses.includes(m) && !quiet.has(m) && !["SUBJECT", "SUBMIT", "SEND", "UPLOAD", "ENTER", "ADD", "JOIN", "PAY", "GRADE", "STUDENT", "COURSE", "TAKE"].includes(m)).length;
+    found.push({ key: "answer:howto", type: "answer", path: "/help", label: how.guide.title, hint: "Step by step", score: 1.34 - left * 0.4 - unknown * 0.3, explained: 8, details: { topic: how.guide.id } });
   }
 
   const detailsFor = (key: string): Details => {
@@ -141,33 +151,35 @@ export function understand(text: string, setting: Setting): Understanding {
     if (able.includes("test") && test && key !== "answer:miss") d.test = test;
     if (key === "answer:notices" && sender) d.sender = sender;
     if (key === "answer:fees") { const kind = feeKind.exec(rest)?.[1]; if (kind) d.fee = kind; }
-    if (key === "answer:hod") { d.who = weights.has("PRINCIPAL") ? "principal" : "hod"; const of = words.find(x => x.meaning === "DEPARTMENT" && !/^(dep|branch)/.test(x.word)); if (of) d.department = of.word; }
+    if (key === "answer:hod") { d.who = weights.has("PRINCIPAL") ? "principal" : weights.has("CLASSTEACHER") ? "classteacher" : "hod"; const of = words.find(x => x.meaning === "DEPARTMENT" && !/^(dep|branch)/.test(x.word)); if (of) d.department = of.word; }
     if (key === "answer:holiday") { const named = words.find(x => x.meaning === "FESTIVAL"); if (named) d.festival = named.word; }
     // An absence is always behind us: "friday" is the last Friday.
-    if (key === "do:correction" || key === "answer:day_marks") { const at = past ? plusDays(today, -1) : said.from; if (at) d.date = at <= today ? at : /-/.test(at) && words.some(x => /DAY$/.test(x.meaning ?? "") && !/^(TODAY|YESTERDAY)$/.test(x.meaning!)) ? plusDays(at, -7) : `${Number(at.slice(0, 4)) - 1}${at.slice(4)}`; }
+    if (key === "do:correction" || key === "answer:day_marks") { const at = day !== null && day > today ? readDates(words, today, true).said.from : day; if (at && at <= today) d.date = at; }
     if (key === "do:leave" || key === "do:letter") {
       if (said.from) d.from = said.from;
       if (said.to) d.to = said.to;
       if (said.half) { d.half = true; if (said.from) d.to = said.from; }
       const kind = Object.keys(kinds).find(k => weights.has(k)); if (kind) d.kind = kinds[kind];
     }
-    if (key === "do:book_room") { if (said.from) d.date = said.from; if (said.time) d.time = said.time; if (said.people) d.people = said.people; if (said.minutes) d.minutes = said.minutes; const what = purpose(lower); if (what) d.purpose = what; }
+    // Nothing can be booked or announced for a day that is over, so that date stays empty.
+    if (key === "do:book_room") { if (said.from && !past) d.date = said.from; if (said.time) d.time = said.time; if (said.people) d.people = said.people; if (said.minutes) d.minutes = said.minutes; const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:book_room" || key === "do:repair") { if (room) d.room = room; }
     if (key === "do:repair") d.title = title(lower.replace(/^(?:please |pls |plz )?(?:i want to |want to |need to )?(?:report|complain about|complaint about|complaint)(?: that| a| an| the)? /, ""));
+    if (key === "answer:sent_work" || key === "answer:hod") d.about = words.filter((x, i) => !x.meaning && !used.has(i) && !isSubject(x)).map(x => x.word);
+    if (key === "answer:requests") d.about = ["BONAFIDE", "CERTIFICATE", "LEAVE", "PERMISSION", "LETTER"].filter(m => weights.has(m) || m === "LEAVE" && Object.keys(kinds).some(k => weights.has(k)));
     if (key === "do:request" && weights.has("FEES")) d.title = "fees";
     if (key === "do:certificate") { const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:notice" || key === "do:take_attendance" || key === "do:assignment" || key === "answer:absent_today") { if (label) d.section = label; }
-    if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from) d.date = said.from; }
-    if (["page:/timetable", "answer:day_classes", "answer:changes", "answer:holiday", "answer:due_work", "answer:next_exam", "answer:seat", "answer:miss", "answer:bus"].includes(key) && said.from) d.date = said.from;
-    if (key === "page:/timetable" && past) d.date = plusDays(today, -1);
+    if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from && !past) d.date = said.from; }
+    if (["page:/timetable", "answer:day_classes", "answer:changes", "answer:holiday", "answer:notices", "answer:due_work", "answer:next_exam", "answer:seat", "answer:miss", "answer:bus"].includes(key) && said.from) d.date = said.from;
     return d;
   };
   const ranked = found.sort((a, b) => b.score - a.score || b.explained - a.explained || a.key.localeCompare(b.key));
   // A day other than today turns "who is absent" and "next class" into a look at that day, which is the timetable's.
-  // Nothing here looks back, and "next week" is not today or tomorrow: an answer about another day would read as the answer to what was asked.
-  const range = said.to !== null && said.to !== said.from, past = words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY");
+  // Only some answers can look back, and "next week" is not today or tomorrow: an answer about another day would read as the answer to what was asked.
+  const range = said.to !== null && said.to !== said.from;
   const shown = ranked.filter(c => !(otherDay && (c.key === "answer:absent_today" || c.key === "answer:next_class")) && !(range && c.key === "answer:next_class")
-    && !(said.unclear && c.key === "answer:changes") && !(past && c.type === "answer" && !["answer:requests", "answer:corrections", "answer:day_marks"].includes(c.key)));
+    && !(said.unclear && c.key === "answer:changes") && !(past && c.type === "answer" && !looksBack.has(c.key)));
   const unique = shown.filter((c, i) => shown.findIndex(o => o.key === c.key) === i);
   const [first, second] = unique;
   const close = second && first.score - second.score < 0.025 && second.explained >= first.explained && first.type !== "answer" && second.path !== first.path;
@@ -186,7 +198,8 @@ export function understand(text: string, setting: Setting): Understanding {
 
 /** What it is for: the words after "for", without a date. Only used for forms whose purpose the person would type anyway. */
 function purpose(lower: string) {
-  const after = /\bfor (?:a |an |the |my )?(?!\d|today|tomorrow|people)([a-z][a-z ]{2,80})$/.exec(lower)?.[1]?.replace(/\b(today|tomorrow|please|pls)\b/g, "").trim();
+  // A second question behind it ("and how many days it takes") is no part of the purpose.
+  const after = /\bfor (?:a |an |the |my )?(?!\d|today|tomorrow|people)([a-z][a-z ]{2,80})$/.exec(lower.split(/ (?:and |also )?(?:how|when|where|what|which|kitn\w+|kab|by when|yavaga|eshtu)\b/)[0])?.[1]?.replace(/\b(today|tomorrow|please|pls)\b/g, "").trim();
   return after ? after[0].toUpperCase() + after.slice(1) : undefined;
 }
 const title = (text: string) => { const t = text.replace(/\s+/g, " ").trim().slice(0, 140); return t ? t[0].toUpperCase() + t.slice(1) : undefined; };

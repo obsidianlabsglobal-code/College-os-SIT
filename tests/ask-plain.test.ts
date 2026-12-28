@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { changeClass } from "../lib/academic-day";
 import { ask } from "../lib/ask";
-import { plusDays } from "../lib/ask/dates";
+import { dayWriter, plusDays } from "../lib/ask/dates";
 import { understand } from "../lib/ask/understand";
 import { exams } from "../lib/exams";
 import { studentFacts } from "../lib/student-facts";
@@ -65,7 +65,7 @@ after(async () => {
 });
 
 test("the twenty questions a rater types, each with the right value first or the right form", async () => {
-  const me = student(room), day = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), on = (n: number) => day.format(new Date(`${plusDays(today, n)}T12:00:00Z`));
+  const me = student(room), { day: on_ } = dayWriter(today, "Asia/Kolkata"), on = (n: number) => on_(plusDays(today, n));
   const sitting = (await exams(me)).find(e => e.id === ids.exam)!;
   const expected: [string, RegExp][] = [
     ["what is my next class", new RegExp(`^Signals and Systems, ${on(1)}.*AURA room`)],
@@ -93,8 +93,8 @@ test("the twenty questions a rater types, each with the right value first or the
   const skip = await ask(me, "how many classes can i skip");
   assert.deepEqual(skip.answer!.items.map(x => x.title).sort(), ["Control Systems: 6 of 10, 60.0%", "Signals and Systems: 9 of 10, 90.0%"], "one line for each subject");
   assert.match(await said(me, "is my class cancelled tomorrow"), /^Yes\. Control Systems, .*: cancelled\.$/);
-  assert.match(await said(me, "is signals class cancelled tomorrow"), /^No\. Your Signals and Systems class tomorrow is not cancelled or changed\.$/);
-  assert.match(await said(me, "status of my request"), /^Bonafide or enrolment letter, sent .*: the office is working on it\.$/);
+  assert.match(await said(me, "is signals class cancelled tomorrow"), /^No\. Your Signals and Systems class tomorrow is not cancelled\.$/);
+  assert.match(await said(me, "status of my request"), /^Bonafide certificate, sent .*: the office is working on it\.$/);
   assert.match(await said(me, "classes tomorrow"), /^1 class tomorrow\. The first is Signals and Systems, 10:00/);
   assert.match(await said(me, "marks in signals"), /^No marks are published for you in Signals and Systems yet\.$/);
 });
@@ -104,7 +104,7 @@ test("the five facts on My academics are the ask box's own values, and an empty 
   const mine = await facts(student(room)), none = await facts(student(empty));
   assert.match(mine.fees, /^₹45,000 \/ Tuition fee, by /);
   assert.equal(mine.mark, "18 of 25 / Control Systems, IA-1");
-  assert.match(mine.request, /^The office is working on it \/ Bonafide or enrolment letter, sent /);
+  assert.match(mine.request, /^The office is working on it \/ Bonafide certificate, sent /);
   assert.deepEqual([none.bus, none.fees, none.deadline, none.mark, none.request], ["No stop chosen / Choose your bus and stop", "No fee record is kept here / Ask the college office", "Nothing to hand in / New work shows here", "None published yet / Your teachers publish these", "None sent / Ask the office for a letter or other help"]);
   assert.deepEqual([await studentFacts(room.teacher, "Asia/Kolkata"), (await facts({ ...student(room), institution: f.otherInstitution })).fees], [[], "No fee record is kept here / Ask the college office"], "not for a teacher, and nothing from another college");
 });
@@ -151,8 +151,8 @@ test("the subject, the test, the day and the month that were said are the ones a
   assert.match(await said(me, "attendance in control systems"), /^Control Systems: 6 of 10 classes, 60\.0%\.$/);
   assert.match(await said(me, "marks in ia 1"), /^Latest: Control Systems, IA-1: 18 of 25\.$/);
   assert.equal(await said(me, "my ia 3 marks"), "No internal marks are published in test 3 for you yet.");
-  // Tomorrow's cancelled class is no answer about yesterday or next week.
-  for (const words of ["was my class cancelled yesterday", "next week classes cancelled", "what was due yesterday", "was yesterday a holiday", "classes from monday to friday"]) assert.equal((await ask(me, words)).answer, null, words);
+  // Tomorrow's cancelled class is no answer about next week.
+  for (const words of ["next week classes cancelled", "what was due yesterday", "classes from monday to friday"]) assert.equal((await ask(me, words)).answer, null, words);
   assert.deepEqual([(await ask(me, "my attendance yesterday")).answer!.title, (await ask(me, "my attendance yesterday")).answer!.link.label], ["Your attendance yesterday", "Open that day"], "how each class of that day is marked, not the figure of the semester");
   const month = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 9)).toISOString().slice(0, 10), at = randomUUID();
   await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) VALUES ($1,$2,$3,'holiday',$4,$4,$5)", [i, at, `Fictional Mela ${tag}`, month, admin]);

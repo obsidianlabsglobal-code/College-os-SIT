@@ -2,6 +2,7 @@
 // lib/aura/attendance-answer.ts matches the subject words against the asker's own subjects and does the arithmetic. Text that fits no
 // pattern below stays with the router's other rules, so an instruction hidden in a question is only ever words that match nothing.
 import { kannadaAttendance } from "../ask/kannada-words";
+import { spelledOut } from "../ask/words";
 
 export type When = { kind: "this" | "next" } | { kind: "day"; offset: number } | { kind: "weekday"; day: number; next: boolean } | { kind: "week"; next: boolean };
 export type AttendanceQuestion = {
@@ -123,7 +124,7 @@ export function attendanceQuestion(message: string): AttendanceQuestion | null {
   return readSentence(message);
 }
 
-const lowered = (message: string) => joined(message.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'")).slice(0, 600);
+const lowered = (message: string) => joined(spelledOut(message.normalize("NFKC").toLowerCase()).replace(/[’`]/g, "'")).slice(0, 600);
 const tokenize = (lower: string): Token[] => lower.replace(/n't\b/g, "nt").replace(/'(s|re|m|ll|ve|d)\b/g, " ").replace(/%/g, " percent ").replace(/(\d)\.(\d)/g, "$1:$2").replace(/[^\p{L}\p{N}:]+/gu, " ")
     .replace(/(\d)(am|pm|st|nd|rd|th|percent)\b/g, "$1 $2").trim().split(/\s+/).filter(Boolean).slice(0, 80)
     .map(raw => { const w = canonical(raw); return { raw, w, n: /^\d{1,3}$/.test(raw) ? Number(raw) : null }; });

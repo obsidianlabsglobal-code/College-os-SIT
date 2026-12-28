@@ -414,7 +414,7 @@ export async function AdminBoard({ current, timezone, settings, attendance, all 
         <h2 id="admin-tools">Office tools</h2>
         <ul className="items">
           <li><Link href={`/admin?${query}`}>College setup</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
-          <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Process student enrollment-letter requests.</p></li>
+          <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Letters, certificates and other things students asked for.</p></li>
           <li><Link href={`/requests?${query}&view=mine`}>Requests assigned to me</Link><p className="meta">Your owned queue; unassigned requests are claimed when you start review.</p></li>
           <li><Link href={`/audit?${query}`}>Search the audit log</Link><p className="meta">Who changed which record and when, without record contents.</p></li>
           <li><Link href={`/notices?${query}`}>Notices</Link><p className="meta">Post notices to the whole college, a department or one class.</p></li>

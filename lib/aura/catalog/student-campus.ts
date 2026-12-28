@@ -198,7 +198,7 @@ export function scholarshipChecks(text: string, facts: OwnFacts, timezone: strin
       href: record?.usn ? "/profile" : "/requests", source: "Your student record" } });
   }
   if (/bonafide|enrol(?:l)?ment certificate|study certificate/i.test(text)) {
-    checks.push({ state: facts.bonafide ? "Met" : "Not met", item: { title: "Bonafide (enrollment) certificate",
+    checks.push({ state: facts.bonafide ? "Met" : "Not met", item: { title: "Bonafide certificate",
       detail: facts.bonafide ? `Met · Issued${facts.bonafide.issued_at ? ` on ${when(facts.bonafide.issued_at, timezone)}` : ""}; its verification code is on your Certificates page.`
         : "Not met · You have no issued bonafide certificate. You can ask the office for one from Service requests.",
       href: facts.bonafide ? "/certificates" : "/requests", source: "Your issued certificates" } });
