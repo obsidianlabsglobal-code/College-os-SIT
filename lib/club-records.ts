@@ -4,6 +4,7 @@ import { audit,WorkflowError } from "./assignments";
 import { clubAccess,lockClubActor } from "./clubverse";
 import { db,transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const unavailable=()=>new WorkflowError("This club record action is unavailable.");
 const text=(max:number)=>z.string().trim().min(1).max(max);
@@ -122,7 +123,7 @@ export async function clubRecords(scope:Scope,clubId:string) {
       JOIN club_archive_record a ON (a.institution_id,a.club_id)=(p.institution_id,p.id)
       WHERE p.office OR p.officer OR (p.member AND a.decision='approved') ORDER BY a.submitted_at DESC LIMIT 50`,params),
     db.query<{id:string;title:string;source:string;source_id:string;requester:string;mine:boolean;decision:string|null}>(`
-      ${access} SELECT a.id,a.title,COALESCE(e.title,w.title) AS source,COALESCE(a.event_id,a.project_id) AS source_id,u.name AS requester,
+      ${access} SELECT a.id,a.title,COALESCE(e.title,w.title) AS source,COALESCE(a.event_id,a.project_id) AS source_id,${studentName("$1", "u.id", "u.name")} AS requester,
       a.account_id=$2 AS mine,a.decision
       FROM permitted p JOIN club_achievement a ON (a.institution_id,a.club_id)=(p.institution_id,p.id)
       LEFT JOIN club_event e ON (e.institution_id,e.id)=(a.institution_id,a.event_id)

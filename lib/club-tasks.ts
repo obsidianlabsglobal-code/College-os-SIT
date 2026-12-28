@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { clubAccess, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CL-047: a decision from a club meeting becomes a task with an owner and a due date. Officers (scoped club grant) assign
 // to active members; only the owner marks it done; active members see the club's tasks.
@@ -45,7 +46,7 @@ export function completeClubTask(scope: Scope, raw: unknown) {
 export type ClubTask = { id: string; decided_on: string; decision: string; owner: string; owner_id: string; due_on: string; meeting: string|null; done: boolean; overdue: boolean };
 /** Open tasks and those done in the last 30 days, for active members of an active club. */
 export async function clubTasks(scope: Scope, club: string) {
-  return (await db.query<ClubTask>(`SELECT t.id,to_char(t.decided_on,'YYYY-MM-DD') AS decided_on,t.decision,u.name AS owner,t.owner_id,
+  return (await db.query<ClubTask>(`SELECT t.id,to_char(t.decided_on,'YYYY-MM-DD') AS decided_on,t.decision,${studentName("$1", "u.id", "u.name")} AS owner,t.owner_id,
       to_char(t.due_on,'YYYY-MM-DD') AS due_on,t.done_at IS NOT NULL AS done,m.title AS meeting,
       (t.done_at IS NULL AND t.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date) AS overdue
     FROM club_task t JOIN "user" u ON u.id=t.owner_id JOIN institution i ON i.id=t.institution_id

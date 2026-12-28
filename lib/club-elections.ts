@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { clubAccess, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const denied=()=>new WorkflowError("This election action is unavailable.");
 const ids={club:z.uuid(), election:z.uuid()};
@@ -107,7 +108,7 @@ export async function clubElections(scope:Scope,club:string) {
       e.approved_at IS NOT NULL AND e.closed_at IS NULL AND clock_timestamp()>=e.opens_at AND clock_timestamp()<e.closes_at AS can_vote,
       EXISTS (SELECT 1 FROM club_election_ballot b WHERE (b.institution_id,b.election_id,b.voter_id)=(e.institution_id,e.id,$2)) AS voted
       FROM permitted e ORDER BY e.opens_at DESC`,key),
-    db.query<Candidate>(`${authorized} SELECT e.id AS election_id,ec.account_id,u.name,
+    db.query<Candidate>(`${authorized} SELECT e.id AS election_id,ec.account_id,${studentName("$1", "u.id", "u.name")} AS name,
       CASE WHEN e.closed_at IS NOT NULL AND e.approved_at IS NOT NULL THEN
       (SELECT count(*)::int FROM club_election_ballot b WHERE (b.institution_id,b.election_id,b.candidate_id)=(e.institution_id,e.id,ec.account_id)) END AS votes,
       EXISTS (SELECT 1 FROM club_member cm JOIN membership m ON (m.institution_id,m.account_id)=(cm.institution_id,cm.account_id)
@@ -115,7 +116,7 @@ export async function clubElections(scope:Scope,club:string) {
         WHERE (cm.institution_id,cm.club_id,cm.account_id)=(e.institution_id,e.club_id,ec.account_id)
           AND cm.state='active' AND m.ended_at IS NULL AND ((m.role='student' AND p.audience<>'faculty') OR (m.role='faculty' AND p.audience<>'students'))) AS eligible
       FROM permitted e JOIN club_election_candidate ec ON (ec.institution_id,ec.election_id)=(e.institution_id,e.id)
-       JOIN "user" u ON u.id=ec.account_id ORDER BY u.name`,key),
+       JOIN "user" u ON u.id=ec.account_id ORDER BY name`,key),
   ]);
   return {elections:elections.rows,candidates:candidates.rows};
 }

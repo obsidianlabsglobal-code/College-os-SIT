@@ -4,6 +4,7 @@ import { comingClasses } from "./allocation";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // ID-009: scheduled end of access. The office schedules a date (audited as that admin); on that date (India time) the
 // worker ends the person's memberships, rosters, mentoring and class mentor posts here, as an office offboard would, and records done_at.
@@ -42,12 +43,12 @@ export async function scheduleAccess(scope: Scope, raw: unknown) {
 
 export async function scheduledEnds(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<{ account_id: string; name: string; ends_on: string; reason: string; done: boolean; coming_classes: number }>(`SELECT e.account_id,u.name,
+  return (await db.query<{ account_id: string; name: string; ends_on: string; reason: string; done: boolean; coming_classes: number }>(`SELECT e.account_id,${studentName("$1", "u.id", "u.name")} AS name,
       to_char(e.ends_on,'YYYY-MM-DD') AS ends_on,e.reason,e.done_at IS NOT NULL AS done,${comingClasses("e.institution_id", "e.account_id")} AS coming_classes
     FROM account_expiry e JOIN "user" u ON u.id=e.account_id
     WHERE e.institution_id=$1 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)
       AND (e.done_at IS NULL OR e.done_at > now() - interval '30 days')
-    ORDER BY e.done_at IS NOT NULL,e.ends_on,u.name LIMIT 100`, [scope.institution, scope.account])).rows;
+    ORDER BY e.done_at IS NOT NULL,e.ends_on,name LIMIT 100`, [scope.institution, scope.account])).rows;
 }
 
 /** Worker: end access whose date has come. Each person is ended in its own transaction. */
@@ -138,7 +139,7 @@ export type Suspension = { account_id: string; name: string; reason: string; unt
 /** Office: current suspensions, and those lifted in the last 30 days. */
 export async function suspensions(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<Suspension>(`SELECT s.account_id,u.name,s.reason,to_char(s.until,'YYYY-MM-DD') AS until,s.suspended_at,s.lifted_at,b.name AS by
+  return (await db.query<Suspension>(`SELECT s.account_id,${studentName("$1", "u.id", "u.name")} AS name,s.reason,to_char(s.until,'YYYY-MM-DD') AS until,s.suspended_at,s.lifted_at,b.name AS by
     FROM account_suspension s JOIN "user" u ON u.id=s.account_id JOIN "user" b ON b.id=s.suspended_by
     WHERE s.institution_id=$1 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)
       AND (s.lifted_at IS NULL OR s.lifted_at > now() - interval '30 days')

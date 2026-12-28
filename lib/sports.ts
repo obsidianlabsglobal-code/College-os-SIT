@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SP-*: the office (admin) creates tournaments and teams, assigns coaches and match officials, and schedules fixtures.
 // Coaches run trials, training and announcements for their own team. Officials record and revise results with a reason.
@@ -57,7 +58,7 @@ export async function sportsOverview(scope: Scope) {
     db.query<Team>(`SELECT t.id,t.sport,t.name,d.name AS department,t.external,cu.name AS coach,t.coach_id,t.trials_open,t.needs_enrolment,($3='student' AND ${rosterEvidence("t", "$2")}) AS roster_evidence,
         (SELECT count(*)::int FROM team_player s WHERE (s.institution_id,s.team_id)=(t.institution_id,t.id) AND s.state='selected') AS selected,
         mp.state AS my_state,mp.reason AS my_reason,($3='student' AND ${eligibleSql("t", "$2")}) AS eligible,
-        CASE WHEN $3='admin' OR t.coach_id=$2 THEN coalesce((SELECT json_agg(json_build_object('student_id',p.student_id,'name',pu.name,'state',p.state) ORDER BY p.state,pu.name)
+        CASE WHEN $3='admin' OR t.coach_id=$2 THEN coalesce((SELECT json_agg(json_build_object('student_id',p.student_id,'name',${studentName("$1", "pu.id", "pu.name")},'state',p.state) ORDER BY p.state,${studentName("$1", "pu.id", "pu.name")})
           FROM team_player p JOIN "user" pu ON pu.id=p.student_id WHERE (p.institution_id,p.team_id)=(t.institution_id,t.id)),'[]') ELSE '[]' END AS requests,
         CASE WHEN ${inner} THEN coalesce((SELECT json_agg(json_build_object('body',a.body,'author',au.name,'created_at',a.created_at) ORDER BY a.created_at DESC)
           FROM team_announcement a JOIN "user" au ON au.id=a.author_id WHERE (a.institution_id,a.team_id)=(t.institution_id,t.id)),'[]') ELSE '[]' END AS announcements,
@@ -76,7 +77,7 @@ export async function sportsOverview(scope: Scope) {
     db.query<Fixture>(`SELECT f.id,f.tournament_id,s.name AS tournament,h.name AS home,a.name AS away,f.home_team_id,f.away_team_id,r.name AS venue,ou.name AS official,f.official_id,
         lower(f.slot) AS starts_at,upper(f.slot) AS ends_at,f.state,f.home_score,f.away_score,f.result_reason,f.revision,
         s.format,s.tiebreak AS tiebreak_rule,f.tiebreak_home,f.tiebreak_away,
-        coalesce((SELECT json_agg(json_build_object('id',p.student_id,'name',pu.name) ORDER BY pu.name) FROM fixture_participant p JOIN "user" pu ON pu.id=p.student_id
+        coalesce((SELECT json_agg(json_build_object('id',p.student_id,'name',${studentName("$1", "pu.id", "pu.name")}) ORDER BY ${studentName("$1", "pu.id", "pu.name")}) FROM fixture_participant p JOIN "user" pu ON pu.id=p.student_id
           WHERE (p.institution_id,p.fixture_id)=(f.institution_id,f.id)),'[]') AS participants
       FROM sport_fixture f JOIN sport_tournament s ON (s.institution_id,s.id)=(f.institution_id,f.tournament_id)
       JOIN sport_team h ON (h.institution_id,h.id)=(f.institution_id,f.home_team_id) JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)

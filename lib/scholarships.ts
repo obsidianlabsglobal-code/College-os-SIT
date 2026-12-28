@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { countedPhrase, meetsMinimum, publishedMarksOf, type PublishedMarks } from "./published-marks";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-014: the office posts scholarship schemes; a current student applies with a statement and NEXUS records an eligibility
 // check against the student's college record. The office routes each application, with a note, to the principal, who awards
@@ -149,7 +150,7 @@ export async function scholarshipSchemes(scope: Scope): Promise<Scheme[]> {
 export async function scholarshipApplications(scope: Scope): Promise<Application[]> {
   const visible = { student: "a.student_id=$2", admin: "true", principal: "a.routed_at IS NOT NULL AND a.state<>'withdrawn'" }[scope.role as string];
   if (!visible) return [];
-  return (await db.query<Application>(`SELECT a.id,a.scheme_id,s.name AS scheme,u.name AS student,p.usn,a.statement,a.checks,a.eligible,a.state,a.submitted_at,a.route_note,
+  return (await db.query<Application>(`SELECT a.id,a.scheme_id,s.name AS scheme,${studentName("$1", "u.id", "u.name")} AS student,p.usn,a.statement,a.checks,a.eligible,a.state,a.submitted_at,a.route_note,
       r.name AS routed_by,d.name AS decided_by,a.decision_reason
     FROM scholarship_application a JOIN scholarship_scheme s ON (s.institution_id,s.id)=(a.institution_id,a.scheme_id)
     JOIN "user" u ON u.id=a.student_id LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(a.institution_id,a.student_id)

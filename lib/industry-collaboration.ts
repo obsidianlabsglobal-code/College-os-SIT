@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-027: industry collaboration without disclosing protected records. The office proposes a collaboration with a partner
 // record and names which kinds of record may be shared; the principal approves or declines it. Students take part only
@@ -141,7 +142,7 @@ export type Collaboration = { id: string; partner: string; partner_id: string; t
   selected: { id: string; title: string }[] };
 
 const shareRows = (filter: string) => `COALESCE((SELECT json_agg(json_build_object('id',s.id,'kind',s.kind,'summary',s.summary,
-    'about',COALESCE(su.name,sp.title),'shared_by',sb.name,'shared_at',to_char(s.shared_at AT TIME ZONE i.timezone,'YYYY-MM-DD FMHH12:MI AM')) ORDER BY s.shared_at DESC,s.id)
+    'about',COALESCE(${studentName("c.institution_id", "su.id", "su.name")},sp.title),'shared_by',sb.name,'shared_at',to_char(s.shared_at AT TIME ZONE i.timezone,'YYYY-MM-DD FMHH12:MI AM')) ORDER BY s.shared_at DESC,s.id)
   FROM industry_collaboration_share s JOIN "user" sb ON sb.id=s.shared_by LEFT JOIN "user" su ON su.id=s.student_id
   LEFT JOIN challenge_proposal sp ON (sp.institution_id,sp.id)=(s.institution_id,s.proposal_id)
   WHERE s.institution_id=c.institution_id AND s.collaboration_id=c.id ${filter}),'[]'::json)`;
@@ -151,7 +152,7 @@ export async function collaborations(scope: Scope) {
   if (scope.role !== "admin" && scope.role !== "principal") return [];
   return (await db.query<Collaboration>(`SELECT c.id,p.name AS partner,c.partner_id,c.title,c.scope,c.shareable_kinds AS kinds,c.state,to_char(c.ends_on,'YYYY-MM-DD') AS ends_on,
       c.decision_note,c.ends_on >= (clock_timestamp() AT TIME ZONE i.timezone)::date AS current,
-      COALESCE((SELECT json_agg(json_build_object('student_id',cp.student_id,'name',u.name,'state',cp.state) ORDER BY u.name,u.id)
+      COALESCE((SELECT json_agg(json_build_object('student_id',cp.student_id,'name',${studentName("$1", "u.id", "u.name")},'state',cp.state) ORDER BY ${studentName("$1", "u.id", "u.name")},u.id)
         FROM collaboration_participant cp JOIN "user" u ON u.id=cp.student_id WHERE cp.institution_id=c.institution_id AND cp.collaboration_id=c.id),'[]'::json) AS participants,
       ${shareRows("")} AS shares,
       COALESCE((SELECT json_agg(json_build_object('id',x.id,'title',x.title) ORDER BY x.title,x.id) FROM challenge_proposal x

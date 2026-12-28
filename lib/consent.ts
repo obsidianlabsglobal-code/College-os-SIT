@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // Pilot privacy notice. The wording is a draft until the college approves it; change the version whenever the text
 // changes, and every member is asked again. Institutions that require consent block their workspaces until accepted.
@@ -44,11 +45,11 @@ export async function consentStatus(scope: Scope) {
     WHERE i.id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)`,
   [scope.institution, scope.account]);
   if (!inst) return null;
-  const { rows: missing } = await db.query<{ name: string; email: string; roles: string }>(`SELECT u.name,u.email,string_agg(DISTINCT m.role,', ') AS roles
+  const { rows: missing } = await db.query<{ name: string; email: string; roles: string }>(`SELECT ${studentName("$1", "u.id", "u.name")} AS name,u.email,string_agg(DISTINCT m.role,', ') AS roles
     FROM membership m JOIN "user" u ON u.id=m.account_id
     WHERE m.institution_id=$1 AND m.ended_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM consent_record c WHERE c.institution_id=$1 AND c.account_id=m.account_id AND c.notice_version=$2)
-    GROUP BY u.name,u.email ORDER BY u.name LIMIT 500`, [scope.institution, NOTICE.version]);
+    GROUP BY u.id,u.name,u.email ORDER BY name LIMIT 500`, [scope.institution, NOTICE.version]);
   return { required: inst.required, version: NOTICE.version, missing };
 }
 

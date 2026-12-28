@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { MAX_CSV_CHARS, MAX_ROWS, parseCsv, sourceAuthority } from "./roster-import";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // ID-012: the office compares an outside system's student list (for example the university's) with the college's active
 // students and keeps the report. Read and report only: nothing here changes a student, an account or a membership.
@@ -85,7 +86,7 @@ export async function reconcileStudentList(scope: Scope, csv: unknown, source: u
     await requireAdmin(client, scope, true);
     const authority = sourceAuthority(source);
     const outside = parseOutsideList(text);
-    const { rows: students } = await client.query<Student>(`SELECT DISTINCT u.id,u.name,lower(u.email) AS email,p.usn
+    const { rows: students } = await client.query<Student>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name,lower(u.email) AS email,p.usn
       FROM membership m JOIN "user" u ON u.id=m.account_id
       LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(m.institution_id,m.account_id)
       WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL`, [scope.institution]);
@@ -125,7 +126,7 @@ export async function reconciliationRun(scope: Scope, id: unknown) {
   const { rows: [run] } = await db.query<ReconciliationRun>(`SELECT ${runColumns} FROM import_reconciliation r JOIN "user" u ON u.id=r.run_by
     WHERE r.institution_id=$1 AND r.id=$2`, [scope.institution, runId]);
   if (!run) return null;
-  const { rows } = await db.query<ReconciliationRow>(`SELECT x.position,x.outcome,x.line,x.fields,u.name,u.email,p.usn,x.outside_name,x.outside_email,x.outside_usn
+  const { rows } = await db.query<ReconciliationRow>(`SELECT x.position,x.outcome,x.line,x.fields,${studentName("$1", "u.id", "u.name")} AS name,u.email,p.usn,x.outside_name,x.outside_email,x.outside_usn
     FROM import_reconciliation_row x LEFT JOIN "user" u ON u.id=x.account_id
     LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(x.institution_id,x.account_id)
     WHERE x.institution_id=$1 AND x.run_id=$2 ORDER BY x.position`, [scope.institution, runId]);

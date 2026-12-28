@@ -5,6 +5,7 @@ import { db, transaction } from "./db";
 import { holdsDuty, holdsLabDuty, myLabs } from "./delegation";
 import { inQueue, queueOrder } from "./operations";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-026 / AD-019: lab staff are not a separate membership role. The office lends the bounded "Lab staff" duty for one
 // named lab (lib/delegation.ts); while it lasts the holder runs that lab's inventory, maintenance, booking requests and
@@ -35,7 +36,7 @@ export async function labDesk(scope: Scope): Promise<LabView[]> {
     db.query<LabItem & { lab_id: string }>(`SELECT e.lab_id,r.id,r.name,
         CASE WHEN EXISTS (SELECT 1 FROM lab_maintenance m WHERE m.institution_id=$1 AND m.equipment_id=r.id AND m.state='open' AND m.out_of_service) THEN 'out of service'
           WHEN l.id IS NULL THEN 'available' WHEN l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'overdue' ELSE 'on loan' END AS state,
-        to_char(l.due_on,'YYYY-MM-DD') AS due_on,u.name AS borrower,l.id AS loan_id,
+        to_char(l.due_on,'YYYY-MM-DD') AS due_on,${studentName("$1", "u.id", "u.name")} AS borrower,l.id AS loan_id,
         (SELECT x.condition FROM custody_loan x WHERE (x.institution_id,x.resource_id)=(r.institution_id,r.id) AND x.returned_at IS NOT NULL ORDER BY x.returned_at DESC LIMIT 1) AS last_condition
       FROM lab_equipment e JOIN campus_resource r ON (r.institution_id,r.id)=(e.institution_id,e.equipment_id)
       LEFT JOIN custody_loan l ON (l.institution_id,l.resource_id)=(r.institution_id,r.id) AND l.returned_at IS NULL LEFT JOIN "user" u ON u.id=l.borrower_id
@@ -44,7 +45,7 @@ export async function labDesk(scope: Scope): Promise<LabView[]> {
         row_number() OVER (PARTITION BY m.lab_id,m.state ORDER BY m.recorded_at DESC) AS n
       FROM lab_maintenance m JOIN campus_resource r ON (r.institution_id,r.id)=(m.institution_id,m.equipment_id) JOIN "user" u ON u.id=m.recorded_by
       WHERE m.institution_id=$1 AND m.lab_id=ANY($2::uuid[])) x WHERE x.state='open' OR x.n <= 10 ORDER BY (x.state='open') DESC,x.recorded_at DESC`, [scope.institution, ids]),
-    db.query<LabRequest & { lab_id: string }>(`SELECT b.resource_id AS lab_id,b.id,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
+    db.query<LabRequest & { lab_id: string }>(`SELECT b.resource_id AS lab_id,b.id,${studentName("$1", "ru.id", "ru.name")} AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
         (b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor
       FROM facility_booking b JOIN "user" ru ON ru.id=b.requester_id LEFT JOIN "user" su ON su.id=b.supervisor_id
       WHERE b.institution_id=$1 AND b.resource_id=ANY($2::uuid[]) AND b.state='requested' AND b.requester_id<>$3 ORDER BY lower(b.slot) LIMIT 100`,
@@ -73,14 +74,14 @@ export async function equipmentPlacement(scope: Scope) {
 export async function deskBorrowers(scope: Scope) {
   const { rows: [{ ok }] } = await db.query<{ ok: boolean }>(`SELECT ${holdsDuty("library")} OR ${holdsDuty("lab")} AS ok`, [scope.institution, scope.account, scope.role]);
   if (!ok) return [];
-  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-    WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id<>$2 ORDER BY u.name LIMIT 1000`, [scope.institution, scope.account])).rows;
+  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
+    WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id<>$2 ORDER BY name LIMIT 1000`, [scope.institution, scope.account])).rows;
 }
 
 export type DeskLoan = { id: string; title: string; borrower: string; due_on: string; overdue: boolean };
 /** AD-025: open book loans, for the office and the library desk. */
 export async function libraryDeskLoans(scope: Scope) {
-  return (await db.query<DeskLoan>(`SELECT l.id,b.title,u.name AS borrower,to_char(l.due_on,'YYYY-MM-DD') AS due_on,
+  return (await db.query<DeskLoan>(`SELECT l.id,b.title,${studentName("$1", "u.id", "u.name")} AS borrower,to_char(l.due_on,'YYYY-MM-DD') AS due_on,
       l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date AS overdue
     FROM custody_loan l JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) JOIN "user" u ON u.id=l.borrower_id
     WHERE l.institution_id=$1 AND l.returned_at IS NULL AND l.borrower_id<>$2 AND ${holdsDuty("library")} ORDER BY l.due_on,b.title LIMIT 200`,
@@ -92,7 +93,7 @@ export type OverdueLoan = { id: string; kind: "book" | "equipment"; item: string
  * its staff, and all of it for the office. `reminded_on` is the last automatic reminder; `member` is false once the borrower left
  * or is suspended, when no reminder can reach them. Never the caller's own loans, which another desk member handles. */
 export async function overdueLoans(scope: Scope) {
-  return (await db.query<OverdueLoan>(`SELECT l.id,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,coalesce(b.title,r.name) AS item,u.name AS borrower,
+  return (await db.query<OverdueLoan>(`SELECT l.id,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,coalesce(b.title,r.name) AS item,${studentName("$1", "u.id", "u.name")} AS borrower,
       to_char(l.due_on,'YYYY-MM-DD') AS due_on,d.today-l.due_on AS days,library_member_current(l.institution_id,l.borrower_id) AS member,
       (SELECT to_char(max(x.sent_at) AT TIME ZONE d.timezone,'YYYY-MM-DD') FROM loan_reminder x WHERE (x.institution_id,x.loan_id)=(l.institution_id,l.id)) AS reminded_on
     FROM (SELECT i.id,i.timezone,(clock_timestamp() AT TIME ZONE i.timezone)::date AS today FROM institution i WHERE i.id=$1) d
@@ -107,7 +108,7 @@ export async function overdueLoans(scope: Scope) {
 export type DeskHold = { id: string; title: string; member: string; position: number; ready_on: string | null };
 /** OP-004: the queue for every title, copies ready to hand over first, for the office and the library desk. */
 export async function libraryDeskHolds(scope: Scope) {
-  return (await db.query<DeskHold>(`SELECT h.id,b.title,u.name AS member,(row_number() OVER (PARTITION BY h.book_id ORDER BY ${queueOrder("h")}))::int AS position,
+  return (await db.query<DeskHold>(`SELECT h.id,b.title,${studentName("$1", "u.id", "u.name")} AS member,(row_number() OVER (PARTITION BY h.book_id ORDER BY ${queueOrder("h")}))::int AS position,
       to_char(h.ready_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS ready_on
     FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN "user" u ON u.id=h.member_id JOIN institution i ON i.id=h.institution_id
     WHERE h.institution_id=$1 AND ${inQueue("h")} AND ${holdsDuty("library")}

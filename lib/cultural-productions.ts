@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { clubAccess, eligible, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-003: cultural productions (db/570). A current lead or officer of an active "Cultural and creative" club (club grant,
 // read through clubAccess) records a production, its rehearsals and the parts it needs. Current students eligible for the
@@ -191,7 +192,7 @@ export async function productionsView(scope: Scope) {
   const values = [scope.institution, scope.account, scope.role];
   if (!["student", "faculty", "admin"].includes(scope.role)) return { upcoming: [] as Production[], managing: [] as Production[], clubs: [] as { id: string; name: string }[] };
   const audience = `($3='admin' OR ($3='student' AND cp.audience<>'faculty') OR ($3='faculty' AND cp.audience<>'students'))`;
-  const requests = `coalesce((SELECT json_agg(json_build_object('student_id',q.student_id,'student',u.name,'note',q.note,'state',q.state,'reason',q.reason)
+  const requests = `coalesce((SELECT json_agg(json_build_object('student_id',q.student_id,'student',${studentName("$1", "u.id", "u.name")},'note',q.note,'state',q.state,'reason',q.reason)
     ORDER BY q.state<>'requested',q.requested_at,q.student_id) FROM cultural_role_request q JOIN "user" u ON u.id=q.student_id
     WHERE (q.institution_id,q.role_id)=(r.institution_id,r.id)),'[]')`;
   const [upcoming, managing, clubs] = await Promise.all([

@@ -5,6 +5,7 @@ import { kindLabel, type CertificateKind } from "./certificates";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { portfolioCandidates } from "./student-life";
+import { studentName } from "./student-name";
 
 // INV-012: verified skill and achievement passport. The student (learner control) picks records that issuers have
 // already verified, shares one link with an expiry and can revoke it at any time. Issuers keep control: the public
@@ -202,7 +203,7 @@ export async function verifyPassport(token: string): Promise<PassportCheck> {
   if (!tokenPattern.test(token)) return { state: "missing" };
   const { rows: [found] } = await db.query<{ institution_id: string; id: string; student_id: string; institution: string; holder: string; purpose: string;
     created_on: string; expires_on: string; revoked: boolean; expired: boolean; recent: number }>(`SELECT p.institution_id,p.id,p.student_id,i.name AS institution,
-      CASE WHEN p.show_name THEN u.name ELSE regexp_replace(u.name,'(\\S)\\S*','\\1.','g') END AS holder,p.purpose,
+      CASE WHEN p.show_name THEN ${studentName("p.institution_id", "u.id", "u.name")} ELSE regexp_replace(${studentName("p.institution_id", "u.id", "u.name")},'(\\S)\\S*','\\1.','g') END AS holder,p.purpose,
       to_char(p.created_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS created_on,to_char(p.expires_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS expires_on,
       p.revoked_at IS NOT NULL AS revoked,p.expires_at <= clock_timestamp() AS expired,
       (SELECT count(*)::int FROM skill_passport_verification v WHERE (v.institution_id,v.passport_id)=(p.institution_id,p.id)

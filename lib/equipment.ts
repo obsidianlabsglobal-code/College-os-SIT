@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // OP-003: member equipment requests, the supervising teacher's endorsement, the office's decision and the hand-over that opens
 // the custody loan (returned and inspected through `returnLoan`). OP-005: the equipment lifecycle (in service, under repair,
@@ -193,7 +194,7 @@ export type EquipmentRequest = { id: string; item: string; location: string; req
   mine: boolean; supervising: boolean; hand_over_today: boolean; condition: string | null; revision: number };
 /** The requester sees their own, a supervising teacher the ones naming them, the office every request. */
 export async function equipmentRequests(scope: Scope) {
-  return (await db.query<EquipmentRequest>(`SELECT q.id,r.name AS item,r.location,ru.name AS requester,su.name AS supervisor,q.purpose,
+  return (await db.query<EquipmentRequest>(`SELECT q.id,r.name AS item,r.location,${studentName("$1", "ru.id", "ru.name")} AS requester,su.name AS supervisor,q.purpose,
       to_char(q.from_on,'YYYY-MM-DD') AS from_on,to_char(q.to_on,'YYYY-MM-DD') AS to_on,q.state,q.reason,q.endorse_reason,
       (q.state='requested' AND q.supervisor_id IS NOT NULL AND q.endorsed_by IS NULL) AS awaiting_supervisor,q.requester_id=$2 AS mine,q.supervisor_id=$2 AS supervising,
       (q.state='approved' AND ${today} BETWEEN q.from_on AND q.to_on) AS hand_over_today,l.condition,q.revision
@@ -268,7 +269,7 @@ export type LifecycleItem = { id: string; name: string; location: string; lifecy
 /** OP-005: every piece of equipment with its lifecycle state, current custodian and change history, for the office and principal. */
 export async function equipmentLifecycle(scope: Scope) {
   if (scope.role !== "admin" && scope.role !== "principal") return [];
-  return (await db.query<LifecycleItem>(`SELECT r.id,r.name,r.location,r.lifecycle,u.name AS custodian,to_char(l.due_on,'YYYY-MM-DD') AS due_on,
+  return (await db.query<LifecycleItem>(`SELECT r.id,r.name,r.location,r.lifecycle,${studentName("$1", "u.id", "u.name")} AS custodian,to_char(l.due_on,'YYYY-MM-DD') AS due_on,
       (SELECT json_build_object('id',p.id,'reason',p.reason,'proposer',pu.name) FROM equipment_lifecycle_change p JOIN "user" pu ON pu.id=p.requested_by
         WHERE (p.institution_id,p.resource_id)=(r.institution_id,r.id) AND p.state='proposed') AS proposal,
       coalesce((SELECT json_agg(json_build_object('from_state',c.from_state,'to_state',c.to_state,'reason',c.reason,'by',cu.name,'at',c.requested_at,

@@ -4,6 +4,7 @@ import { db, transaction } from "./db";
 import { attainedDepartments, attainedWords, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
 import type { Scope } from "./scope";
 import { interestWords } from "./student-life";
+import { studentName } from "./student-name";
 
 const accountId = z.string().min(1).max(100);
 const inputSchema = z.discriminatedUnion("operation", [
@@ -71,7 +72,7 @@ export async function mentorDiscovery(scope: Scope, page = 1) {
       WHERE l.institution_id=$1 AND EXISTS (${active("$2","$3")}) AND EXISTS (${active("l.faculty_id","'faculty'")})
       AND (($3='student' AND l.state='published' AND l.faculty_id<>$2) OR ($3='admin' AND l.state='pending') OR ($3='faculty' AND l.faculty_id=$2))
       ORDER BY u.name,u.id LIMIT 13 OFFSET $4`,[...args,offset]),
-    role === "admin" ? {rows:[]} : db.query<{id:string;name:string;message:string;state:string}>(`SELECT r.id,u.name,r.message,r.state
+    role === "admin" ? {rows:[]} : db.query<{id:string;name:string;message:string;state:string}>(`SELECT r.id,${studentName("$1", "u.id", "u.name")} AS name,r.message,r.state
       FROM mentor_contact_request r JOIN "user" u ON u.id=CASE WHEN $3='student' THEN r.faculty_id ELSE r.student_id END
       WHERE r.institution_id=$1 AND EXISTS (${active("$2","$3")})
       AND EXISTS (${active("r.student_id","'student'")}) AND EXISTS (${active("r.faculty_id","'faculty'")})

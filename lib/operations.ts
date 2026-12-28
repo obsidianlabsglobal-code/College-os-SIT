@@ -7,6 +7,7 @@ import { refuseIfBroken } from "./equipment";
 import { deliverPush } from "./push";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // OP-002 / OP-003 / OP-004 / OP-005 / OP-009 / OP-014: room and lab bookings approved by the office, custody of equipment and
 // library copies, and a room-use summary. The office is the admin role.
@@ -38,7 +39,7 @@ export type Booking = { id: string; room: string; requester: string; supervisor:
   supervising: boolean; awaiting_supervisor: boolean; endorse_reason: string | null; revision: number; expected_attendance: number | null; requested_room: string | null };
 /** The requester sees their own bookings; the office sees all. Others never see private purposes. */
 export async function bookings(scope: Scope) {
-  return (await db.query<Booking>(`SELECT b.id,r.name AS room,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
+  return (await db.query<Booking>(`SELECT b.id,r.name AS room,${studentName("$1", "ru.id", "ru.name")} AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
       b.state,b.reason,b.requester_id=$2 AS mine,b.supervisor_id=$2 AS supervising,(b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor,
       b.endorse_reason,b.revision,b.expected_attendance,asked.name AS requested_room
     FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id) JOIN "user" ru ON ru.id=b.requester_id
@@ -475,7 +476,7 @@ export function renewLoan(scope: Scope, raw: unknown) {
 export type Hold = { id: string; title: string; member: string; created_at: Date; position: number; ready_at: Date | null };
 /** A member sees their own open holds; the office sees the whole queue in the order copies will be given out. */
 export async function holds(scope: Scope) {
-  return (await db.query<Hold>(`SELECT id,title,member,created_at,position,ready_at FROM (SELECT h.id,b.title,u.name AS member,h.created_at,h.member_id,h.ready_at,
+  return (await db.query<Hold>(`SELECT id,title,member,created_at,position,ready_at FROM (SELECT h.id,b.title,${studentName("$1", "u.id", "u.name")} AS member,h.created_at,h.member_id,h.ready_at,
       (row_number() OVER (PARTITION BY h.book_id ORDER BY ${queueOrder("h")}))::int AS position
     FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN "user" u ON u.id=h.member_id
     WHERE h.institution_id=$1 AND ${inQueue("h")}
@@ -486,7 +487,7 @@ export async function holds(scope: Scope) {
 export type Loan = { id: string; item: string; kind: "book" | "equipment"; borrower: string; due_on: string; overdue: boolean; returned_at: Date | null; condition: string | null; renewable: boolean };
 /** A member sees their own loans; the office sees every open loan and the last 50 returns (OP-005 custody history). */
 export async function loans(scope: Scope) {
-  return (await db.query<Loan>(`SELECT l.id,coalesce(b.title,r.name) AS item,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,u.name AS borrower,
+  return (await db.query<Loan>(`SELECT l.id,coalesce(b.title,r.name) AS item,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,${studentName("$1", "u.id", "u.name")} AS borrower,
       to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition,
       (l.borrower_id=$2 AND l.book_id IS NOT NULL AND l.returned_at IS NULL AND l.renewals=0 AND l.due_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date
         AND NOT EXISTS (SELECT 1 FROM library_hold h WHERE (h.institution_id,h.book_id)=(l.institution_id,l.book_id) AND ${inQueue("h")} AND h.member_id<>$2)) AS renewable
@@ -519,8 +520,8 @@ export async function operationChoices(scope: Scope) {
     scope.role === "admin" ? db.query<{ id: string; name: string }>("SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='equipment' AND lifecycle='in_service' ORDER BY name", [scope.institution]) : { rows: [] },
     db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.role='faculty' AND m.ended_at IS NULL ORDER BY u.name`, [scope.institution]),
-    scope.role === "admin" ? db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-      WHERE m.institution_id=$1 AND m.ended_at IS NULL ORDER BY u.name`, [scope.institution]) : { rows: [] },
+    scope.role === "admin" ? db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
+      WHERE m.institution_id=$1 AND m.ended_at IS NULL ORDER BY name`, [scope.institution]) : { rows: [] },
   ]);
   return { rooms: rooms.rows, equipment: equipment.rows, teachers: teachers.rows, people: people.rows };
 }

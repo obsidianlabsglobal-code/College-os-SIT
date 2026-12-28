@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const unavailable=()=>new WorkflowError("This recognition action is unavailable.");
 type Policy={revision:number; requirements:string; minimum_founders:number; elections_allowed:boolean};
@@ -88,20 +89,20 @@ export async function recognitionView(scope:Scope) {
   const [policy,invites]=await Promise.all([
     db.query<Policy>(`SELECT revision,requirements,minimum_founders,elections_allowed FROM club_recognition_policy
       WHERE institution_id=$1 AND ${activeScope} AND $3 IN ('student','faculty','admin') ORDER BY revision DESC LIMIT 1`,key),
-    db.query<ViewInvite>(`SELECT p.id,p.name AS club,u.name,f.account_id AS account,f.accepted_at,f.initial_officer,f.account_id=$2 AS mine
+    db.query<ViewInvite>(`SELECT p.id,p.name AS club,${studentName("$1", "u.id", "u.name")} AS name,f.account_id AS account,f.accepted_at,f.initial_officer,f.account_id=$2 AS mine
       FROM club_founder_invite f JOIN club_proposal p ON (p.institution_id,p.id)=(f.institution_id,f.proposal_id)
       JOIN "user" u ON u.id=f.account_id WHERE f.institution_id=$1 AND ${activeScope} AND f.withdrawn_at IS NULL
       AND (((($3='student' AND p.audience<>'faculty') OR ($3='faculty' AND p.audience<>'students'))
         AND ((f.account_id=$2 AND p.state IN ('draft','changes_requested')) OR p.founder_id=$2))
         OR ($3='admin' AND p.state IN ('submitted','under_review')))
-      ORDER BY p.name,u.name LIMIT 200`,key),
+      ORDER BY p.name,name LIMIT 200`,key),
   ]);
   return {policy:policy.rows[0]??null,invites:invites.rows};
 }
 
 export async function governanceRecord(scope:Scope,club:string) {
   const {rows:[record]}=await db.query<{approved_at:Date; reviewer:string; founder:string; effective_rules:string; policy_revision:number|null}>(`
-    SELECT r.approved_at, reviewer.name AS reviewer, founder.name AS founder,r.effective_rules,r.policy_revision
+    SELECT r.approved_at, reviewer.name AS reviewer, ${studentName("$1", "founder.id", "founder.name")} AS founder,r.effective_rules,r.policy_revision
     FROM club_governance_record r JOIN "user" reviewer ON reviewer.id=r.reviewer_id JOIN "user" founder ON founder.id=r.founding_lead_id
     JOIN club_proposal p ON (p.institution_id,p.id)=(r.institution_id,r.club_id)
     WHERE r.institution_id=$1 AND r.club_id=$4 AND ${activeScope}

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const member = `SELECT 1 FROM membership m WHERE m.institution_id=$1
@@ -54,7 +55,7 @@ export function changeCredential(scope: Scope, raw: unknown) {
 export async function learningCredentials(scope: Scope) {
   if (scope.role !== "student" && scope.role !== "admin") return [];
   return (await db.query<{id:string;title:string;issuer:string;earned_on:string;evidence_url:string;decision:"verified"|"returned"|null;reason:string|null;student:string|null}>(`
-    SELECT k.id,k.title,k.issuer,k.earned_on::text,k.evidence_url,k.decision,k.reason,CASE WHEN $3='admin' THEN u.name END AS student
+    SELECT k.id,k.title,k.issuer,k.earned_on::text,k.evidence_url,k.decision,k.reason,CASE WHEN $3='admin' THEN ${studentName("$1", "u.id", "u.name")} END AS student
     FROM learning_credential k JOIN "user" u ON u.id=k.student_id
     WHERE k.institution_id=$1 AND k.withdrawn_at IS NULL AND EXISTS (${member})
       AND ${activeStudent} AND (($3='admin' AND k.decision IS NULL) OR ($3='student' AND k.student_id=$2))

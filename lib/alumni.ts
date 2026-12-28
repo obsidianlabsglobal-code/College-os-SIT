@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-026: alumni collaboration. Alumni are records the office manages with the consent it recorded. The office approves
 // mentoring and project offers, students request one, and the office approves or declines each pairing. A student sees
@@ -168,7 +169,7 @@ export async function alumniRecords(scope: Scope) {
 export type AlumniRequest = { offer_id: string; title: string; alum: string; student_id: string; student: string; note: string; state: string; decision_note: string | null };
 export async function alumniRequests(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<AlumniRequest>(`SELECT r.offer_id,o.title,a.name AS alum,r.student_id,u.name AS student,r.note,r.state,r.decision_note
+  return (await db.query<AlumniRequest>(`SELECT r.offer_id,o.title,a.name AS alum,r.student_id,${studentName("$1", "u.id", "u.name")} AS student,r.note,r.state,r.decision_note
     FROM alumni_request r JOIN alumni_offer o ON (o.institution_id,o.id)=(r.institution_id,r.offer_id)
     JOIN alumni_record a ON (a.institution_id,a.id)=(o.institution_id,o.alumni_id) JOIN "user" u ON u.id=r.student_id
     WHERE r.institution_id=$1 AND r.state IN ('requested','approved','declined')

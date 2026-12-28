@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { clubAccess, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const unavailable = () => new WorkflowError("This CLUBVERSE action is unavailable.");
 const text = (limit: number) => z.string().trim().min(1).max(limit);
@@ -120,7 +121,7 @@ export async function eventOperations(scope: Scope, club: string, events: string
     )`;
   const key=[scope.institution,scope.account,scope.role,club,events];
   const [shifts,outcomes,materials]=await Promise.all([
-    db.query<Shift&{event_id:string}>(`${access} SELECT s.event_id,s.id,s.duty,s.starts_at,s.ends_at,u.name AS volunteer
+    db.query<Shift&{event_id:string}>(`${access} SELECT s.event_id,s.id,s.duty,s.starts_at,s.ends_at,${studentName("$1", "u.id", "u.name")} AS volunteer
       FROM access a JOIN club_volunteer_shift s ON (s.institution_id,s.event_id)=(a.institution_id,a.id) JOIN "user" u ON u.id=s.volunteer_id
       WHERE s.cancelled_at IS NULL AND a.state<>'cancelled' AND (a.office OR a.officer OR (a.published AND s.volunteer_id=$2))
       ORDER BY s.starts_at,s.id LIMIT 500`,key),

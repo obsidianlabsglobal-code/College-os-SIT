@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-033: team travel to a tournament, requested by the team's coach and approved or declined by the office with a reason.
 const unavailable = () => new WorkflowError("This action is unavailable.");
@@ -75,7 +76,7 @@ export type Travel = { id: string; team: string; tournament: string; destination
 export async function travelRequests(scope: Scope) {
   return (await db.query<Travel>(`SELECT t.id,st.name AS team,tr.name AS tournament,t.destination,t.purpose,lower(t.journey) AS departs,upper(t.journey) AS returns,
       t.state,t.reason,cu.name AS coach,t.requested_by=$2 AS mine,
-      (SELECT coalesce(array_agg(u.name ORDER BY u.name),'{}') FROM sport_traveller x JOIN "user" u ON u.id=x.student_id
+      (SELECT coalesce(array_agg(${studentName("$1", "u.id", "u.name")} ORDER BY ${studentName("$1", "u.id", "u.name")}),'{}') FROM sport_traveller x JOIN "user" u ON u.id=x.student_id
         WHERE (x.institution_id,x.travel_id)=(t.institution_id,t.id)) AS squad
     FROM sport_travel t JOIN sport_team st ON (st.institution_id,st.id)=(t.institution_id,t.team_id)
     JOIN sport_tournament tr ON (tr.institution_id,tr.id)=(t.institution_id,t.tournament_id) JOIN "user" cu ON cu.id=t.requested_by

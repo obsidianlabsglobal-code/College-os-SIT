@@ -2,6 +2,7 @@ import { z } from "zod";
 import { attendancePercentage } from "./attendance-math";
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 export async function departmentSummary(scope: Scope) {
   if (scope.role !== "hod") return [];
@@ -79,13 +80,14 @@ export async function auditEvents(scope: Scope, filter: AuditFilter) {
   if (scope.role !== "admin") return null;
   const { action, actor, from, to, page } = auditFilter.parse(filter);
   const rows = (await db.query<{ id: string; action: string; actor: string; actor_role: string | null; entity_id: string; revision: number | null; ref: string | null; occurred_at: Date }>(
-    `SELECT e.id::text,e.action,u.name AS actor,
+    `SELECT e.id::text,e.action,${studentName("$1", "u.id", "u.name")} AS actor,
        (SELECT string_agg(DISTINCT am.role,', ' ORDER BY am.role) FROM membership am WHERE am.institution_id=e.institution_id AND am.account_id=e.actor_id) AS actor_role,
        e.entity_id,e.revision,e.ref,e.occurred_at
      FROM audit_event e JOIN "user" u ON u.id=e.actor_id JOIN institution i ON i.id=e.institution_id
      WHERE e.institution_id=$1
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
-       AND ($3='' OR e.action LIKE $3 || '%') AND ($4='' OR strpos(lower(u.name),lower($4))>0)
+       AND ($3='' OR e.action LIKE $3 || '%') AND ($4='' OR strpos(lower(u.name),lower($4))>0
+         OR e.actor_id IN (SELECT rn.account_id FROM record_name rn WHERE rn.institution_id=$1 AND strpos(lower(rn.name),lower($4))>0))
        AND ($5::date IS NULL OR e.occurred_at >= $5::date::timestamp AT TIME ZONE i.timezone) AND ($6::date IS NULL OR e.occurred_at < ($6::date + 1)::timestamp AT TIME ZONE i.timezone)
      ORDER BY e.occurred_at DESC,e.id DESC LIMIT 51 OFFSET $7`,
     [scope.institution, scope.account, action, actor, from ?? null, to ?? null, (page - 1) * 50])).rows;

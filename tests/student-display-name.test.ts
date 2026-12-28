@@ -22,6 +22,22 @@ import { feeRecords } from "../lib/fee-office";
 import { guardianStudentOptions, officeGuardianLinks } from "../lib/guardian";
 import { search } from "../lib/search";
 import { fixtures as f, demoEmail, personas } from "../scripts/fixtures";
+import { adminCatalog } from "../lib/academics";
+import { submissions } from "../lib/assignments";
+import { placementApplicants, resumeDraft } from "../lib/careers";
+import { clubView } from "../lib/club-views";
+import { corrections } from "../lib/corrections";
+import { courseDiscussion } from "../lib/discussions";
+import { institutionCatalog } from "../lib/institution";
+import { deskBorrowers, libraryDeskLoans } from "../lib/lab-desk";
+import { loans } from "../lib/operations";
+import { auditEvents } from "../lib/reporting";
+import { scholarshipApplications } from "../lib/scholarships";
+import { sportProfiles } from "../lib/sport-profiles";
+import { sportsOverview } from "../lib/sports";
+import { studyGroups } from "../lib/student-life";
+import { representatives } from "../lib/student-representatives";
+import { volunteeringView } from "../lib/volunteering";
 import type { Scope } from "../lib/scope";
 
 // AD-005: an approved college-record name is what teachers and the office see on their rosters in that college. A waiting
@@ -34,7 +50,7 @@ const word = tag.replace(/[0-9]/g, c => "abcdefghij"[Number(c)]);
 const learner = randomUUID(), waiting = randomUUID(), teacher = randomUUID();
 const signInName = `Pooja Nair ${word}`, corrected = `Pooja Lakshmi Nair ${word}`;
 const waitingName = `Arjun Hegde ${word}`, waitingCorrected = `Arjun K Hegde ${word}`;
-const ids = { a1: randomUUID(), a2: randomUUID(), o1: randomUUID(), o2: randomUUID(), session: randomUUID(), otherSession: randomUUID(), room: randomUUID() };
+const ids = { a1: randomUUID(), a2: randomUUID(), o1: randomUUID(), o2: randomUUID(), session: randomUUID(), otherSession: randomUUID(), room: randomUUID(), pr25: randomUUID() };
 
 before(async () => {
   for (const url of [process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL]) assert.ok(url && ["127.0.0.1", "localhost"].includes(new URL(url).hostname));
@@ -80,6 +96,12 @@ after(async () => {
   const people = [learner, waiting, teacher];
   for (const table of ["guardian_link", "fee_record", "attendance_exception", "service_request"]) await owner.query(`DELETE FROM ${table} WHERE student_id=ANY($1)`, [people]);
   await owner.query("DELETE FROM case_record WHERE subject_id=ANY($1)", [people]);
+  for (const table of ["student_representative", "scholarship_application", "opportunity_application", "service_contribution", "team_player", "sport_player_profile", "study_group_member",
+    "attendance_correction"]) await owner.query(`DELETE FROM ${table} WHERE student_id=ANY($1)`, [people]);
+  await owner.query("DELETE FROM custody_loan WHERE borrower_id=ANY($1)", [people]);
+  await owner.query("DELETE FROM course_discussion WHERE author_id=ANY($1)", [people]);
+  await owner.query("DELETE FROM club_member WHERE account_id=ANY($1)", [people]);
+  for (const table of ["scholarship_scheme", "opportunity_listing", "service_activity", "sport_team", "study_group", "library_item"]) await owner.query(`DELETE FROM ${table} WHERE id=$1`, [ids.pr25]);
   await owner.query("DELETE FROM submission WHERE student_id=ANY($1)", [people]);
   await owner.query("DELETE FROM assignment WHERE id=ANY($1)", [[ids.a1, ids.a2, ids.o1, ids.o2]]);
   await owner.query("DELETE FROM class_session WHERE id=ANY($1)", [[ids.session, ids.otherSession]]);
@@ -206,4 +228,57 @@ test("PR-017: requests, cases, attendance exceptions, fees, department and guard
   assert.equal((await findStudents(admin, corrected))[0]?.account_id, learner);
   const file = (await officeExport(admin, "students"))!;
   assert.ok(file.includes(corrected) && file.includes(waitingName) && !file.includes(signInName));
+});
+
+test("PR-025: scholarships, representatives, careers, sports, clubs, volunteering, study groups, loans, discussions, corrections, grading and the office's people lists show the corrected name", async () => {
+  const admin = as.get("admin")!, riya = as.get("faculty")!, both = [learner, waiting], id = ids.pr25, shown = [corrected, waitingName].sort();
+  const ours = (names: (string | null | undefined)[]) => [...new Set(names.filter((n): n is string => !!n?.includes(word)))].sort();
+  const put = (table: string, row: Record<string, unknown>) => owner.query(`INSERT INTO ${table} (${Object.keys(row).join(",")}) VALUES (${Object.keys(row).map((_, n) => `$${n + 1}`).join(",")})`, Object.values(row));
+  const [ahead, before] = [30, -1].map(n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)), now = new Date(), a = admin.account, r = riya.account;
+  await put("scholarship_scheme", { institution_id: i, id, name: `Aid ${tag}`, sponsor: "Fictional", summary: "Fictional", min_semester: 1, max_semester: 8, closes_on: ahead, posted_by: a });
+  await put("opportunity_listing", { institution_id: i, id, kind: "placement", title: `Post ${tag}`, sponsor: "Fictional", eligibility: "Fictional", source_url: "https://example.invalid", deadline: ahead, verified_by: a });
+  await put("service_activity", { institution_id: i, id, coordinator_id: r, coordinator_role: "faculty", published_by: a, title: `Drive ${tag}`, description: "Fictional", location: "Fictional", starts_on: before, ends_on: ahead });
+  await put("sport_team", { institution_id: i, id, sport: "Chess", name: `Chess ${tag}`, created_by: a });
+  await put("study_group", { institution_id: i, id, offering_id: f.offering, capacity: 5, name: `Group ${tag}`, created_by: learner });
+  await put("library_item", { institution_id: i, id, title: `Book ${tag}`, author: "Fictional", copies: 1, created_by: a });
+  const { rows: [club] } = await owner.query("SELECT c.id FROM club c JOIN club_proposal p USING (institution_id,id) WHERE c.institution_id=$1 AND c.state='active' ORDER BY c.id LIMIT 1", [i]);
+  for (const student_id of both) {
+    await put("student_representative", { institution_id: i, student_id, position: `Member ${student_id}`, basis: "appointed", reason: "Fictional", recorded_by: a });
+    await put("scholarship_application", { institution_id: i, scheme_id: id, student_id, statement: "Fictional", checks: "[]", eligible: true });
+    await put("opportunity_application", { institution_id: i, listing_id: id, student_id, state: "submitted", submitted_at: now, statement: "Fictional" });
+    await put("service_contribution", { institution_id: i, activity_id: id, student_id, served_on: before, hours: 1, summary: "Fictional" });
+    await put("team_player", { institution_id: i, team_id: id, student_id });
+    await put("sport_player_profile", { institution_id: i, student_id, sport: "Chess", position: "First board", visible: true, audience: "college" });
+    await put("study_group_member", { institution_id: i, group_id: id, student_id });
+    await put("course_discussion", { institution_id: i, offering_id: f.offering, author_id: student_id, author_role: "student", title: `Question ${tag}`, body: "Fictional" });
+    await put("attendance_correction", { institution_id: i, session_id: ids.session, student_id, challenged_revision: 1, reason: "Fictional" }).catch(error => { if (error.code !== "23503") throw error; });
+    if (club) await put("club_member", { institution_id: i, club_id: club.id, account_id: student_id, state: "active" });
+  }
+  await put("custody_loan", { institution_id: i, book_id: id, borrower_id: learner, issued_by: a, due_on: ahead });
+  const student: Scope = { institution: i, account: learner, role: "student" };
+  const lists: Record<string, (string | null | undefined)[]> = {
+    scholarships: (await scholarshipApplications(admin)).map(x => x.student),
+    representatives: (await representatives(admin)).map(x => x.student),
+    careers: (await placementApplicants(admin)).map(x => x.name),
+    volunteering: (await volunteeringView(riya)).coordinating.flatMap(x => x.entries.map(e => e.student)),
+    "sport teams": (await sportsOverview(admin)).teams.flatMap(t => t.requests.map(p => p.name)),
+    "player profiles": (await sportProfiles(admin)).map(p => p.name),
+    "study groups": (await studyGroups(student)).flatMap(g => g.members.map(m => m.name)),
+    discussion: ((await courseDiscussion(riya, f.offering)) ?? []).map(t => t.author),
+    grading: (await submissions(riya, ids.a1)).map(x => x.name),
+    "desk borrowers": (await deskBorrowers(admin)).map(p => p.name),
+    "office people": (await institutionCatalog(admin)).grants.map(g => g.account_name),
+    "office rosters": (await adminCatalog(admin)).roster.map(x => x.person),
+  };
+  for (const [list, names] of Object.entries(lists)) assert.deepEqual(ours(names), shown, list);
+  for (const [list, names] of Object.entries({ loans: (await loans(admin)).map(l => l.borrower), "library desk": (await libraryDeskLoans(admin)).map(l => l.borrower) })) assert.deepEqual(ours(names), [corrected], list);
+  if (club) {
+    const lead = (await owner.query("SELECT account_id FROM club_grant WHERE institution_id=$1 AND club_id=$2 AND kind='lead' AND ended_at IS NULL LIMIT 1", [i, club.id])).rows[0]?.account_id;
+    if (lead) assert.deepEqual(ours(((await clubView({ institution: i, account: lead, role: "student" }, club.id))?.members ?? []).map(m => m.name)), shown, "club members");
+  }
+  assert.ok((await resumeDraft(student))!.startsWith(corrected), "the resume draft starts with the corrected name");
+  assert.ok((await corrections(riya)).every(c => !c.student.includes(signInName)));
+  // The audit log shows the corrected name and finds the person by either name.
+  await owner.query("INSERT INTO audit_event (institution_id,actor_id,action,entity_id) VALUES ($1,$2,'test.named',$3)", [i, learner, id]);
+  for (const actor of [corrected, signInName]) assert.deepEqual((await auditEvents(admin, { action: "test.named", actor, page: 1 }))!.rows.map(e => e.actor), [corrected]);
 });

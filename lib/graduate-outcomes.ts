@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-033: the office lists graduating students in a cohort year and records the outcomes it verified against evidence.
 // The aggregate counts each graduate once per outcome type, out of the graduates the office listed for that year.
@@ -74,13 +75,13 @@ export async function graduateOutcomeSummary(scope: Scope) {
 export async function graduateRecords(scope: Scope) {
   if (scope.role !== "admin" || !(await db.query(admin, [scope.institution, scope.account])).rowCount) return null;
   const [graduates, outcomes, candidates] = await Promise.all([
-    db.query<{ student_id: string; name: string; year: number }>(`SELECT g.student_id,u.name,g.graduation_year AS year FROM graduate_cohort_member g
-      JOIN "user" u ON u.id=g.student_id WHERE g.institution_id=$1 ORDER BY g.graduation_year DESC,u.name,g.student_id LIMIT 300`, [scope.institution]),
+    db.query<{ student_id: string; name: string; year: number }>(`SELECT g.student_id,${studentName("$1", "u.id", "u.name")} AS name,g.graduation_year AS year FROM graduate_cohort_member g
+      JOIN "user" u ON u.id=g.student_id WHERE g.institution_id=$1 ORDER BY g.graduation_year DESC,name,g.student_id LIMIT 300`, [scope.institution]),
     db.query<{ id: string; student_id: string; kind: typeof outcomeKinds[number]; evidence: string; verified_at: Date }>(`SELECT id,student_id,kind,evidence,verified_at
       FROM graduate_outcome WHERE institution_id=$1 AND retracted_at IS NULL ORDER BY verified_at,id`, [scope.institution]),
-    db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
+    db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.role='student' AND NOT EXISTS (SELECT 1 FROM graduate_cohort_member g WHERE g.institution_id=$1 AND g.student_id=m.account_id)
-      ORDER BY u.name,u.id LIMIT 300`, [scope.institution]),
+      ORDER BY name,u.id LIMIT 300`, [scope.institution]),
   ]);
   return { graduates: graduates.rows.map(g => ({ ...g, outcomes: outcomes.rows.filter(o => o.student_id === g.student_id) })), candidates: candidates.rows };
 }

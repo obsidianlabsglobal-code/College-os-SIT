@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit,WorkflowError } from "./assignments";
 import { db,transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const unavailable=()=>new WorkflowError("This community action is unavailable.");
 const kind=z.enum(["staff","alumni"]);
@@ -90,9 +91,9 @@ export async function affiliateOfficeView(scope:Scope) {
   const office=`EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
   const [affiliations,groups]=await Promise.all([
     db.query<{account_id:string;name:string;kind:"staff"|"alumni";office_reference:string;expires_at:Date}>(`
-      SELECT a.account_id,u.name,a.kind,a.office_reference,a.expires_at FROM club_community_affiliation a JOIN "user" u ON u.id=a.account_id
+      SELECT a.account_id,${studentName("$1", "u.id", "u.name")} AS name,a.kind,a.office_reference,a.expires_at FROM club_community_affiliation a JOIN "user" u ON u.id=a.account_id
       WHERE a.institution_id=$1 AND a.revoked_at IS NULL AND a.expires_at>clock_timestamp() AND ${office}
-      ORDER BY u.name LIMIT 100`,key),
+      ORDER BY name LIMIT 100`,key),
     db.query<{id:string;kind:"staff"|"alumni";title:string;office_notice:string}>(`SELECT id,kind,title,office_notice FROM club_affiliate_community
       WHERE institution_id=$1 AND closed_at IS NULL AND ${office} ORDER BY title LIMIT 50`,key)
   ]);

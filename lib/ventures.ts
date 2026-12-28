@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-022 startup ideas and CR-023 incubation. An idea is private by construction: only its owner and the co-founders who
 // accepted can read it. The owner may share it with their assigned mentor and, separately, with the incubation cell
@@ -65,7 +66,7 @@ export async function ventureIdeas(scope: Scope, ids: string[] | null = null): P
   const { rows } = await db.query<Omit<Idea, "members" | "checks" | "application" | "past">>(`
     WITH me AS (SELECT m.idea_id,m.accepted_at IS NOT NULL AS accepted FROM startup_idea_member m
       WHERE m.institution_id=$1 AND m.account_id=$2 AND m.ended_at IS NULL AND m.declined_at IS NULL AND $3 IN ('student','faculty'))
-    SELECT i.id,i.title,i.summary,o.name AS owner_name,i.revision,i.share_mentor,i.share_incubation,i.updated_at,
+    SELECT i.id,i.title,i.summary,${studentName("$1", "o.id", "o.name")} AS owner_name,i.revision,i.share_mentor,i.share_incubation,i.updated_at,
       i.resources_used,i.resources_note,i.funding_used,i.funding_note,i.project_linked,i.project_id,p.title AS project_title,
       CASE WHEN me.idea_id IS NOT NULL THEN CASE WHEN NOT me.accepted THEN 'invited' WHEN i.owner_id=$2 THEN 'owner' ELSE 'founder' END
         WHEN $3='faculty' THEN 'mentor' ELSE 'cell' END AS access
@@ -82,14 +83,14 @@ export async function ventureIdeas(scope: Scope, ids: string[] | null = null): P
   if (!rows.length) return [];
   const visible = rows.map(row => row.id);
   const [members, applications, events, milestones] = await Promise.all([
-    db.query<IdeaMember & { idea_id: string }>(`SELECT m.idea_id,m.account_id,u.name,m.account_id=i.owner_id AS owner,
+    db.query<IdeaMember & { idea_id: string }>(`SELECT m.idea_id,m.account_id,${studentName("$1", "u.id", "u.name")} AS name,m.account_id=i.owner_id AS owner,
         m.accepted_at IS NOT NULL AS accepted,m.contribution
       FROM startup_idea_member m JOIN startup_idea i ON (i.institution_id,i.id)=(m.institution_id,m.idea_id) JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.idea_id=ANY($2::uuid[]) AND m.ended_at IS NULL AND m.declined_at IS NULL
-      ORDER BY (m.account_id=i.owner_id) DESC,m.invited_at,u.name`, [scope.institution, visible]),
+      ORDER BY (m.account_id=i.owner_id) DESC,m.invited_at,name`, [scope.institution, visible]),
     db.query<Omit<Application, "events" | "milestones"> & { idea_id: string }>(`SELECT id,idea_id,state,revision,pitch,submitted_at,decision_reason
       FROM incubation_application WHERE institution_id=$1 AND idea_id=ANY($2::uuid[]) ORDER BY submitted_at DESC,id`, [scope.institution, visible]),
-    db.query<IncubationEvent & { application_id: string }>(`SELECT e.application_id,e.state,u.name AS actor,e.reason,e.occurred_at
+    db.query<IncubationEvent & { application_id: string }>(`SELECT e.application_id,e.state,${studentName("$1", "u.id", "u.name")} AS actor,e.reason,e.occurred_at
       FROM incubation_event e JOIN incubation_application a ON (a.institution_id,a.id)=(e.institution_id,e.application_id)
       JOIN "user" u ON u.id=e.actor_id WHERE e.institution_id=$1 AND a.idea_id=ANY($2::uuid[]) ORDER BY e.occurred_at,e.id`, [scope.institution, visible]),
     db.query<Milestone & { application_id: string }>(`SELECT s.application_id,s.id,s.title,to_char(s.due_on,'DD Mon YYYY') AS due_on,

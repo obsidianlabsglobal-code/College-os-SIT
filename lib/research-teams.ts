@@ -5,6 +5,7 @@ import { mentoringLink } from "./mentor-discovery";
 import { attainedDepartments, attainedWords, courseDepartments, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
 import type { Scope } from "./scope";
 import { interestWords } from "./student-life";
+import { studentName } from "./student-name";
 
 const project = z.uuid();
 const input = z.discriminatedUnion("operation", [
@@ -115,10 +116,10 @@ export async function researchTeams(scope: Scope, page = 1, projects: string[] |
       ${own} AS joined, (SELECT count(*)::int FROM research_team_member m
         WHERE (m.institution_id,m.project_id)=(t.institution_id,t.project_id) AND m.ended_at IS NULL) AS size,
       CASE WHEN $3='faculty' OR (${own} AND EXISTS (${roster("$2","'student'")})) THEN
-        ARRAY(SELECT u.name FROM research_team_member m JOIN "user" u ON u.id=m.student_id
+        ARRAY(SELECT ${studentName("$1", "u.id", "u.name")} FROM research_team_member m JOIN "user" u ON u.id=m.student_id
           WHERE (m.institution_id,m.project_id)=(t.institution_id,t.project_id) AND m.ended_at IS NULL
           AND EXISTS (${active("m.student_id","'student'")}) AND EXISTS (${roster("m.student_id","'student'")})
-          ORDER BY u.name,u.id)
+          ORDER BY ${studentName("$1", "u.id", "u.name")},u.id)
         ELSE ARRAY[]::text[] END AS members
     FROM research_team t JOIN research_project p ON (p.institution_id,p.id)=(t.institution_id,t.project_id)
     WHERE t.institution_id=$1 AND EXISTS (${active("$2","$3")})
@@ -150,7 +151,7 @@ export function setResearchInvitePreference(scope:Scope, enabled:boolean) {
 
 export async function researchInviteOptions(scope:Scope, projectId:string) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<{id:string;name:string}>(`SELECT choice.student_id AS id,u.name FROM research_project p
+  return (await db.query<{id:string;name:string}>(`SELECT choice.student_id AS id,${studentName("$1", "u.id", "u.name")} AS name FROM research_project p
     JOIN research_team t ON (t.institution_id,t.project_id)=(p.institution_id,p.id)
     JOIN research_team_opt_in choice ON choice.institution_id=p.institution_id JOIN "user" u ON u.id=choice.student_id
     WHERE p.institution_id=$1 AND p.id=$3 AND p.state='approved' AND t.closed_at IS NULL
@@ -158,7 +159,7 @@ export async function researchInviteOptions(scope:Scope, projectId:string) {
       AND EXISTS (${active("choice.student_id","'student'")}) AND EXISTS (${roster("choice.student_id","'student'")})
       AND NOT EXISTS (SELECT 1 FROM research_team_invitation i WHERE (i.institution_id,i.project_id,i.student_id)=(p.institution_id,p.id,choice.student_id))
       AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE (m.institution_id,m.project_id,m.student_id)=(p.institution_id,p.id,choice.student_id) AND m.ended_at IS NULL)
-    ORDER BY u.name,u.id LIMIT 100`,[scope.institution,scope.account,projectId])).rows;
+    ORDER BY name,u.id LIMIT 100`,[scope.institution,scope.account,projectId])).rows;
 }
 
 export async function researchInviteInbox(scope:Scope) {
@@ -214,9 +215,9 @@ export type DepartmentResearchTeam = { project_id: string; title: string; capaci
 export async function departmentResearchTeams(scope: Scope, projects: string[]) {
   if (scope.role !== "hod" || !projects.length) return [];
   return (await db.query<DepartmentResearchTeam>(`SELECT t.project_id,t.title,t.capacity,lu.name AS lead,
-      ARRAY(SELECT u.name FROM research_team_member m JOIN "user" u ON u.id=m.student_id
+      ARRAY(SELECT ${studentName("$1", "u.id", "u.name")} FROM research_team_member m JOIN "user" u ON u.id=m.student_id
         WHERE (m.institution_id,m.project_id)=(t.institution_id,t.project_id) AND m.ended_at IS NULL AND EXISTS (${active("m.student_id","'student'")})
-        ORDER BY u.name,u.id) AS members
+        ORDER BY ${studentName("$1", "u.id", "u.name")},u.id) AS members
     FROM research_team t JOIN research_project p ON (p.institution_id,p.id)=(t.institution_id,t.project_id) JOIN "user" lu ON lu.id=p.lead_id
     WHERE t.institution_id=$1 AND p.id=ANY($3::uuid[])
       AND p.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)

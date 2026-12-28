@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db, transaction } from "./db";
 import { WorkflowError, audit } from "./assignments";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 type Option = { id: string; name: string };
 type RosterEntry = { offering_id: string; account_id: string; role: "faculty" | "student"; person: string; offering: string; ended_at: Date | null };
@@ -19,9 +20,9 @@ export async function adminCatalog(scope: Scope) {
      JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
      JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
      WHERE o.institution_id=$1 AND ${allowed} ORDER BY name,o.id`,values),
-    db.query<Option & { role: "faculty" | "student" }>(`SELECT u.id,u.name,m.role FROM membership m JOIN "user" u ON u.id=m.account_id
-     WHERE m.institution_id=$1 AND m.role IN ('faculty','student') AND m.ended_at IS NULL AND ${allowed} ORDER BY u.name,m.role`,values),
-    db.query<RosterEntry>(`SELECT r.offering_id,r.account_id,r.role,u.name AS person,
+    db.query<Option & { role: "faculty" | "student" }>(`SELECT u.id,${studentName("$1", "u.id", "u.name")} AS name,m.role FROM membership m JOIN "user" u ON u.id=m.account_id
+     WHERE m.institution_id=$1 AND m.role IN ('faculty','student') AND m.ended_at IS NULL AND ${allowed} ORDER BY name,m.role`,values),
+    db.query<RosterEntry>(`SELECT r.offering_id,r.account_id,r.role,${studentName("$1", "u.id", "u.name")} AS person,
      c.name || ' · ' || s.name || ' · ' || t.name AS offering,r.ended_at
      FROM roster r JOIN "user" u ON u.id=r.account_id
      JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)

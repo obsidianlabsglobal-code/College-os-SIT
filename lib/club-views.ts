@@ -2,6 +2,7 @@ import type { ClubActivity } from "./club-activity";
 import { db } from "./db";
 import { eligible } from "./clubverse";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 export type Proposal = {
   id: string; founder_id: string; category_id: string; template_id: string | null; category: string; template: string | null; affiliation: string | null;
@@ -81,22 +82,22 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
            AND (e.audience='eligible' OR $6)))
       ORDER BY e.starts_at,e.id LIMIT 50`,[...clubKey,scope.account,officer,admin,member]),
     officer ? db.query<Person>(
-      `SELECT m.account_id,m.state,u.name FROM club_member m JOIN "user" u ON u.id=m.account_id
-       WHERE (m.institution_id,m.club_id)=($1,$2) ORDER BY u.name,m.account_id LIMIT 200`,clubKey,
+      `SELECT m.account_id,m.state,${studentName("$1", "u.id", "u.name")} AS name FROM club_member m JOIN "user" u ON u.id=m.account_id
+       WHERE (m.institution_id,m.club_id)=($1,$2) ORDER BY name,m.account_id LIMIT 200`,clubKey,
     ) : null,
     lead ? db.query<{ id: string; kind: string; name: string; valid_from: Date; valid_until: Date|null }>(
-      `SELECT g.id,g.kind,u.name,g.valid_from,g.valid_until FROM club_grant g JOIN "user" u ON u.id=g.account_id
-       WHERE (g.institution_id,g.club_id)=($1,$2) AND g.kind<>'lead' AND g.ended_at IS NULL ORDER BY u.name LIMIT 200`,clubKey,
+      `SELECT g.id,g.kind,${studentName("$1", "u.id", "u.name")} AS name,g.valid_from,g.valid_until FROM club_grant g JOIN "user" u ON u.id=g.account_id
+       WHERE (g.institution_id,g.club_id)=($1,$2) AND g.kind<>'lead' AND g.ended_at IS NULL ORDER BY name LIMIT 200`,clubKey,
     ) : null,
     officer && club.joining === "invitation" ? db.query<Person>(
-      `SELECT DISTINCT u.id AS account_id,u.name,'eligible' AS state FROM membership m JOIN "user" u ON u.id=m.account_id
+      `SELECT DISTINCT u.id AS account_id,${studentName("$1", "u.id", "u.name")} AS name,'eligible' AS state FROM membership m JOIN "user" u ON u.id=m.account_id
        WHERE m.institution_id=$1 AND m.ended_at IS NULL AND
          ((m.role='student' AND $3<>'faculty') OR (m.role='faculty' AND $3<>'students'))
        AND NOT EXISTS (SELECT 1 FROM club_member cm WHERE (cm.institution_id,cm.club_id,cm.account_id)=($1,$2,u.id)
-         AND cm.state IN ('requested','active','invited')) ORDER BY u.name LIMIT 100`,[...clubKey,club.audience],
+         AND cm.state IN ('requested','active','invited')) ORDER BY name LIMIT 100`,[...clubKey,club.audience],
     ) : null,
     admin || lead ? db.query<{ id: string; notes: string; name: string; approved_at: Date | null; cancelled_at: Date | null }>(
-      `SELECT h.id,h.notes,u.name,h.approved_at,h.cancelled_at FROM club_handover h JOIN "user" u ON u.id=h.incoming_id
+      `SELECT h.id,h.notes,${studentName("$1", "u.id", "u.name")} AS name,h.approved_at,h.cancelled_at FROM club_handover h JOIN "user" u ON u.id=h.incoming_id
        WHERE (h.institution_id,h.club_id)=($1,$2) ORDER BY COALESCE(h.approved_at,h.cancelled_at) DESC NULLS FIRST LIMIT 20`,clubKey,
     ) : null,
     (admin || member) ? db.query<{ name: string }>(
@@ -113,8 +114,8 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
     : undefined;
   const participantPage = selection?.page ?? 0;
   const registrations = participantEvent ? (await db.query<Registration>(
-    `SELECT r.event_id,r.account_id,u.name,r.verified_at,r.evidence,r.checked_in_at FROM club_registration r JOIN "user" u ON u.id=r.account_id
-     WHERE (r.institution_id,r.event_id)=($1,$2) ORDER BY u.name,u.id LIMIT 51 OFFSET $3`,
+    `SELECT r.event_id,r.account_id,${studentName("$1", "u.id", "u.name")} AS name,r.verified_at,r.evidence,r.checked_in_at FROM club_registration r JOIN "user" u ON u.id=r.account_id
+     WHERE (r.institution_id,r.event_id)=($1,$2) ORDER BY name,u.id LIMIT 51 OFFSET $3`,
     [scope.institution,participantEvent,participantPage*50],
   )).rows : [];
   return { club, member, lead, officer, events:events.rows, people:people?.rows ?? [], grants:grants?.rows ?? [],

@@ -6,6 +6,7 @@ import { mentoringLink } from "./mentor-discovery";
 import { attainedDepartments, attainedWords, courseDepartments, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
 import { interestWords, portfolio } from "./student-life";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-010 / CR-015 / CR-016 / CR-031 / CR-032 / CR-033: application tracking on verified listings, office-recorded placement
 // outcomes, and an outcome summary that counts only office-recorded placement offers.
@@ -174,12 +175,12 @@ export type Applicant = { listing_id: string; title: string; student_id: string;
 /** CR-032: the office sees submitted applicants for placement drives only. */
 export async function placementApplicants(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<Applicant>(`SELECT a.listing_id,l.title,a.student_id,u.name,a.state,a.statement,a.outcome_note
+  return (await db.query<Applicant>(`SELECT a.listing_id,l.title,a.student_id,${studentName("$1", "u.id", "u.name")} AS name,a.state,a.statement,a.outcome_note
     FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id) AND l.kind='placement'
     JOIN "user" u ON u.id=a.student_id
     WHERE a.institution_id=$1 AND a.state IN ('submitted','shortlisted','offered','rejected')
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
-    ORDER BY l.deadline,l.title,u.name`, [scope.institution, scope.account])).rows;
+    ORDER BY l.deadline,l.title,name`, [scope.institution, scope.account])).rows;
 }
 
 const outcomeInput = z.object({ listing: z.uuid(), student: z.string().min(1).max(100), outcome: z.enum(["shortlisted", "offered", "rejected"]), note: z.string().trim().min(1).max(500) });
@@ -217,7 +218,7 @@ export async function placementOutcomes(scope: Scope) {
 /** CR-013: a plain-text résumé draft from the profile and the student's own portfolio selection; nothing is sent. */
 export async function resumeDraft(scope: Scope) {
   if (scope.role !== "student") return null;
-  const { rows: [me] } = await db.query<{ name: string; interests: string | null }>(`SELECT u.name,p.interests FROM "user" u
+  const { rows: [me] } = await db.query<{ name: string; interests: string | null }>(`SELECT ${studentName("$1", "u.id", "u.name")} AS name,p.interests FROM "user" u
     LEFT JOIN student_profile p ON p.institution_id=$1 AND p.student_id=u.id WHERE u.id=$2`, [scope.institution, scope.account]);
   const entries = (await portfolio(scope, scope.account)) ?? [];
   const lines = [me.name, "", "Interests", me.interests || "—", "", "Verified record"];

@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { notSuspendedSql } from "./suspension-sql";
 import type { Role, Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // ID-013: institution adoption and onboarding. The office records, per area of college work, whether NEXUS replaces the
 // current system, integrates with it, overlays on it (beside it, read-only) or waits; the named institutional owner
@@ -112,7 +113,7 @@ const decisionColumns = `d.id,d.area,d.version,d.choice,d.current_system,d.owner
   FROM adoption_decision d JOIN "user" ou ON ou.id=d.owner_id JOIN "user" du ON du.id=d.decided_by`;
 const invitationColumns = `t.session_id,s.topic,to_char(s.held_on,'YYYY-MM-DD') AS held_on,s.run_by,t.member_id,mu.name AS member,t.attendance
   FROM training_invitation t JOIN training_session s ON (s.institution_id,s.id)=(t.institution_id,t.session_id) JOIN "user" mu ON mu.id=t.member_id`;
-const requestColumns = `r.id,ru.name AS requester,r.body,r.created_at,r.answer,au.name AS answered_by,r.answered_at
+const requestColumns = `r.id,${studentName("r.institution_id", "ru.id", "ru.name")} AS requester,r.body,r.created_at,r.answer,au.name AS answered_by,r.answered_at
   FROM staff_support_request r JOIN "user" ru ON ru.id=r.requester_id LEFT JOIN "user" au ON au.id=r.answered_by`;
 
 /** Office view: every decision with its history, every session with attendance, every help request, and the staff to pick from. */

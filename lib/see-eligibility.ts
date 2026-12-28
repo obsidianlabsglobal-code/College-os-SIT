@@ -190,7 +190,7 @@ export async function condonationQueue(scope: Scope): Promise<QueueItem[]> {
   const who = scope.role === "hod" ? `${heads} AND (k.state='requested' OR k.hod_at > now() - interval '30 days')`
     : `${active("principal")} AND (k.state='recommended' OR k.decided_at > now() - interval '30 days')`;
   return (await db.query<QueueItem & { attendance_percent: string }>(`SELECT k.id,k.offering_id,c.name AS course,s.name AS section,${studentName("$1", "k.student_id")} AS student,
-      p.usn,k.attendance_percent,k.reason,k.requester_role,ru.name AS requested_by,k.state,k.hod_reason,k.decision_reason,k.created_at
+      p.usn,k.attendance_percent,k.reason,k.requester_role,${studentName("$1", "ru.id", "ru.name")} AS requested_by,k.state,k.hod_reason,k.decision_reason,k.created_at
     FROM attendance_condonation k JOIN offering o ON (o.institution_id,o.id)=(k.institution_id,k.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     JOIN "user" u ON u.id=k.student_id JOIN "user" ru ON ru.id=k.requested_by LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(k.institution_id,k.student_id)

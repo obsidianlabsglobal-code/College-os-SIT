@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Upload } from "./files";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-024 milestone outputs, CR-036 experiment records and CR-037 verified individual contributions on approved research
 // projects (db/218–220). The supervising teacher is the project lead while they are a current teacher in the project's
@@ -61,7 +62,7 @@ export async function projectWorkspace(scope: Scope, project: string): Promise<W
   const [milestones, experiments, contributions] = await Promise.all([
     db.query<Milestone>(`SELECT m.id,m.title,to_char(m.due_on,'YYYY-MM-DD') AS due_on,m.done_at IS NOT NULL AS done,
         m.done_at IS NULL AND m.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date AS overdue,
-        coalesce((SELECT json_agg(json_build_object('id',o.id,'author',a.name,'mine',o.submitted_by=$2,'summary',o.summary,'file_name',o.file_name,
+        coalesce((SELECT json_agg(json_build_object('id',o.id,'author',${studentName("$1", "a.id", "a.name")},'mine',o.submitted_by=$2,'summary',o.summary,'file_name',o.file_name,
           'state',o.state,'review_note',o.review_note,'submitted_at',o.submitted_at,
           'late',(o.submitted_at AT TIME ZONE i.timezone)::date > m.due_on) ORDER BY o.submitted_at DESC)
           FROM research_output o JOIN "user" a ON a.id=o.submitted_by WHERE (o.institution_id,o.milestone_id)=(m.institution_id,m.id)),'[]') AS outputs
@@ -69,12 +70,12 @@ export async function projectWorkspace(scope: Scope, project: string): Promise<W
       WHERE m.institution_id=$1 AND m.project_id=$3 ORDER BY m.due_on,m.title,m.id`, values),
     db.query<Experiment>(`SELECT e.id,e.title,e.current_revision,e.locked_revision IS NOT NULL AS locked,l.name AS locked_by,
         coalesce((SELECT json_agg(json_build_object('revision',r.revision,'method',r.method,'materials',r.materials,'observations',r.observations,
-          'evidence',r.evidence,'change_note',r.change_note,'author',a.name,'created_at',r.created_at) ORDER BY r.revision DESC)
+          'evidence',r.evidence,'change_note',r.change_note,'author',${studentName("$1", "a.id", "a.name")},'created_at',r.created_at) ORDER BY r.revision DESC)
           FROM research_experiment_revision r JOIN "user" a ON a.id=r.author_id WHERE (r.institution_id,r.experiment_id)=(e.institution_id,e.id)),'[]') AS revisions
       FROM research_experiment e LEFT JOIN "user" l ON l.id=e.locked_by
       WHERE e.institution_id=$1 AND e.project_id=$2 ORDER BY e.created_at,e.id`, [scope.institution, project]),
     // Contributions: the student sees their own; the named reviewer sees those sent to them, without the content once consent is withdrawn.
-    scope.role === "hod" ? { rows: [] as Contribution[] } : db.query<Contribution>(`SELECT c.id,s.name AS student,c.student_id=$2 AS mine,c.title,
+    scope.role === "hod" ? { rows: [] as Contribution[] } : db.query<Contribution>(`SELECT c.id,${studentName("$1", "s.id", "s.name")} AS student,c.student_id=$2 AS mine,c.title,
         CASE WHEN c.withdrawn_at IS NULL THEN c.description END AS description,CASE WHEN c.withdrawn_at IS NULL THEN c.file_name END AS file_name,
         c.state,c.withdrawn_at IS NOT NULL AS withdrawn,c.review_note,r.name AS reviewer,c.consent_at,c.reviewed_at
       FROM research_contribution c JOIN "user" s ON s.id=c.student_id JOIN "user" r ON r.id=c.reviewer_id

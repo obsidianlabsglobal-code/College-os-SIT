@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { eligible } from "./careers";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-021: industry challenges. The office records partners (records, not accounts) and their problem briefs, publishes a
 // brief when it is approved, and shortlists and decides proposals. Students see published briefs they are eligible for,
@@ -200,13 +201,13 @@ export async function openChallenges(scope: Scope) {
 
 export type Proposal = { id: string; challenge: string; partner: string; title: string; summary: string; state: string; lead: boolean; lead_name: string;
   join_code: string | null; members: string[]; decision_note: string | null; team_limit: number; deadline: string };
-const memberNames = `ARRAY(SELECT u.name FROM challenge_proposal_member am JOIN "user" u ON u.id=am.student_id
-  WHERE am.institution_id=p.institution_id AND am.proposal_id=p.id AND am.left_at IS NULL ORDER BY am.is_lead DESC,u.name,u.id)`;
+const memberNames = `ARRAY(SELECT ${studentName("am.institution_id", "u.id", "u.name")} FROM challenge_proposal_member am JOIN "user" u ON u.id=am.student_id
+  WHERE am.institution_id=p.institution_id AND am.proposal_id=p.id AND am.left_at IS NULL ORDER BY am.is_lead DESC,${studentName("am.institution_id", "u.id", "u.name")},u.id)`;
 
 /** Proposals the student currently belongs to. The join code is shown only to the lead, and only while it is a draft. */
 export async function myProposals(scope: Scope) {
   if (scope.role !== "student") return [];
-  return (await db.query<Proposal>(`SELECT p.id,c.title AS challenge,pa.name AS partner,p.title,p.summary,p.state,p.lead_id=$2 AS lead,lu.name AS lead_name,
+  return (await db.query<Proposal>(`SELECT p.id,c.title AS challenge,pa.name AS partner,p.title,p.summary,p.state,p.lead_id=$2 AS lead,${studentName("$1", "lu.id", "lu.name")} AS lead_name,
       CASE WHEN p.lead_id=$2 AND p.state='draft' THEN p.join_code END AS join_code,${memberNames} AS members,p.decision_note,c.team_limit,
       to_char(c.deadline,'YYYY-MM-DD') AS deadline
     FROM challenge_proposal p JOIN challenge_proposal_member m ON (m.institution_id,m.proposal_id)=(p.institution_id,p.id) AND m.student_id=$2 AND m.left_at IS NULL
@@ -232,7 +233,7 @@ export async function officeChallenges(scope: Scope) {
 export async function submittedProposals(scope: Scope) {
   if (scope.role !== "admin") return [];
   return (await db.query<Omit<Proposal, "lead" | "join_code" | "team_limit">>(`SELECT p.id,c.title AS challenge,pa.name AS partner,p.title,p.summary,p.state,
-      lu.name AS lead_name,${memberNames} AS members,p.decision_note,to_char(c.deadline,'YYYY-MM-DD') AS deadline
+      ${studentName("$1", "lu.id", "lu.name")} AS lead_name,${memberNames} AS members,p.decision_note,to_char(c.deadline,'YYYY-MM-DD') AS deadline
     FROM challenge_proposal p JOIN industry_challenge c ON (c.institution_id,c.id)=(p.institution_id,p.challenge_id)
     JOIN industry_partner pa ON (pa.institution_id,pa.id)=(c.institution_id,c.partner_id) JOIN "user" lu ON lu.id=p.lead_id
     WHERE p.institution_id=$1 AND p.state IN ('submitted','shortlisted','selected','not_selected')

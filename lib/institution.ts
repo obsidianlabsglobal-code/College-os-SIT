@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 export const delegatedRoles = ["student","faculty","hod","principal","transport","driver"] as const;
 type DelegatedRole = (typeof delegatedRoles)[number];
@@ -22,10 +23,10 @@ export async function institutionCatalog(current: Scope) {
   const [schemes,grants] = await Promise.all([
     db.query<{ id: string; name: string }>(`SELECT id,name FROM academic_scheme WHERE institution_id=$1 AND ${allowed} ORDER BY name`,parameters),
     db.query<{ id: string; account_id: string; account_name: string; department: string | null; role: string; ended_at: Date | null }>(
-      `SELECT m.id,m.account_id,u.name AS account_name,d.name AS department,m.role,m.ended_at
+      `SELECT m.id,m.account_id,${studentName("$1", "u.id", "u.name")} AS account_name,d.name AS department,m.role,m.ended_at
        FROM membership m JOIN "user" u ON u.id=m.account_id
        LEFT JOIN department d ON (d.institution_id,d.id)=(m.institution_id,m.department_id)
-       WHERE m.institution_id=$1 AND ${allowed} ORDER BY u.name,m.role,d.name`,parameters),
+       WHERE m.institution_id=$1 AND ${allowed} ORDER BY account_name,m.role,d.name`,parameters),
   ]);
   return { schemes: schemes.rows, grants: grants.rows };
 }

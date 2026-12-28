@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-014: a student requests a mentor; the office, or the mentor the student named, approves or declines with a note.
 // Approval starts the FC-016 mentoring pairing (ending any earlier one, whose records are kept).
@@ -77,7 +78,7 @@ export type MentorshipRequest = { id: string; student: string; mentor: string | 
 /** Student: their own requests. Faculty: requests naming them. Office: every request. Newest open first; current members only. */
 export async function mentorshipRequests(scope: Scope) {
   if (!["student", "faculty", "admin"].includes(scope.role)) return [];
-  return (await db.query<MentorshipRequest>(`SELECT r.id,su.name AS student,mu.name AS mentor,r.mentor_id,r.reason,r.state,r.created_at,du.name AS decided_by,r.decision_note,
+  return (await db.query<MentorshipRequest>(`SELECT r.id,${studentName("$1", "su.id", "su.name")} AS student,mu.name AS mentor,r.mentor_id,r.reason,r.state,r.created_at,du.name AS decided_by,r.decision_note,
       r.state='pending' AND ($3='admin' OR ($3='faculty' AND r.mentor_id=$2)) AS decidable
     FROM mentorship_request r JOIN "user" su ON su.id=r.student_id LEFT JOIN "user" mu ON mu.id=r.mentor_id LEFT JOIN "user" du ON du.id=r.decided_by
     WHERE r.institution_id=$1 AND EXISTS (${active("$2", "$3")}) AND EXISTS (${active("r.student_id", "'student'")})

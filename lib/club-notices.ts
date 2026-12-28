@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { clubAccess, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CL-028. Only a current lead or officer of an active club posts or withdraws; expiry is a college-local date.
 const unavailable = () => new WorkflowError("This CLUBVERSE action is unavailable.");
@@ -42,7 +43,7 @@ export type ClubNotice = { id: string; title: string; body: string; audience: st
 /** Current notices: members (and officers) see both audiences; others eligible for an active club see 'eligible' notices. */
 export async function clubNotices(scope: Scope, club: string) {
   if (scope.role !== "student" && scope.role !== "faculty") return [];
-  return (await db.query<ClubNotice>(`SELECT n.id,n.title,n.body,n.audience,n.published_at,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,u.name AS author
+  return (await db.query<ClubNotice>(`SELECT n.id,n.title,n.body,n.audience,n.published_at,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,${studentName("$1", "u.id", "u.name")} AS author
     FROM club_notice n JOIN club c ON (c.institution_id,c.id)=(n.institution_id,n.club_id) AND c.state='active'
     JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
     JOIN institution i ON i.id=n.institution_id JOIN "user" u ON u.id=n.author_id

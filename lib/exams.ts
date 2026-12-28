@@ -5,6 +5,7 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { hasDuty, holdsDuty } from "./delegation";
 import { ownSeat, seatRoom } from "./exam-room";
+import { studentName } from "./student-name";
 
 // SA-015 / SA-016 / AD-009 / AD-029 / LE-008: the office (admin, or an exam-cell delegate) drafts and publishes examination sittings with a room
 // and an invigilator. Publication checks the section, room and invigilator against published exams (database
@@ -236,14 +237,14 @@ export type Registration = { student_id: string; name: string; status: keyof typ
 /** The exam cell sees every rostered student's status; a student sees only their own. */
 export async function examRegistrations(scope: Scope, sitting: string): Promise<Registration[]> {
   if (scope.role !== "student" && !(await hasDuty(scope, "exam_cell"))) return [];
-  return (await db.query<Registration>(`SELECT r.account_id AS student_id,u.name,g.status,g.note
+  return (await db.query<Registration>(`SELECT r.account_id AS student_id,${studentName("$1", "u.id", "u.name")} AS name,g.status,g.note
     FROM exam_sitting e JOIN roster r ON (r.institution_id,r.offering_id)=(e.institution_id,e.offering_id) AND r.role='student' AND r.ended_at IS NULL
     JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
     JOIN "user" u ON u.id=r.account_id
     LEFT JOIN exam_registration g ON (g.institution_id,g.sitting_id,g.student_id)=(e.institution_id,e.id,r.account_id)
     WHERE e.institution_id=$1 AND e.id=$4 AND e.kind='external' AND e.state<>'draft' AND ($3<>'student' OR r.account_id=$2)
       AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)
-    ORDER BY u.name`, [scope.institution, scope.account, scope.role, sitting])).rows;
+    ORDER BY name`, [scope.institution, scope.account, scope.role, sitting])).rows;
 }
 
 export type ExamSlotRoom = { id: string; name: string; location: string; capacity: number | null; taken: "class" | "booking" | "exam" | null };

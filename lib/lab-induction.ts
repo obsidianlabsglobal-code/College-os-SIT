@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit,WorkflowError } from "./assignments";
 import { db,transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const memberSql = (account:string,role:string,department:string) => `SELECT 1 FROM membership m JOIN roster r USING (institution_id,account_id,role)
   JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
@@ -92,8 +93,8 @@ export async function labInductionView(scope:Scope) {
       WHERE p.institution_id=$1 AND p.active AND ${current} AND ($3='admin' OR EXISTS (${memberSql("$2","'student'","p.department_id")}))
       ORDER BY r.name,p.room_id`,key),
     scope.role==="admin" ? db.query<{id:string;name:string}>(`SELECT id,name FROM department WHERE institution_id=$1 AND active AND ${current} ORDER BY name`,key) : {rows:[]},
-    scope.role==="admin" ? db.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-      WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL AND ${current} ORDER BY u.name,u.id`,key) : {rows:[]},
+    scope.role==="admin" ? db.query<{id:string;name:string}>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
+      WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL AND ${current} ORDER BY name,u.id`,key) : {rows:[]},
   ]);
   return {policies:policies.rows,departments:departments.rows,students:students.rows};
 }

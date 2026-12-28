@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-016: student representatives recorded by the office (admin) with a reason; ending a term needs one too.
 const unavailable = () => new WorkflowError("This action is unavailable.");
@@ -45,12 +46,12 @@ export type Representative = { id: string; student: string; position: string; de
   reason: string; started_at: Date; ended_at: Date | null; end_reason: string | null };
 /** Current representatives for every current member; the office also sees ended terms. Representatives must still be students. */
 export async function representatives(scope: Scope) {
-  return (await db.query<Representative>(`SELECT r.id,u.name AS student,r.position,d.name AS department,r.basis,r.reason,r.started_at,r.ended_at,r.end_reason
+  return (await db.query<Representative>(`SELECT r.id,${studentName("$1", "u.id", "u.name")} AS student,r.position,d.name AS department,r.basis,r.reason,r.started_at,r.ended_at,r.end_reason
     FROM student_representative r JOIN "user" u ON u.id=r.student_id LEFT JOIN department d ON (d.institution_id,d.id)=(r.institution_id,r.department_id)
     WHERE r.institution_id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
       AND ((r.ended_at IS NULL AND EXISTS (SELECT 1 FROM membership s WHERE s.institution_id=$1 AND s.account_id=r.student_id AND s.role='student' AND s.ended_at IS NULL))
         OR $3='admin')
-    ORDER BY r.ended_at IS NOT NULL,d.name NULLS FIRST,r.position,u.name LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
+    ORDER BY r.ended_at IS NOT NULL,d.name NULLS FIRST,r.position,student LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 /** Office: departments of this college for the form. */

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SA-021: attendance correction requests. A student may challenge only their own latest "absent" mark on a recorded class;
 // only the class's current teacher decides, with a reason. When the teacher who held the class no longer teaches the course, the
@@ -85,7 +86,7 @@ export async function decideCorrection(scope: Scope, raw: unknown) {
 export type Correction = { id: string; session_id: string; course: string; section: string; start: Date; student: string;
   reason: string; status: "submitted" | "accepted" | "declined"; decision_reason: string | null; decided_at: Date | null; created_at: Date };
 
-const correctionSelect = `SELECT k.id,k.session_id,c.name AS course,sec.name AS section,lower(s.slot) AS start,u.name AS student,
+const correctionSelect = `SELECT k.id,k.session_id,c.name AS course,sec.name AS section,lower(s.slot) AS start,${studentName("k.institution_id", "u.id", "u.name")} AS student,
     k.reason,k.status,k.decision_reason,k.decided_at,k.created_at
   FROM attendance_correction k
   JOIN class_session s ON (s.institution_id,s.id)=(k.institution_id,k.session_id)

@@ -4,6 +4,7 @@ import { audit,WorkflowError } from "./assignments";
 import { clubAccess,lockClubActor } from "./clubverse";
 import { db,transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const unavailable=()=>new WorkflowError("This club project action is unavailable.");
 const text=(max:number)=>z.string().trim().min(1).max(max);
@@ -172,11 +173,11 @@ export async function clubProjects(scope:Scope,club:string) {
     db.query<Milestone>(`${access} SELECT m.project_id,m.id,m.title,m.due_on::text,m.marked_at IS NOT NULL AS done
       FROM permitted p JOIN club_project_milestone m ON (m.institution_id,m.project_id)=(p.institution_id,p.id)
       WHERE p.participant OR p.origin ORDER BY m.due_on,m.id LIMIT 150`,params),
-    db.query<Participant>(`${access} SELECT m.project_id,m.account_id,u.name,m.home_club_id=$4 AS ours
+    db.query<Participant>(`${access} SELECT m.project_id,m.account_id,${studentName("$1", "u.id", "u.name")} AS name,m.home_club_id=$4 AS ours
       FROM permitted p JOIN club_project_participant m ON (m.institution_id,m.project_id)=(p.institution_id,p.id) JOIN "user" u ON u.id=m.account_id
       JOIN club_member cm ON (cm.institution_id,cm.club_id,cm.account_id)=(m.institution_id,m.home_club_id,m.account_id) AND cm.state='active'
-      WHERE m.ended_at IS NULL AND (p.participant OR m.home_club_id=$4) ORDER BY u.name LIMIT 150`,params),
-    db.query<Submission>(`${access} SELECT s.project_id,s.id,s.title,s.manuscript,u.name AS author,s.submitted_by=$2 AS mine,s.review
+      WHERE m.ended_at IS NULL AND (p.participant OR m.home_club_id=$4) ORDER BY name LIMIT 150`,params),
+    db.query<Submission>(`${access} SELECT s.project_id,s.id,s.title,s.manuscript,${studentName("$1", "u.id", "u.name")} AS author,s.submitted_by=$2 AS mine,s.review
       FROM permitted p JOIN club_research_submission s ON (s.institution_id,s.project_id)=(p.institution_id,p.id)
       JOIN "user" u ON u.id=s.submitted_by WHERE p.kind='research' AND (p.reviewer OR s.submitted_by=$2)
       ORDER BY s.submitted_at DESC LIMIT 20`,params),

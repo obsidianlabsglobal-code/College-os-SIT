@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
 import { WorkflowError } from "./workflow-error";
+import { studentName } from "./student-name";
 
 export { WorkflowError };
 
@@ -199,7 +200,7 @@ type Submission = { id: string; name: string; body: string | null; submitted_at:
 export async function submissionPreview(scope: Scope, assignment: string, limit: number) {
   if (scope.role !== "faculty") return [];
   return (await db.query<{ id: string; name: string; draft: boolean; published: boolean }>(
-    `SELECT s.id,u.name,
+    `SELECT s.id,${studentName("$1", "u.id", "u.name")} AS name,
       EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)
         AND g.published_at IS NULL AND g.superseded_at IS NULL) AS draft,
       EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)
@@ -215,7 +216,7 @@ export async function submissionPreview(scope: Scope, assignment: string, limit:
 export async function submissions(scope: Scope, assignment: string, only?: string | readonly string[]) {
   if (scope.role !== "student" && scope.role !== "faculty") return [];
   return (await db.query<Submission>(
-    `SELECT s.id,u.name,s.body,s.submitted_at,
+    `SELECT s.id,${studentName("$1", "u.id", "u.name")} AS name,s.body,s.submitted_at,
        CASE WHEN $3='faculty' THEN (SELECT to_jsonb(g) FROM grade g WHERE
          (g.institution_id,g.submission_id)=(s.institution_id,s.id) AND g.published_at IS NULL AND g.superseded_at IS NULL) END AS draft,
        (SELECT to_jsonb(g) FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)

@@ -6,6 +6,7 @@ import { labReaderAllowed, participantStudents } from "./outcomes";
 import { ownClubMemberships } from "./club-views";
 import { clubRecords } from "./club-records";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-014: opt-in study groups inside an offering, open to its current students. SL-009: a student's own profile
 // fields with a visibility choice (private, teachers, classmates); teachers include the current mentor.
@@ -21,7 +22,7 @@ export type StudyGroup = { id: string; name: string; course: string; offering_id
 export async function studyGroups(scope: Scope) {
   if (scope.role !== "student") return [];
   return (await db.query<StudyGroup>(`SELECT g.id,g.name,c.name||' · '||s.name AS course,g.offering_id,g.capacity,
-      coalesce((SELECT json_agg(json_build_object('id',CASE WHEN v.shown THEN u.id END,'name',CASE WHEN v.shown THEN u.name ELSE 'A classmate' END) ORDER BY NOT v.shown,u.name)
+      coalesce((SELECT json_agg(json_build_object('id',CASE WHEN v.shown THEN u.id END,'name',CASE WHEN v.shown THEN ${studentName("$1", "u.id", "u.name")} ELSE 'A classmate' END) ORDER BY NOT v.shown,${studentName("$1", "u.id", "u.name")})
         FROM study_group_member x JOIN "user" u ON u.id=x.student_id
         CROSS JOIN LATERAL (SELECT x.student_id=$2 OR coalesce((SELECT p.discoverable FROM account_preference p WHERE p.institution_id=x.institution_id AND p.account_id=x.student_id),true) AS shown) v
         WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id) AND ${currentMember}),'[]') AS members,
@@ -87,7 +88,7 @@ const subjectActive = `EXISTS (SELECT 1 FROM membership sm WHERE sm.institution_
 /** Self; a current teacher of a shared course or the current mentor when shared with teachers or classmates;
  * a classmate in a shared course when shared with classmates. */
 export async function readProfile(scope: Scope, student: string) {
-  return (await db.query<Profile>(`SELECT p.student_id,u.name,p.bio,p.interests,p.visibility FROM student_profile p JOIN "user" u ON u.id=p.student_id
+  return (await db.query<Profile>(`SELECT p.student_id,${studentName("$1", "u.id", "u.name")} AS name,p.bio,p.interests,p.visibility FROM student_profile p JOIN "user" u ON u.id=p.student_id
     JOIN membership me ON me.institution_id=p.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
     WHERE p.institution_id=$1 AND p.student_id=$4 AND ${subjectActive} AND (p.student_id=$2
       OR ($3='faculty' AND p.visibility IN ('teachers','classmates') AND (${shares} OR EXISTS (SELECT 1 FROM mentor_assignment ma
@@ -98,14 +99,14 @@ export async function readProfile(scope: Scope, student: string) {
 /** Profiles the caller may read under readProfile's rule whose owners also left discovery on and listed interests;
  * never the caller's own. Read-only and capped, for suggesting collaborators. */
 export async function discoverableProfiles(scope: Scope, limit = 100) {
-  return (await db.query<Pick<Profile, "student_id" | "name" | "interests">>(`SELECT p.student_id,u.name,p.interests FROM student_profile p JOIN "user" u ON u.id=p.student_id
+  return (await db.query<Pick<Profile, "student_id" | "name" | "interests">>(`SELECT p.student_id,${studentName("$1", "u.id", "u.name")} AS name,p.interests FROM student_profile p JOIN "user" u ON u.id=p.student_id
     JOIN membership me ON me.institution_id=p.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
     WHERE p.institution_id=$1 AND p.student_id<>$2 AND ${subjectActive} AND p.interests<>''
       AND coalesce((SELECT ap.discoverable FROM account_preference ap WHERE ap.institution_id=p.institution_id AND ap.account_id=p.student_id),true)
       AND (($3='faculty' AND p.visibility IN ('teachers','classmates') AND (${shares} OR EXISTS (SELECT 1 FROM mentor_assignment ma
         WHERE ma.institution_id=p.institution_id AND ma.student_id=p.student_id AND ma.mentor_id=$2 AND ma.ended_at IS NULL)))
       OR ($3='student' AND p.visibility='classmates' AND ${shares}))
-    ORDER BY u.name,p.student_id LIMIT $4`, [scope.institution, scope.account, scope.role, Math.min(Math.max(1, Math.trunc(limit)), 200)])).rows;
+    ORDER BY name,p.student_id LIMIT $4`, [scope.institution, scope.account, scope.role, Math.min(Math.max(1, Math.trunc(limit)), 200)])).rows;
 }
 
 const profileInput = z.object({ bio: z.string().trim().max(1000), interests: z.string().trim().max(300), visibility: z.enum(["private", "teachers", "classmates"]) });

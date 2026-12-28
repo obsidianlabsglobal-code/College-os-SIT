@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { busDelayCovered, classTeacher } from "./bus-delay";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // FC-030: a covered bus delay (lib/bus-delay.ts) counts only once a person accepts it. The class's teacher or the office
 // accepts it for one student's exact attendance observation as excused late (a late arrival) or excused absence (an absence),
@@ -33,13 +34,13 @@ export type BusDelayReview = { student_id: string; name: string; reported_at: Da
 /** The class's teacher or the office: each student whose bus delay covers this class, their latest mark and the decision in force. */
 export async function busDelayReview(scope: Scope, session: string): Promise<BusDelayReview[]> {
   if (scope.role !== "faculty" && scope.role !== "admin") return [];
-  return (await db.query<BusDelayReview>(`SELECT c.student_id,u.name,c.reported_at,mk.mark,
+  return (await db.query<BusDelayReview>(`SELECT c.student_id,${studentName("$1", "u.id", "u.name")} AS name,c.reported_at,mk.mark,
       CASE WHEN dec.outcome<>'withdrawn' AND dec.mark_revision=mk.revision THEN dec.outcome END AS accepted
     FROM (${busDelayCovered(actorFor(scope))}) c JOIN "user" u ON u.id=c.student_id
     LEFT JOIN LATERAL (${latestMark("c.student_id")}) mk ON true
     LEFT JOIN LATERAL (SELECT x.outcome,x.mark_revision FROM class_bus_delay_decision x
       WHERE x.institution_id=$1 AND x.session_id=$3 AND x.student_id=c.student_id ORDER BY x.decided_at DESC,x.id DESC LIMIT 1) dec ON true
-    ORDER BY u.name,c.student_id`, [scope.institution, scope.account, session])).rows;
+    ORDER BY name,c.student_id`, [scope.institution, scope.account, session])).rows;
 }
 
 export async function decideBusDelay(scope: Scope, raw: unknown) {

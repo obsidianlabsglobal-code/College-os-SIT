@@ -33,9 +33,9 @@ export async function projectTeams(scope: Scope, offering: string) {
       AND r.role='student' AND r.ended_at IS NULL WHERE tm.institution_id=$1 AND tm.team_id=t.id AND tm.student_id=$2)))`;
   const [teams, milestones] = await Promise.all([
     db.query<Team>(`SELECT t.id,t.name,
-        coalesce((SELECT json_agg(json_build_object('id',u.id,'name',u.name) ORDER BY u.name) FROM team_member tm JOIN "user" u ON u.id=tm.student_id
+        coalesce((SELECT json_agg(json_build_object('id',u.id,'name',${studentName("$1", "u.id", "u.name")}) ORDER BY ${studentName("$1", "u.id", "u.name")}) FROM team_member tm JOIN "user" u ON u.id=tm.student_id
           WHERE (tm.institution_id,tm.team_id)=(t.institution_id,t.id)),'[]') AS members,
-        coalesce((SELECT json_agg(json_build_object('id',e.id,'milestone_id',e.milestone_id,'body',e.body,'submitted_by',su.name,'submitted_at',e.submitted_at,
+        coalesce((SELECT json_agg(json_build_object('id',e.id,'milestone_id',e.milestone_id,'body',e.body,'submitted_by',${studentName("$1", "su.id", "su.name")},'submitted_at',e.submitted_at,
             'review',e.review,'review_note',e.review_note) ORDER BY e.submitted_at DESC)
           FROM milestone_evidence e JOIN "user" su ON su.id=e.submitted_by WHERE (e.institution_id,e.team_id)=(t.institution_id,t.id)),'[]') AS evidence
       FROM project_team t WHERE t.institution_id=$1 AND t.offering_id=$4 AND ${access} ORDER BY t.name`, args),

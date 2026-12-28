@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-035: an invention disclosure is private to its inventors and, once filed, to the principal, who is the only
 // reviewer (lib/delegation.ts has no intellectual-property duty to lend). There is no public view. Every time the
@@ -41,7 +42,7 @@ export async function disclosures(scope: Scope, ids: string[] | null = null): Pr
   return transaction(async client => {
     const { rows } = await client.query<Omit<Disclosure, "inventors" | "checks">>(`
       SELECT d.id,d.title,d.description,d.prior_publication,d.publication_note,d.funding_source,d.state,d.revision,d.filed_at,d.assessment,
-        f.name AS filer_name,
+        ${studentName("$1", "f.id", "f.name")} AS filer_name,
         CASE WHEN me.account_id IS NULL THEN 'reviewer' WHEN me.accepted_at IS NULL THEN 'invited' WHEN d.filed_by=$2 THEN 'filer' ELSE 'inventor' END AS access
       FROM ip_disclosure d JOIN "user" f ON f.id=d.filed_by
       LEFT JOIN ip_inventor me ON (me.institution_id,me.disclosure_id)=(d.institution_id,d.id) AND me.account_id=$2
@@ -54,11 +55,11 @@ export async function disclosures(scope: Scope, ids: string[] | null = null): Pr
       ORDER BY (d.state IN ('filed','under_review')) DESC,coalesce(d.filed_at,d.created_at) DESC,d.id LIMIT 50`,
     [scope.institution, scope.account, scope.role, ids]);
     if (!rows.length) return [];
-    const { rows: people } = await client.query<Inventor & { disclosure_id: string }>(`SELECT i.disclosure_id,i.account_id,u.name,
+    const { rows: people } = await client.query<Inventor & { disclosure_id: string }>(`SELECT i.disclosure_id,i.account_id,${studentName("$1", "u.id", "u.name")} AS name,
         i.account_id=d.filed_by AS filer,i.accepted_at IS NOT NULL AS accepted
       FROM ip_inventor i JOIN ip_disclosure d ON (d.institution_id,d.id)=(i.institution_id,i.disclosure_id) JOIN "user" u ON u.id=i.account_id
       WHERE i.institution_id=$1 AND i.disclosure_id=ANY($2::uuid[]) AND i.ended_at IS NULL AND i.declined_at IS NULL
-      ORDER BY (i.account_id=d.filed_by) DESC,i.invited_at,u.name`, [scope.institution, rows.map(row => row.id)]);
+      ORDER BY (i.account_id=d.filed_by) DESC,i.invited_at,name`, [scope.institution, rows.map(row => row.id)]);
     for (const row of rows) if (row.access === "reviewer") await audit(client, scope, row.id, "ip.disclosure_read", row.revision);
     return rows.map(row => {
       const inventors = people.filter(p => p.disclosure_id === row.id).map(p => ({ account_id: p.account_id, name: p.name, filer: p.filer, accepted: p.accepted }));
@@ -94,7 +95,7 @@ const unavailable = () => new WorkflowError("This disclosure action is unavailab
 const stale = () => new WorkflowError("This disclosure changed since you opened it. Refresh and try again.");
 
 async function inventorRows(client: PoolClient, scope: Scope, disclosure: string, filer: string) {
-  return (await client.query<Inventor>(`SELECT i.account_id,u.name,i.account_id=$3 AS filer,i.accepted_at IS NOT NULL AS accepted
+  return (await client.query<Inventor>(`SELECT i.account_id,${studentName("$1", "u.id", "u.name")} AS name,i.account_id=$3 AS filer,i.accepted_at IS NOT NULL AS accepted
     FROM ip_inventor i JOIN "user" u ON u.id=i.account_id
     WHERE i.institution_id=$1 AND i.disclosure_id=$2 AND i.ended_at IS NULL AND i.declined_at IS NULL`, [scope.institution, disclosure, filer])).rows;
 }

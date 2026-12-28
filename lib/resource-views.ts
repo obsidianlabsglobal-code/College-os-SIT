@@ -1,6 +1,7 @@
 import { clubAccess, lockClubActor } from "./clubverse";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 type Booking = {id:string; event_id:string; resource_id:string; name:string; state:string; reason:string|null;
   revision:number; starts:Date; ends:Date; own:boolean};
@@ -54,10 +55,10 @@ export async function resourceQueue(scope:Scope, page:number) {
   if (scope.role !== "admin") return {bookings,timezone:institution.timezone,admin:null};
   const [resources,people,grants] = await Promise.all([
     db.query<Resource>("SELECT * FROM campus_resource WHERE institution_id=$1 ORDER BY name,id LIMIT 100",[scope.institution]),
-    db.query<{id:string;name:string}>(`SELECT u.id,u.name FROM "user" u WHERE EXISTS
+    db.query<{id:string;name:string}>(`SELECT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM "user" u WHERE EXISTS
       (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=u.id
-       AND m.role IN ('student','faculty','admin') AND m.ended_at IS NULL) ORDER BY u.name,u.id LIMIT 200`,[scope.institution]),
-    db.query<{id:string;person:string;name:string;ends_at:Date}>(`SELECT g.id,u.name AS person,r.name,g.ends_at
+       AND m.role IN ('student','faculty','admin') AND m.ended_at IS NULL) ORDER BY name,u.id LIMIT 200`,[scope.institution]),
+    db.query<{id:string;person:string;name:string;ends_at:Date}>(`SELECT g.id,${studentName("$1", "u.id", "u.name")} AS person,r.name,g.ends_at
       FROM resource_custodian g JOIN campus_resource r ON (r.institution_id,r.id)=(g.institution_id,g.resource_id)
       JOIN "user" u ON u.id=g.account_id WHERE g.institution_id=$1 AND g.revoked_at IS NULL
       AND g.ends_at>clock_timestamp() ORDER BY g.ends_at,g.id LIMIT 100`,[scope.institution]),

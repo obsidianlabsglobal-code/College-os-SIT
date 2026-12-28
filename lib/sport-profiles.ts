@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SP-002: a current student controls their sporting profile. They choose the audience (their team-mates and coach, or
 // everyone currently at their college), whether their position appears, and which of their officially verified results
@@ -57,7 +58,7 @@ export async function sportProfiles(scope: Scope): Promise<SportProfile[]> {
         AND (st.coach_id=$2 AND $3 IN ('faculty','hod')
           OR ($3='student' AND EXISTS (SELECT 1 FROM team_player vp WHERE (vp.institution_id,vp.team_id)=(pp.institution_id,pp.team_id) AND vp.student_id=$2 AND vp.state='selected'))))`;
   const own = `($3='student' AND p.student_id=$2)`;
-  return (await db.query<SportProfile>(`SELECT p.student_id,u.name,p.sport,
+  return (await db.query<SportProfile>(`SELECT p.student_id,${studentName("$1", "u.id", "u.name")} AS name,p.sport,
       CASE WHEN ${own} OR p.show_position THEN p.position END AS position,
       ${own} AND p.visible OR NOT ${own} AS visible,
       CASE WHEN ${own} THEN p.audience END AS audience,CASE WHEN ${own} THEN p.show_position END AS show_position,
@@ -72,7 +73,7 @@ export async function sportProfiles(scope: Scope): Promise<SportProfile[]> {
     WHERE p.institution_id=$1 AND (${own} OR (p.visible AND (p.audience='college' OR ${teammate})))
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=p.student_id AND m.role='student' AND m.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
-    ORDER BY u.name,p.student_id`, [scope.institution, scope.account, scope.role])).rows;
+    ORDER BY name,p.student_id`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 /** The caller's verified appearances they may choose to show on their profile. */

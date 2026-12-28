@@ -326,7 +326,7 @@ export function placeStudent(scope: Scope, raw: unknown) {
       JOIN campus_resource cr ON (cr.institution_id,cr.id)=(r.institution_id,r.room_id) WHERE r.institution_id=$1 AND r.plan_id=$2 AND r.room_id=$3`, [...at, input.room]);
     const number = room ? seatNumber(room.seats_per_row, input) : 0;
     if (!room || input.row > room.rows_count || input.seat > room.seats_per_row || room.unusable.includes(number)) throw new WorkflowError("That seat is not in use. Choose another.");
-    const { rows: seats } = await client.query<SeatRow & { name: string; easy_ok: boolean | null }>(`SELECT s.*,u.name FROM exam_seat s JOIN "user" u ON u.id=s.student_id WHERE s.institution_id=$1 AND s.plan_id=$2
+    const { rows: seats } = await client.query<SeatRow & { name: string; easy_ok: boolean | null }>(`SELECT s.*,${studentName("$1", "u.id", "u.name")} AS name FROM exam_seat s JOIN "user" u ON u.id=s.student_id WHERE s.institution_id=$1 AND s.plan_id=$2
       AND (s.student_id=$3 OR (s.room_id,s.row_no,s.seat_no)=($4,$5,$6))`, [...at, input.student, input.room, input.row, input.seat]);
     const mine = seats.find(s => s.student_id === input.student), other = seats.find(s => s.student_id !== input.student);
     if (other?.fixed) throw new WorkflowError("Another student was put in that seat by hand. Let that seat change first.");

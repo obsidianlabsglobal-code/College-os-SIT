@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { mentoringLink } from "./mentor-discovery";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // CR-013: a student shares one saved résumé revision with a current mentor for review. The mentor sees only that copy,
 // only while the mentoring link is current and the request is open, and leaves one comment the student then reads.
@@ -36,7 +37,7 @@ export type ReviewRequest = { id: string; student: string; revision: number; bod
 /** Open requests addressed to this faculty member by students they currently mentor. */
 export async function resumeReviewQueue(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<ReviewRequest>(`SELECT r.id,u.name AS student,r.revision,r.body,r.requested_at FROM resume_review r JOIN "user" u ON u.id=r.student_id
+  return (await db.query<ReviewRequest>(`SELECT r.id,${studentName("$1", "u.id", "u.name")} AS student,r.revision,r.body,r.requested_at FROM resume_review r JOIN "user" u ON u.id=r.student_id
     WHERE r.institution_id=$1 AND r.reviewer_id=$2 AND r.reviewed_at IS NULL AND r.withdrawn_at IS NULL AND ${mentoringLink("$2", "r.student_id")}
       AND EXISTS (SELECT 1 FROM membership s WHERE s.institution_id=$1 AND s.account_id=r.student_id AND s.role='student' AND s.ended_at IS NULL)
     ORDER BY r.requested_at,r.id LIMIT 50`, [scope.institution, scope.account])).rows;

@@ -5,6 +5,7 @@ import { clubAccess } from "./clubverse";
 import { clubView } from "./club-views";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-017: campus-wide and club discussions, and student reports of posts (here or in a course discussion) for moderation.
 // Campus: current students, teachers and the office post; the office moderates. Club: active members post; current club
@@ -131,7 +132,7 @@ export async function communityDiscussion(scope: Scope, club: string | null) {
   }
   const { rows } = await db.query<CommunityPost>(`
     SELECT d.id,d.thread_id,CASE WHEN d.hidden_at IS NULL OR $4 THEN d.title END AS title,CASE WHEN d.hidden_at IS NULL OR $4 THEN d.body END AS body,
-      u.name AS author,d.author_role,d.author_id=$2 AS mine,d.created_at,d.hidden_at IS NOT NULL AS hidden,CASE WHEN $4 THEN d.hidden_reason END AS hidden_reason,
+      ${studentName("$1", "u.id", "u.name")} AS author,d.author_role,d.author_id=$2 AS mine,d.created_at,d.hidden_at IS NOT NULL AS hidden,CASE WHEN $4 THEN d.hidden_reason END AS hidden_reason,
       EXISTS (SELECT 1 FROM discussion_report r WHERE r.institution_id=d.institution_id AND r.community_post_id=d.id AND r.reporter_id=$2 AND r.outcome IS NULL) AS reported
     FROM community_discussion d JOIN "user" u ON u.id=d.author_id
     WHERE d.institution_id=$1 AND d.club_id IS NOT DISTINCT FROM $3::uuid ORDER BY d.created_at DESC,d.id LIMIT 500`,
@@ -149,7 +150,7 @@ export async function moderationQueue(scope: Scope) {
   if (scope.role !== "faculty" && scope.role !== "admin" && scope.role !== "student") return [];
   return (await db.query<DiscussionReport>(`SELECT r.id,
       coalesce('Course: '||c.name,'Club: '||p.name,'Campus discussion') AS place,coalesce(r.course_post_id,r.community_post_id) AS post_id,
-      coalesce(cd.title,cm.title) AS title,coalesce(cd.body,cm.body) AS body,au.name AS author,r.reason,ru.name AS reporter,r.created_at,
+      coalesce(cd.title,cm.title) AS title,coalesce(cd.body,cm.body) AS body,${studentName("$1", "au.id", "au.name")} AS author,r.reason,${studentName("$1", "ru.id", "ru.name")} AS reporter,r.created_at,
       CASE WHEN cd.id IS NOT NULL THEN '/courses/'||cd.offering_id||'/discussion' WHEN cm.club_id IS NOT NULL THEN '/discussions?club='||cm.club_id ELSE '/discussions' END AS link
     FROM discussion_report r JOIN "user" ru ON ru.id=r.reporter_id
     LEFT JOIN course_discussion cd ON (cd.institution_id,cd.id)=(r.institution_id,r.course_post_id)

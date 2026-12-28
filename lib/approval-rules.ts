@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-016: general delegation rules for administrative approvals. An approver lends one named kind of decision to one named
 // person for a period: the principal lends policy decisions to a department head or faculty member; a department head
@@ -82,7 +83,7 @@ export async function approvalRules(scope: Scope): Promise<ApprovalRule[]> {
           AND h.department_id=r.department_id AND h.ended_at IS NULL)))
     ORDER BY (r.revoked_at IS NULL AND clock_timestamp() < r.expires_at) DESC,r.expires_at DESC LIMIT 100`, [scope.institution, scope.account, scope.role]);
   if (!rows.length) return [];
-  const { rows: decisions } = await db.query<DelegatedDecision & { rule_id: string }>(`SELECT x.rule_id,coalesce(p.title,c.name||' · '||s.name,ss.name||' · '||su.name,pr.item,'Removed item') AS subject,
+  const { rows: decisions } = await db.query<DelegatedDecision & { rule_id: string }>(`SELECT x.rule_id,coalesce(p.title,c.name||' · '||s.name,ss.name||' · '||${studentName("$1", "su.id", "su.name")},pr.item,'Removed item') AS subject,
       x.revision,x.decision,x.reason,x.decided_at
     FROM delegated_decision x LEFT JOIN policy p ON (p.institution_id,p.id)=(x.institution_id,x.subject_id)
     LEFT JOIN offering o ON (o.institution_id,o.id)=(x.institution_id,x.subject_id) LEFT JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -170,7 +171,7 @@ export async function delegatedQueue(scope: Scope): Promise<QueueItem[]> {
         AND NOT EXISTS (SELECT 1 FROM roster t WHERE t.institution_id=$1 AND t.offering_id=o.id AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL)
         AND EXISTS (SELECT 1 FROM approval_rule r WHERE r.institution_id=$1 AND r.delegate_id=$2 AND r.kind='course_plan' AND r.department_id=c.department_id AND ${live})
       ORDER BY c.name,s.name LIMIT 50`, [scope.institution, scope.account, scope.role]),
-    db.query<QueueItem>(`SELECT 'scholarship' AS kind,'[]'::json AS choices,a.id AS subject,0 AS revision,ss.name||' · '||st.name AS title,
+    db.query<QueueItem>(`SELECT 'scholarship' AS kind,'[]'::json AS choices,a.id AS subject,0 AS revision,ss.name||' · '||${studentName("$1", "st.id", "st.name")} AS title,
         (CASE WHEN a.eligible THEN 'Meets every check on the college record. ' ELSE 'Does not meet every check on the college record. ' END)||'Statement: '||left(a.statement,300)
           ||coalesce(' Office note: '||a.route_note,'') AS detail,coalesce(rb.name,'') AS by
       FROM scholarship_application a JOIN scholarship_scheme ss ON (ss.institution_id,ss.id)=(a.institution_id,a.scheme_id) JOIN "user" st ON st.id=a.student_id

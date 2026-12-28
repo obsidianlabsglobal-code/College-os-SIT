@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { readProfile } from "./student-life";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-005: volunteering (db/290). The office publishes a service activity and names a current teacher as coordinator, or a
 // current lead or officer (a student) or a lead, officer or advisor (a teacher) of an active club publishes one for that club
@@ -36,7 +37,7 @@ export type Entry = { id: string; activity_id: string; activity: string; student
   summary: string; state: "submitted" | "verified" | "declined"; review_note: string | null; reviewer: string | null };
 export type ManagedActivity = Activity & { pending: number; verified_hours: number; entries: Entry[] };
 
-const entryColumns = `c.id,c.activity_id,a.title AS activity,s.name AS student,c.student_id=$2 AS mine,to_char(c.served_on,'DD Mon YYYY') AS served_on,
+const entryColumns = `c.id,c.activity_id,a.title AS activity,${studentName("c.institution_id", "s.id", "s.name")} AS student,c.student_id=$2 AS mine,to_char(c.served_on,'DD Mon YYYY') AS served_on,
   c.hours::float8 AS hours,c.summary,c.state,c.review_note,r.name AS reviewer`;
 const entryJoins = `FROM service_contribution c JOIN service_activity a ON (a.institution_id,a.id)=(c.institution_id,c.activity_id)
   JOIN "user" s ON s.id=c.student_id LEFT JOIN "user" r ON r.id=c.reviewed_by`;

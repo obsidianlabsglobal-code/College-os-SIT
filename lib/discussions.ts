@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SL-017: course discussions. Anyone on the course's active roster (students and teachers) starts threads and
 // replies; a teacher on the course hides posts with a reason. Hidden text stays visible to teachers only.
@@ -70,7 +71,7 @@ export async function courseDiscussion(scope: Scope, offering: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return null;
   const { rows } = await db.query<DiscussionPost>(`
     SELECT d.id,d.thread_id,CASE WHEN d.hidden_at IS NULL OR $3='faculty' THEN d.title END AS title,CASE WHEN d.hidden_at IS NULL OR $3='faculty' THEN d.body END AS body,
-      u.name AS author,d.author_role,d.author_id=$2 AS mine,d.created_at,d.hidden_at IS NOT NULL AS hidden,
+      ${studentName("$1", "u.id", "u.name")} AS author,d.author_role,d.author_id=$2 AS mine,d.created_at,d.hidden_at IS NOT NULL AS hidden,
       CASE WHEN $3='faculty' THEN d.hidden_reason END AS hidden_reason
     FROM course_discussion d JOIN "user" u ON u.id=d.author_id
     WHERE d.institution_id=$1 AND d.offering_id=$4

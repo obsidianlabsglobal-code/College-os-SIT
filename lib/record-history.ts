@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { actionLabel } from "./labels";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // OP-016: one history reader for operational records, over audit metadata (who did what, when; never the record's content).
 // Each kind declares who may read a record's history and which audit entities and actions belong to it. Students see their own
@@ -51,7 +52,7 @@ export async function recordHistories(scope: Scope, kind: HistoryKind, ids: stri
   if (!spec || !wanted.length) return out;
   const actionFilter = spec.actions.map((_, n) => "e.action LIKE $" + (n + 5)).join(" OR ");
   const { rows } = await db.query<{ record: string; action: string; actor: string | null; at: Date }>(`SELECT rec.id AS record,e.action,e.occurred_at AS at,
-      CASE WHEN $3<>'student' OR e.actor_id=$2 THEN u.name END AS actor
+      CASE WHEN $3<>'student' OR e.actor_id=$2 THEN ${studentName("$1", "u.id", "u.name")} END AS actor
     FROM ${spec.table} rec
     JOIN audit_event e ON e.institution_id=rec.institution_id AND e.entity_id=ANY(${spec.entities}) AND (${actionFilter})
     JOIN "user" u ON u.id=e.actor_id
