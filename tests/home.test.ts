@@ -23,6 +23,7 @@ import { consentNeeded, NOTICE } from "../lib/consent";
 import { unreadNotices } from "../lib/connected";
 import { walkthroughDue } from "../lib/guide";
 import { changeTransportCatalog } from "../lib/transport/catalog";
+import { retireService } from "../lib/transport/retire-service";
 import { myWork } from "../lib/work";
 
 // Every role's home against PostgreSQL, in a fictional college of its own: what the main card and the lines say, that they equal the pages
@@ -299,7 +300,7 @@ test("a student who joins today is not told that work closed before they came is
 });
 
 test("the bus stands on home all day, from the college's list or from a chosen route stop, and then says the next day", async () => {
-  const desk = who("bus"), bus = randomUUID(), stop = randomUUID(), line = async () => (await studentHome(who("asha"), tz))!.bus;
+  const desk = who("bus"), bus = randomUUID(), stop = randomUUID(), second = randomUUID(), line = async () => (await studentHome(who("asha"), tz))!.bus;
   const soon = new Date(Date.now() + 2 * 3_600_000), gone = new Date(Date.now() - 2 * 3_600_000), wall = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
   assert.equal(await line(), null, "no stop, no line");
   try {
@@ -335,10 +336,25 @@ test("the bus stands on home all day, from the college's list or from a chosen r
     assert.equal(route5.what, "Bus from Cedar Gate");
     assert.match(route5.when, /, 7:25 AM$/);
     assert.deepEqual([facts.value, facts.detail], ["Cedar Gate, 7:25 AM", "Fictional route 5, planned time"]);
+    // The office retires the only weekly service. A trip that is already made still runs and is still said; cancelled with it, no bus is promised,
+    // also not from the time on the college's list.
+    const { rows: [weekly] } = await q("SELECT id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2 AND active", [i, route]), at = `${new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(leaves)} 07:20+05:30`;
+    await q(`INSERT INTO transport_trip (institution_id,schedule_id,route_id,revision,vehicle_id,service_on,scheduled_departure_at,mode,state,created_by)
+      VALUES ($1,$2,$3,1,$4,$5::date,$6,'live','scheduled',$7)`, [i, weekly.id, route, vehicle, at.slice(0, 10), at, desk.account]);
+    await retireService(desk, { schedule: weekly.id, trips: "keep" });
+    assert.equal((await line())!.when, route5.when, "the trip already made");
+    await q("UPDATE transport_trip SET state='cancelled',ended_at=now() WHERE institution_id=$1 AND schedule_id=$2", [i, weekly.id]);
+    assert.equal((await line())!.when, "No time set yet");
+    await q("INSERT INTO transport_bus (institution_id,id,code,area,route_id) VALUES ($1,$2,'F2','Fictional area',$3)", [i, second, route]);
+    await q("INSERT INTO transport_bus_stop (institution_id,id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,$2,1,'Fern Square','07:30')", [i, second]);
+    await q("INSERT INTO transport_bus_rider (institution_id,bus_id,stop_id,name,kind,account_id,source) VALUES ($1,$2,$2,'Fictional asha','student',$3,'self')", [i, second, who("asha").account]);
+    assert.deepEqual(await line(), { what: "Bus from Fern Square", when: "No time set yet", href: listed.href });
+    await q("UPDATE transport_trip SET state='scheduled',ended_at=NULL WHERE institution_id=$1 AND schedule_id=$2", [i, weekly.id]);
+    assert.match((await line())!.when, /, 7:30 AM$/);
     assert.equal(await riderStop(who("left")), null, "a student who left");
     assert.equal(await riderStop(who("asha", "student", elsewhere)), null, "another college");
   } finally {
-    for (const table of ["transport_choice", "transport_bus_rider", "transport_bus_stop", "transport_bus", "calendar_entry"]) await q(`DELETE FROM ${table} WHERE institution_id=$1`, [i]);
+    for (const table of ["transport_choice", "transport_bus_rider", "transport_bus_stop", "transport_bus", "calendar_entry", "transport_trip"]) await q(`DELETE FROM ${table} WHERE institution_id=$1`, [i]);
   }
 });
 

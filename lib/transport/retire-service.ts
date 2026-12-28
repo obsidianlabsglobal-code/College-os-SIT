@@ -51,6 +51,10 @@ export async function retireService(s: Scope, raw: unknown): Promise<{ cancelled
 /** The service was added back: the trips cancelled with it and still to come are planned again, before they move to the new time and bus.
  * The caller holds the route. Returns the phone messages to wake after the commit. */
 export async function bringBackTrips(c: PoolClient, s: Scope, schedule: string): Promise<string[]> {
+  // A day that became a holiday meanwhile keeps its trip cancelled, now because of the holiday: taking the holiday back makes the trip again.
+  await c.query(`UPDATE transport_trip t SET holiday_entry_id=h.id,retired_with_service=false FROM transport_schedule o, transport_schedule n, calendar_entry h
+    WHERE n.institution_id=$1 AND n.id=$2 AND o.institution_id=$1 AND o.service_id=n.service_id AND NOT o.active AND t.institution_id=$1 AND t.schedule_id=o.id AND t.state='cancelled'
+      AND t.retired_with_service AND t.service_on>=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date AND h.institution_id=$1 AND h.id=(SELECT x.id FROM public.transport_holiday($1,t.service_on) x)`, [s.institution, schedule]);
   const { rows } = await c.query<Trip>(`UPDATE transport_trip t SET state='scheduled',ended_at=NULL,retired_with_service=false FROM transport_schedule o, transport_schedule n
     WHERE n.institution_id=$1 AND n.id=$2 AND o.institution_id=$1 AND o.service_id=n.service_id AND NOT o.active AND t.institution_id=$1 AND t.schedule_id=o.id AND t.revision=n.revision
       AND t.state='cancelled' AND t.retired_with_service AND t.started_at IS NULL AND (t.service_on+n.departure) AT TIME ZONE 'Asia/Kolkata'>clock_timestamp()
