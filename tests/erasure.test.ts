@@ -153,7 +153,7 @@ test("a made-up student with a record in every table: nothing of theirs is left 
       for (const line of list.filter(l => l.how === "delete")) assert.ok(done[`${line.part}|delete`] > 0 && done[`${line.part}|delete`] <= Number(line.n) && done[`${line.part}|delete`] >= Number(line.n) * .85, `${line.part}: ${done[`${line.part}|delete`]} of ${line.n}`);
     });
     for (const word of [secret, name, email, phone]) assert.deepEqual(await tablesWith(client, word), [], `${word === secret ? "their words" : word === name ? "their name" : word === email ? "their email" : "their phone"} is in no table`);
-    assert.deepEqual(await leftOf(client, person), await stays(client), "their account is named only where a row stays");
+    assert.deepEqual((await leftOf(client, person)).sort(), (await stays(client)).sort(), "their account is named only where a row stays");
     assert.deepEqual(await tablesWith(client, one("outsider").account), untouched);
     const { rows: [account] } = await client.query('SELECT name,image,email LIKE \'deleted-%@deleted.invalid\' AS gone FROM "user" WHERE id=$1', [person]);
     assert.deepEqual(account, { name: "Deleted person", image: null, gone: true });

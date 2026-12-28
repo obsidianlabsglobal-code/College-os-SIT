@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { sent } from "./support/sent";
 
 async function open(page: Page, alias: "student" | "principal" | "admin") {
   await page.context().clearCookies();
@@ -58,8 +59,7 @@ test("a fee is approved, reconciled from an imported file and shown to its stude
     const pending = decisions.getByRole("article", { name: `${feeName} · Asha Sen` });
     await pending.locator("select[name=decision]").selectOption("approve");
     await pending.locator("input[name=reason]").fill("Matches the fictional lab fee schedule.");
-    await pending.getByRole("button", { name: "Record decision", exact: true }).click();
-    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await sent(page, () => pending.getByRole("button", { name: "Record decision", exact: true }).click());
     await page.reload();
     await expect(decisions.getByRole("article", { name: `${feeName} · Asha Sen` })).toHaveCount(0);
 
@@ -103,8 +103,7 @@ test("a fee is approved, reconciled from an imported file and shown to its stude
     invoices = page.getByRole("region", { name: "Invoices" });
     let invoice = invoices.getByRole("article", { name: `${vendor} · INV-${tag}` });
     await invoice.locator("input[name=note]").first().fill("Within the fictional exam budget.");
-    await invoice.getByRole("button", { name: "Approve", exact: true }).click();
-    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await sent(page, () => invoice.getByRole("button", { name: "Approve", exact: true }).click());
     await page.reload();
     await expect(invoice.getByText("Approved for payment")).toBeVisible();
     await noOverflow(page, "principal finance", width => info.outputPath(`finance-principal-${width}.png`));
@@ -115,16 +114,14 @@ test("a fee is approved, reconciled from an imported file and shown to its stude
     await invoice.getByText("Mark paid", { exact: true }).first().click();
     await invoice.locator("input[name=payment]").fill(`NEFT-${tag}`);
     await invoice.locator("input[name=paidOn]").fill("2026-11-10");
-    await invoice.getByRole("button", { name: "Mark paid", exact: true }).click();
-    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await sent(page, () => invoice.getByRole("button", { name: "Mark paid", exact: true }).click());
     await page.reload();
     await expect(invoice.getByText("Marked paid", { exact: true }).first()).toBeVisible();
     await invoice.getByText("Reconcile with the statement", { exact: true }).click();
     await invoice.locator("input[name=statement]").fill(`STMT-${tag}`);
     await invoice.locator("input[name=payment]").fill(`NEFT-${tag}`);
     await invoice.locator("input[name=amount]").fill("1200");
-    await invoice.getByRole("button", { name: "Reconcile", exact: true }).click();
-    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await sent(page, () => invoice.getByRole("button", { name: "Reconcile", exact: true }).click());
     await page.reload();
     await expect(invoice.getByText("Reconciled", { exact: true })).toBeVisible();
   } finally {

@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { sent } from "./support/sent";
 
 async function open(page: Page, alias: "faculty" | "hod" | "principal" | "admin") {
   await page.goto("/login");
@@ -75,8 +76,7 @@ test("a grant application goes from draft to an awarded decision", async ({ brow
     item = panel.getByRole("article", { name: title });
     await item.getByLabel("Amount awarded in whole rupees").fill("120000");
     await item.getByLabel("Funder’s reference or letter").first().fill("Fictional letter " + tag);
-    await item.getByRole("button", { name: "Record award" }).click();
-    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await sent(page, () => item.getByRole("button", { name: "Record award" }).click());
     await page.reload();
     await expect(item.getByText("Awarded by the funder")).toBeVisible();
     await expect(item.getByText(/Awarded ₹1,20,000/)).toBeVisible();

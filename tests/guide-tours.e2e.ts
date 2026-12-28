@@ -33,8 +33,10 @@ async function walk(page: Page, role: Role, width: number) {
     expect(total, "missing parts are left out of the count").toBeLessThanOrEqual(tours[role].length);
     const title = (await tour.getByRole("heading", { level: 2 }).textContent())!;
     expect(titles.has(title), `"${title}" is one of the ${role} steps`).toBe(true);
-    const target = page.locator("[data-guide-target]");
-    if (await target.count()) {
+    // A step without a part of its own lights nothing; the mark of the step before goes a moment after the words change.
+    const target = page.locator("[data-guide-target]"), lit = tours[role].some(step => step.title === title && (step.target || step.menu));
+    await expect(target).toHaveCount(lit ? 1 : 0);
+    if (lit) {
       expect(await target.evaluate(el => el.checkVisibility()), `${role} ${width}px: "${title}" lights something a person can see`).toBe(true);
       // The spotlight settles around the lit part once it has scrolled into view.
       await expect.poll(async () => {
@@ -47,7 +49,7 @@ async function walk(page: Page, role: Role, width: number) {
       return !!c && c.x >= 0 && c.y >= 0 && c.x + c.width <= width && c.y + c.height <= height;
     }, { message: `${role} ${width}px: the card for "${title}" is on the screen` }).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "no horizontal overflow").toBe(width);
-    if (!shot && await target.count()) {
+    if (!shot && lit) {
       // Let the spotlight finish moving (it eases between steps) before the evidence screenshot.
       let last = "";
       await expect.poll(async () => { const b = JSON.stringify(await page.locator(".guide-spotlight").boundingBox()); const still = b === last; last = b; return still; },

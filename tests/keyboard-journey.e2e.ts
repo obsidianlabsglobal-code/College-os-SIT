@@ -23,6 +23,7 @@ async function open(page: Page, person: string, path: string, role = person) {
 
 /** Presses Tab until this control has the focus, and looks at every stop. */
 async function tabTo(page: Page, target: Locator, most = 60) {
+  const passed: string[] = [];
   for (let n = 0; n < most; n++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
@@ -32,11 +33,12 @@ async function tabTo(page: Page, target: Locator, most = 60) {
       const ring = (x: CSSStyleDeclaration) => x.outlineStyle !== "none" && parseFloat(x.outlineWidth) > 0 || x.boxShadow !== "none";
       return { name: `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.innerText ?? "").trim().slice(0, 40)}"`, ring: ring(s) || ring(up), seen: r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight };
     });
-    expect(stop, "the focus left the page").not.toBeNull();
+    expect(stop, `the focus left the page after: ${passed.join(", ")}`).not.toBeNull();
+    passed.push(stop!.name);
     expect(stop, stop!.name).toMatchObject({ ring: true, seen: true });
     if (await target.evaluate(el => el === document.activeElement)) return;
   }
-  throw new Error(`Not reached with ${most} presses of Tab: ${target}`);
+  throw new Error(`Not reached with ${most} presses of Tab: ${target}. Passed: ${passed.join(", ")}`);
 }
 const send = (form: Locator) => form.locator("button:not([type=button])").last();
 
@@ -135,8 +137,8 @@ test("approvals: a waiting student let in", async ({ page }) => {
 test("bus: another stop chosen", async ({ page }) => {
   await open(page, "student", "/transport");
   const form = page.locator("#main form").filter({ has: page.locator("input[name=operation][value=change-my-bus]") }), group = page.locator("#main details").filter({ has: form }).first(), stop = form.locator("select[name=choice]");
-  // The page's frame stands before its bus list has come.
-  await expect(form).toBeAttached();
+  // The page's frame stands before its bus list has come, and the form's boxes take the focus once its scripts run.
+  await expect(form.locator("fieldset.form-fields").first()).toBeEnabled();
   if (await group.count() && !await group.evaluate((el: HTMLDetailsElement) => el.open)) {
     await tabTo(page, group.locator("summary").first());
     await page.keyboard.press("Enter");

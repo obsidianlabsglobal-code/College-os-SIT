@@ -3,7 +3,10 @@ import {expect, type Page} from "@playwright/test";
 /** Opens a page from the menu as a person does: straight from the everyday pages, or by opening its group first (in the side menu
  * on a laptop, in the More sheet on a phone). */
 export async function openWorkflow(page:Page, name:string | RegExp) {
-  await (await menuLink(page,name)).click();
+  const link = await menuLink(page,name), before = page.url(), to = new URL((await link.getAttribute("href"))!, before);
+  await link.click();
+  // Until the new page is there the old one still answers: a menu opened on it would close under the reader's hand.
+  await expect(page).toHaveURL(url => url.pathname === to.pathname && (url.href !== before || before === to.href));
 }
 
 /** The menu's link for a page, made visible: its group is opened when it sits in one. */

@@ -45,8 +45,10 @@ async function walk(page:Page,width:number,lang:"en"|"kn"){
     expect(titles.has(title),`"${title}" is a bus-phone step`).toBe(true);
     // SOS exists only during a trip, and the tour never shows then.
     await expect(page.locator(".driver-sos")).toHaveCount(0);
-    const target=page.locator("[data-guide-target]");
-    if(await target.count()){
+    // A step without a part of its own lights nothing; the mark of the step before goes a moment after the words change.
+    const target=page.locator("[data-guide-target]"),lit=driverPhoneTour.some(step=>step[lang].title===title&&step.target);
+    await expect(target).toHaveCount(lit?1:0);
+    if(lit){
       await expect.poll(async()=>{
         const [t,s]=[await target.boundingBox(),await page.locator(".guide-spotlight").boundingBox()];
         return !!t&&!!s&&s.x<=t.x+1&&s.y<=t.y+1&&s.x+s.width>=t.x+t.width-1&&s.y+s.height>=t.y+t.height-1;
@@ -59,7 +61,7 @@ async function walk(page:Page,width:number,lang:"en"|"kn"){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth),"no horizontal overflow").toBe(width);
     expect(await page.evaluate(()=>!!document.activeElement?.closest("dialog.guide-tour")),"focus stays in the tour").toBe(true);
     for(const button of await tour.getByRole("button").all()) expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
-    if(!shot&&await target.count()){
+    if(!shot&&lit){
       let last="";
       await expect.poll(async()=>{const b=JSON.stringify(await page.locator(".guide-spotlight").boundingBox());const still=b===last;last=b;return still;},
         {intervals:[300]}).toBe(true);

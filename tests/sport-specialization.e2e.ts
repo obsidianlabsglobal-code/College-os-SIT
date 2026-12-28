@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { heightOf } from "./support/size";
+import { sent } from "./support/sent";
 
 async function signIn(page: Page, person: string) {
   await page.context().clearCookies();
@@ -36,8 +37,7 @@ test("SL-002: a student sees their sports specialization with the matching teams
     await profile.getByLabel("My sport", { exact: true }).fill(sport.toLowerCase());
     await profile.getByLabel("Position or event", { exact: true }).fill("Chaser");
     await profile.getByLabel("Share my sporting profile").uncheck();
-    await profile.getByRole("button", { name: "Save sporting profile" }).click();
-    await page.waitForLoadState("networkidle");  // let the profile save before reloading
+    await sent(page, () => profile.getByRole("button", { name: "Save sporting profile" }).click());
 
     await page.reload();
     const mine = page.getByRole("region", { name: "My sports specialization" });
