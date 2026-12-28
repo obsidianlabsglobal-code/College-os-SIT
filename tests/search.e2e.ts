@@ -22,11 +22,11 @@ test("a student searches once across notices, college dates and opportunities", 
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student`);
-    await page.getByLabel("Search for").fill(`circular ${tag}`);
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    const hit = page.getByRole("article", { name: `Circular ${tag}` });
-    await expect(hit).toContainText("Notice");
-    const result = hit.getByRole("link", { name: `Circular ${tag}` });
+    const field = page.getByRole("main").getByRole("textbox", { name: "Ask or search in your own words" });
+    await field.fill(`circular ${tag}`);
+    await page.getByRole("main").getByRole("button", { name: "Find", exact: true }).click();
+    const result = page.getByRole("group", { name: "Notice", exact: true }).getByRole("link", { name: `Circular ${tag}` });
+    await expect(result).toContainText("Notice");
     const href = (await result.getAttribute("href"))!;
     expect(href).toMatch(/\/notices\?.*#notice-/);
     await result.click();
@@ -41,21 +41,14 @@ test("a student searches once across notices, college dates and opportunities", 
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-    // The header bar on any page: "/" focuses it; a typo still finds the circular; results are grouped by type.
-    await page.goto(`/timetable?institution=${f.institution}&role=student`);
-    const bar = page.getByRole("searchbox", { name: "Search College OS" });
-    await expect(bar).toBeVisible();
-    await expect(async () => { await page.keyboard.press("/"); await expect(bar).toBeFocused({ timeout: 500 }); }).toPass(); // after hydration
-    await bar.fill(`circulr ${tag}`);
-    await bar.press("Enter");
-    await expect(page.getByRole("region", { name: "Notice" }).getByRole("link", { name: `Circular ${tag}` })).toBeVisible();
+    // A typo still finds the circular; results are grouped by type. The box that opens from any page is tested in tests/ask.e2e.ts.
+    await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(`circulr ${tag}`)}`);
+    await expect(page.getByRole("group", { name: "Notice", exact: true }).getByRole("link", { name: `Circular ${tag}` })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: testInfo.outputPath("search-390.png"), fullPage: true });
     await page.setViewportSize({ width: 1366, height: 768 });
-    await expect(async () => { await page.keyboard.press("/"); await expect(page.getByRole("searchbox", { name: "Search College OS" })).toBeFocused({ timeout: 500 }); }).toPass();
-    await page.getByRole("searchbox", { name: "Search College OS" }).fill("atendence");
-    await page.getByRole("searchbox", { name: "Search College OS" }).press("Enter");
-    await expect(page.getByRole("region", { name: "Go to" }).getByRole("link", { name: "My attendance" })).toBeVisible();
+    await page.goto(`/search?institution=${f.institution}&role=student&q=atendence`);
+    await expect(page.getByRole("region", { name: "Pages" }).getByRole("link", { name: "My attendance" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
     await page.screenshot({ path: testInfo.outputPath("search-1366.png"), fullPage: true });
   } finally {
@@ -83,14 +76,14 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(routeLabel)}`, { waitUntil: "networkidle" });
-    const match = page.getByRole("region", { name: "Bus route", exact: true }).getByRole("link", { name: routeLabel, exact: true });
+    const match = page.getByRole("group", { name: "Bus route", exact: true }).getByRole("link", { name: routeLabel, exact: true });
     await expect(match).toHaveAttribute("href", new RegExp(`#route-${route}$`));
     await match.click();
     await expect(page).toHaveURL(new RegExp(`#route-${route}$`));
     await expect(page.locator(":target").getByRole("heading", { name: routeLabel, exact: true })).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath(`transport-route-search-${width}.png`), fullPage: true });
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(stopLabel)}`, { waitUntil: "networkidle" });
-    const stop = page.getByRole("region", { name: "Bus stop", exact: true }).getByRole("link", { name: stopLabel, exact: true });
+    const stop = page.getByRole("group", { name: "Bus stop", exact: true }).getByRole("link", { name: stopLabel, exact: true });
     await expect(stop).toHaveAttribute("href", new RegExp(`#stop-${route}-${first.stop_id}$`));
     await stop.click();
     await expect(page).toHaveURL(new RegExp(`#stop-${route}-${first.stop_id}$`));
@@ -125,7 +118,7 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     for (const [kind, name, anchor] of [["Bus route", title, `route-${route}`], ["Bus stop", stopLabel, `stop-${route}-${first.stop_id}`]] as const) {
       await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(name)}`, { waitUntil: "networkidle" });
-      const hit = page.getByRole("region", { name: kind, exact: true }).getByRole("link", { name, exact: true });
+      const hit = page.getByRole("group", { name: kind, exact: true }).getByRole("link", { name, exact: true });
       await expect(hit).toHaveAttribute("href", new RegExp(`/transport\\?.*#${anchor}$`));
       await hit.click();
       await expect(page).toHaveURL(new RegExp(`/transport\\?.*#${anchor}$`));

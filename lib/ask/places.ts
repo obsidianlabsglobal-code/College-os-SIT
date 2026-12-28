@@ -12,7 +12,7 @@ const staff: Role[] = ["faculty", "hod", "admin", "principal"], college: Role[] 
 
 export const pages: Place[] = [
   { key: "page:/", path: "/", label: "Today", hint: "Your day at a glance", roles: everyone, when: ["TODAY", "WHAT? HOW? WORK TODAY"] },
-  { key: "page:/timetable", path: "/timetable", label: "Timetable", hint: "Classes, times and rooms", roles: ["student", "faculty", "hod", "admin"], when: ["TIMETABLE MY? SHOW? CLASS?", "SCHEDULE MY? SHOW? CLASS?", "TODAY CLASS MY? SHOW?", "CLASS ALL?", "ADD TIMETABLE", "CHANGE CLASS ROOM?", "CHANGE ROOM", "CHANGE TIMETABLE"] },
+  { key: "page:/timetable", path: "/timetable", label: "Timetable", hint: "Classes, times and rooms", roles: college, when: ["TIMETABLE MY? SHOW? CLASS?", "SCHEDULE MY? SHOW? CLASS?", "TODAY CLASS MY? SHOW?", "CLASS ALL?", "ADD TIMETABLE", "CHANGE CLASS ROOM?", "CHANGE ROOM", "CHANGE TIMETABLE"] },
   { key: "page:/attendance", path: "/timetable#attendance", label: "My attendance", hint: "Your attendance in each subject", roles: ["student"], when: ["ATTENDANCE MY? SHOW?"] },
   { key: "page:/academics", path: "/academics", label: "My academics", hint: "Attendance, marks, work and exams for each subject", roles: ["student"], when: ["ATTENDANCE MARKS COURSE? WISE?", "COURSE MY? ALL?", "COURSE ATTENDANCE WISE?"] },
   { key: "page:/marks", path: "/marks", label: "Internal marks", hint: "IA and CIE marks, subject by subject", roles: ["student", "faculty", "hod"], when: ["IA MARKS? MY? SHOW? WHERE? ENTER? STUDENT?", "MARKS MY? SHOW?", "ENTER MARKS IA? STUDENT?", "UPLOAD MARKS IA?", "SEND MARKS IA?", "APPROVE MARKS IA?"] },
@@ -32,7 +32,7 @@ export const pages: Place[] = [
   { key: "page:/learning", path: "/learning", label: "My learning", hint: "Goals, notes and study plan", roles: ["student"], when: ["LEARNING MY?", "REVISION"] },
   { key: "page:/groups", path: "/groups", label: "Study groups", hint: "Study with classmates", roles: ["student"], when: ["GROUP JOIN? MY?"] },
   { key: "page:/catalog", path: "/catalog", label: "Course catalog", hint: "All courses in the college", roles: college, free: true, when: ["SYLLABUS COURSE?", "COURSE ALL"] },
-  { key: "page:/outcomes", path: "/outcomes", label: "Outcomes", hint: "What each course should teach", roles: staff, when: ["OUTCOMES COURSE?"] },
+  { key: "page:/outcomes", path: "/outcomes", label: "Outcomes", hint: "What each course should teach", roles: college, when: ["OUTCOMES COURSE?"] },
   { key: "page:/certificates", path: "/certificates", label: "Certificates", hint: "Certificates and their status", roles: ["student", "admin"], when: ["CERTIFICATE MY? SHOW? ALL?", "CERTIFICATE ADD", "BONAFIDE STATUS", "CERTIFICATE STATUS"] },
   { key: "page:/certificates", path: "/certificates", label: "Certificates", hint: "Prepare, check and issue certificates", roles: ["admin"], when: ["BONAFIDE CERTIFICATE? BORROWED?", "CERTIFICATE BORROWED"] },
   { key: "page:/clubverse", path: "/clubverse", label: "CLUBVERSE", hint: "Clubs and campus groups", roles: ["student", "faculty", "admin"], when: ["CLUB JOIN? MY? ALL?", "CLUB EVENT"] },
