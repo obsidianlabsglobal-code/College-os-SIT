@@ -149,6 +149,21 @@ test("teacher: the class that waits for attendance is the main thing, until it i
   }, noClasses);
 });
 
+test("teacher: a class another teacher covers is not their class now or next; it is the covering teacher's", async () => {
+  await during(async () => {
+    const covered = await lesson(id.signals, -30, 30), leave = randomUUID();
+    await lesson(id.maths, 3000, 3060);
+    await q(`INSERT INTO staff_leave (institution_id,id,account_id,department_id,kind,starts_on,ends_on,reason,needs_principal,state,requested_by,hod_by,hod_at)
+      VALUES ($1,$2,$3,$4,'Casual',current_date-1,current_date+1,'Fictional',false,'approved',$3,$5,now())`, [i, leave, who("riya").account, id.department, who("dev").account]);
+    await q("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [i, who("dev").account]);
+    await q("INSERT INTO class_substitution (institution_id,session_id,leave_id,substitute_id,assigned_by) VALUES ($1,$2,$3,$4,$4)", [i, covered, leave, who("dev").account]);
+  }, async () => {
+    const away = (await teacherHome(who("riya"), tz))!, cover = (await teacherHome(who("dev", "faculty"), tz))!;
+    assert.deepEqual([away.main.eyebrow, away.main.title, away.items], ["Next class", "Fictional Maths, EEE A", []]);
+    assert.deepEqual([cover.main.eyebrow, cover.main.title, cover.main.action!.label], ["Class now", "Fictional Signals, EEE A", "Take attendance"]);
+  }, ["DELETE FROM class_substitution WHERE institution_id=$1", "DELETE FROM staff_leave WHERE institution_id=$1", "DELETE FROM membership WHERE institution_id=$1 AND role='faculty' AND account_id LIKE 'home-dev-%'", ...noClasses]);
+});
+
 test("leaders: what waits comes first, several of one kind are one line, and unmarked classes equal the department page", async () => {
   const quiet = (await leaderHome(who("dev")))!;
   assert.deepEqual([quiet.main.eyebrow, quiet.items.map(x => x.key)], ["First today", []], "the timetable still has to be published");

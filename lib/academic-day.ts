@@ -84,9 +84,14 @@ const teachersOwn = (when:string,first="") => `s.id=ANY(ARRAY((SELECT x.id FROM 
       WHERE mr.institution_id=$1 AND mr.account_id=$2 AND mr.role='faculty' AND mr.ended_at IS NULL ${first})
     UNION ALL SELECT cs.session_id FROM class_substitution cs WHERE cs.institution_id=$1 AND cs.substitute_id=$2 AND cs.ended_at IS NULL)) AND`;
 
+/** SQL: another teacher takes this class during an approved leave, so it is not this teacher's own next class. */
+const takenOver = (s:string) => `EXISTS (SELECT 1 FROM class_substitution ts JOIN staff_leave tl ON (tl.institution_id,tl.id)=(ts.institution_id,ts.leave_id) AND tl.state='approved'
+  WHERE (ts.institution_id,ts.session_id)=(${s}.institution_id,${s}.id) AND ts.ended_at IS NULL AND ts.substitute_id<>$2)`;
+
 export async function nextClass(scope:Scope) {
   return (await db.query<Session>(`${sessionSelect}
-    WHERE s.institution_id=$1 AND ${scope.role==="faculty" ? teachersOwn("x.state='published' AND upper(x.slot)>now()","ORDER BY lower(x.slot) LIMIT 20") : ""} ${readable} AND s.state='published' AND upper(s.slot)>now()
+    WHERE s.institution_id=$1 AND ${scope.role==="faculty" ? teachersOwn(`x.state='published' AND upper(x.slot)>now() AND NOT ${takenOver("x")}`,"ORDER BY lower(x.slot) LIMIT 20") : ""} ${readable} AND s.state='published' AND upper(s.slot)>now()
+      AND NOT ($3='faculty' AND ${takenOver("s")})
     -- Same start time across classes: the caller's own (or covered) class first, then by class name, so it reads EEE A before EEE B.
     ORDER BY lower(s.slot),(s.faculty_id=$2 OR cover.id=$2) DESC,sec.name,lb.name NULLS FIRST,s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
