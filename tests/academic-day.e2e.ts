@@ -18,7 +18,6 @@ async function signIn(page:Page,person:string) {
 }
 
 test("admin publishes a timetable and faculty posts a corrected attendance record",async ({page},testInfo)=>{
-  test.setTimeout(150_000); // one journey of six sign-ins and some thirty pages
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url || !["127.0.0.1","localhost"].includes(new URL(url).hostname)) throw Error("Local test database required.");
   const room = randomUUID(), assignment = randomUUID();
@@ -26,8 +25,9 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
   const db = new Client({connectionString:url});
   await db.connect();
   await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus')",[f.institution,room,roomName]);
+  // Due soonest: Today lists only the first few things, and other tests leave work that is due later.
   await db.query(`INSERT INTO assignment (institution_id,id,offering_id,title,description,deadline,max_marks,published_at)
-    VALUES ($1,$2,$3,'Signals lab worksheet','Fictional test record',now()+interval '4 days',10,now()-interval '1 hour')`, [f.institution,assignment,f.offering]);
+    VALUES ($1,$2,$3,'Signals lab worksheet','Fictional test record',now()+interval '2 hours',10,now()-interval '1 hour')`, [f.institution,assignment,f.offering]);
   await db.end();
   try {
     const octet = parseInt(room.slice(0,2),16);

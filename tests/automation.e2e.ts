@@ -42,6 +42,8 @@ test("a published assignment reaches the student inbox through the worker, and a
   const item = inbox.getByRole("listitem").filter({ hasText: title });
   await expect(item.getByRole("link", { name: new RegExp(`^New assignment: ${title}`) })).toHaveAttribute("href", new RegExp(`/assignments/${id}`));
   await item.getByRole("button", { name: "Mark read" }).click();
+  // "Saving…" already takes the button's words away; the line says Read once it is stored, and only then is the page opened again.
+  await expect(item.getByText(/· Read$/)).toBeVisible();
   await expect(item.getByRole("button", { name: "Mark read" })).toHaveCount(0);
   await page.reload();
   await expect(inbox.getByRole("listitem").filter({ hasText: title })).toContainText("Read");
