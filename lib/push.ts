@@ -211,7 +211,7 @@ const quietNow = `(p.kind='reminder' AND ${night("p.institution_id")} OR p.kind=
          WHERE qi.id=p.institution_id AND c.now::time>='06:00' AND c.now::time<'22:00'
            AND lower(qs.slot) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
 /** An alert about a class or work that no longer helps: the class has started, was changed once more or is not this student's any more; the work
- * was handed in, is past its deadline or was taken back. False for every other kind. */
+ * was handed in, is past its deadline or was taken back; the notice was withdrawn (its first words stand in the alert). False for every other kind. */
 const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us WHERE (us.institution_id,us.id)=(p.institution_id,p.session_id)
          AND us.state IN ('published','cancelled') AND lower(us.slot)>clock_timestamp()
          AND us.revision=p.session_revision+${handedOverSince("us", "p.session_revision")} AND ${batchVisible("us", "p.account_id")}
@@ -219,7 +219,8 @@ const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us 
        OR p.kind='reminder' AND NOT EXISTS (SELECT 1 FROM assignment ua JOIN roster ur ON (ur.institution_id,ur.offering_id,ur.account_id)=(ua.institution_id,ua.offering_id,p.account_id)
            AND ur.role='student' AND ur.ended_at IS NULL
          WHERE (ua.institution_id,ua.id)=(p.institution_id,p.assignment_id) AND ua.published_at IS NOT NULL AND ua.deadline>clock_timestamp()
-           AND NOT EXISTS (SELECT 1 FROM submission uw WHERE (uw.institution_id,uw.assignment_id,uw.student_id)=(ua.institution_id,ua.id,p.account_id))))`;
+           AND NOT EXISTS (SELECT 1 FROM submission uw WHERE (uw.institution_id,uw.assignment_id,uw.student_id)=(ua.institution_id,ua.id,p.account_id)))
+       OR p.kind='notice' AND EXISTS (SELECT 1 FROM notice un WHERE un.institution_id=p.institution_id AND un.id::text=substring(p.url from '#notice-(.+)$') AND un.published_at IS NULL))`;
 /** What a worker pass on free hosting holds at night, and what it never sends (lib/cron-worker.ts says why). */
 export const nightHeldKinds = ["notice", ...reminderKinds] as const satisfies readonly PushKind[];
 export const neverHostedKinds = ["safety", "transport"] as const satisfies readonly PushKind[];

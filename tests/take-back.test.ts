@@ -7,8 +7,10 @@ import { Pool } from "pg";
 import { WorkflowError } from "../lib/assignments";
 import { assignCase, cases, openCase, takeBackLetter } from "../lib/cases";
 import { assignRequest, createRequest, draftNotice, markNoticesRead, noticeFile, noticePage, notices, publishNotice, requests, takeBackRequest, withdrawNotice } from "../lib/connected";
+import { parts } from "../lib/data-copy";
 import { db } from "../lib/db";
 import { recordHistories } from "../lib/record-history";
+import { workflowFlow } from "../lib/reporting";
 import { decideLeave, leaveQueue, myLeave, requestLeave, takeBackLeave } from "../lib/staff-leave";
 import { decideJoinRequests, sectionRequests, undoApproval } from "../lib/student-admission";
 import { onlyFor, STALE } from "../lib/workflow-error";
@@ -93,6 +95,20 @@ test("a student takes back a request and a letter until the office takes them up
   await rejects(() => takeBackLetter(student, { case: grievance }), stale);
 });
 
+test("what was taken back is not counted as declined by the office, and the person's own copy says who ended it", async () => {
+  const student = one("student"), today = new Date(), span = (days: number) => new Date(+today + days * 86400000).toISOString().slice(0, 10);
+  const figures = async () => (await workflowFlow(one("admin"), { from: span(-2), to: span(2) })).filter(r => r.workflow === "request" || r.workflow === "letter").map(r => [r.workflow, r.submitted, r.declined, r.resubmitted]);
+  const before = await figures();
+  await takeBackRequest(student, await createRequest(student, `Second thoughts ${tag}`));
+  await takeBackLetter(student, { case: await openCase(student, { kind: "letter", title: "Leave request", body: `Second thoughts ${tag}` }) });
+  assert.deepEqual(await figures(), before);
+  const leave = await requestLeave(one("faculty"), { kind: "Casual leave", from: "2099-05-04", to: "2099-05-04", halfDay: false, reason: `Copy ${tag}` });
+  await takeBackLeave(one("faculty"), { leave });
+  const states = async (who: Scope, title: string, words: string) => (await db.query<Record<string, unknown>>(parts.find(p => p.title === title)!.sql, [who.institution, who.account])).rows.filter(r => Object.values(r).includes(words)).map(r => r.State);
+  assert.deepEqual([await states(student, "Requests to the office", `Second thoughts ${tag}`), await states(student, "Cases you opened", `Second thoughts ${tag}`), await states(one("faculty"), "Leave you asked for", `Copy ${tag}`)],
+    [["taken back"], ["taken back"], ["taken back"]]);
+});
+
 test("an author withdraws a notice: readers see that, nobody else does, its file closes and the words stay with the author", async () => {
   const teacher = one("faculty"), student = one("student"), title = `Room change ${tag}`;
   const id = await draftNotice(teacher, title, "Meet in the old hall.", f.offering, { files: [{ filename: "map.txt", mime: "text/plain", bytes: Buffer.from("Fictional map") }] }, { publish: true });
@@ -150,6 +166,27 @@ test("an approver undoes their own approval within minutes, before the student u
   await owner.query("UPDATE signup_request SET decided_at=now()-interval '11 minutes' WHERE id=$1", [a.request]);
   await rejects(() => undoApproval(teacher, { request: a.request }), /no longer be undone/);
   assert.equal((await access(a.person)).posts, 1);
+});
+
+test("undoing the approval of somebody who studied here before gives their record back its USN, semester and phone", async () => {
+  const person = `${randomUUID()}-u`, request = randomUUID(), before = { usn: `4OL${tag}1`.toUpperCase(), semester: 7, phone: "+919900000001" };
+  joiners.push(person);
+  await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,'Earlier Student',$2,true)`, [person, `${person}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role,ended_at) VALUES ($1,$2,'student',now()-interval '300 days')", [i, person]);
+  await owner.query("INSERT INTO person_detail (institution_id,account_id,usn,semester,phone) VALUES ($1,$2,$3,$4,$5)", [i, person, before.usn, before.semester, before.phone]);
+  await owner.query("INSERT INTO signup_request (institution_id,id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,'Earlier Student',$4,3,$5,$6)", [i, request, person, before.usn, f.section, f.term]);
+  const detail = async () => (await owner.query("SELECT usn,semester,phone FROM person_detail WHERE account_id=$1", [person])).rows[0];
+  const teacher = one("faculty");
+  await decideJoinRequests(teacher, { requests: [request], decision: "approved" });
+  assert.deepEqual(await detail(), { usn: before.usn, semester: 3, phone: null });
+  await undoApproval(teacher, { request });
+  assert.deepEqual(await detail(), before);
+  assert.equal((await owner.query("SELECT details_before FROM signup_request WHERE id=$1", [request])).rows[0].details_before, null, "kept only while it can be undone");
+  // A correction made after the approval is not overwritten.
+  await decideJoinRequests(teacher, { requests: [request], decision: "approved" });
+  await owner.query("UPDATE person_detail SET usn=$2 WHERE account_id=$1", [person, `4OL${tag}2`.toUpperCase()]);
+  await undoApproval(teacher, { request });
+  assert.equal((await detail()).usn, `4OL${tag}2`.toUpperCase());
 });
 
 test("a refusal names who can do the step", () => {

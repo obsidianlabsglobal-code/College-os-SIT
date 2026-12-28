@@ -34,8 +34,9 @@ export async function applyTeachingCalendar(client: PoolClient, scope: Scope, te
       AND NOT EXISTS (SELECT 1 FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))`;
   const removed = await client.query(`DELETE FROM class_session WHERE institution_id=$1 AND id IN (SELECT id FROM (${hit}) h WHERE h.state='draft' AND h.reason IS NOT NULL)`,
     [scope.institution, term, section]);
+  // s.state is looked at again on the row itself: a teacher may be saving its attendance now, and then it is held and stays.
   const { rows } = await client.query<{ id: string; revision: number }>(`UPDATE class_session s SET state='cancelled',change_reason=h.reason,revision=s.revision+1
-    FROM (${hit}) h WHERE s.institution_id=$1 AND s.id=h.id AND h.state='published' AND h.reason IS NOT NULL RETURNING s.id,s.revision`, [scope.institution, term, section]);
+    FROM (${hit}) h WHERE s.institution_id=$1 AND s.id=h.id AND s.state='published' AND h.state='published' AND h.reason IS NOT NULL RETURNING s.id,s.revision`, [scope.institution, term, section]);
   // Its own action, not class.cancelled: a holiday must not send one cancellation alert per class.
   for (const row of rows) await audit(client, scope, row.id, "class.calendar_cancelled", row.revision);
   return { cancelled: rows.length, removed: removed.rowCount ?? 0, ids: rows.map(row => row.id) };
