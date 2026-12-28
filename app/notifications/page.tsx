@@ -6,7 +6,7 @@ import { planningAction } from "../actions/planning";
 import { notificationLink } from "../experience/inbox";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { inAppOnlyKinds, preferences, rolePhoneKinds } from "../../lib/preferences";
-import { inAppHistory, roleKinds } from "../../lib/automation";
+import { alertsRightAway, inAppHistory, roleKinds } from "../../lib/automation";
 import { phoneHistory, type PhoneDelivery } from "../../lib/push";
 import { formats, type Formats } from "../../lib/locale-format";
 
@@ -35,7 +35,9 @@ function phoneStatus(m: PhoneDelivery, f: Formats): Pick<Entry, "status" | "atte
 export default async function Notifications({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [saved, inApp, phone, places] = await Promise.all([preferences(current), inAppHistory(current), phoneHistory(current), workspaces(user.id)]);
+  const [saved, inApp, phone, places, quick] = await Promise.all([preferences(current), inAppHistory(current), phoneHistory(current), workspaces(user.id), alertsRightAway(current.institution)]);
+  // Reminders are written at night. Where alerts go out through the day they reach phones after 7 AM, so the phone switch does something again.
+  const inAppOnly = quick ? [] : inAppOnlyKinds;
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const f = formats(saved.locale, timezone);
   const query = workspaceQuery(current);
@@ -54,7 +56,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       <ActionForm action={planningAction} context={current} operation="subscriptions-save" label="Save notification choices">
         {appKinds.map(kind => <fieldset key={kind}><legend>{kindLabel[kind] ?? kind}</legend>
           <label><input type="checkbox" name="in_app" value={kind} defaultChecked={!saved.muted_kinds.includes(kind)} /> In the app</label>
-          {inAppOnlyKinds.includes(kind) ? <><p className="meta">In the app only. These reminders are prepared at night, when NEXUS does not wake phones.</p>
+          {inAppOnly.includes(kind) ? <><p className="meta">In the app only. These reminders are prepared at night, when NEXUS does not wake phones.</p>
             {!saved.muted_push_kinds.includes(kind) && <input type="hidden" name="phone" value={kind} />}</>
             : phoneKinds.includes(kind) ? <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
             : <p className="meta">Not sent to phones</p>}
@@ -64,7 +66,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
           <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
         </fieldset>)}
       </ActionForm>
-      {phoneKinds.some(kind => !inAppOnlyKinds.includes(kind)) && <p className="meta">Phone alerts also need this phone turned on under <Link href={`/settings?${query}#phone-alerts`}>Settings</Link>{current.role === "student" ? ", and bus alerts turned on in Transport" : ""}.</p>}
+      {phoneKinds.some(kind => !inAppOnly.includes(kind)) && <p className="meta">Phone alerts also need this phone turned on under <Link href={`/settings?${query}#phone-alerts`}>Settings</Link>{current.role === "student" ? ", and bus alerts turned on in Transport" : ""}.</p>}
     </section>
     <section className="panel stack delivery-history" aria-labelledby="history-title">
       <h2 id="history-title">Delivery history</h2>

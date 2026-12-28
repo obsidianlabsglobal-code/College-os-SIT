@@ -6,7 +6,8 @@ import { batchVisible } from "./lab-batches";
 import { noticeAudience } from "./connected";
 import { handedOverSince } from "./class-revision";
 import { decidesCorrection } from "./corrections";
-import { currentPushStatus } from "./push";
+import { currentPushStatus, nightHeldKinds } from "./push";
+import { heldCase, quickWindow } from "./quick-alerts-sql";
 import { notSuspendedSql } from "./suspension-sql";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
@@ -46,6 +47,9 @@ async function sportDecision(client: PoolClient, job: Job, state: string, title:
      JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.student_id=e.subject_id AND p.state=$5
      WHERE e.id=$3 AND t.institution_id=$1 AND t.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id, title, state]);
 }
+/** The kind of request in an alert, with a space after it; a general one is just a "request". The office's names (app/requests). */
+const requestKind = (q: string) => `coalesce(CASE ${q}.category WHEN 'enrollment_letter' THEN 'enrollment letter ' WHEN 'examinations' THEN 'examinations '
+  WHEN 'fees' THEN 'fees ' WHEN 'library' THEN 'library ' WHEN 'transport' THEN 'transport ' END,'')`;
 /** The student who asked is told in the app that their request is resolved or declined. The title names the kind of request,
  * never the outcome text; they read that on their request. No e-mail, text or phone alert. */
 async function requestClosed(client: PoolClient, job: Job, status: "resolved" | "declined"): Promise<Result> {
@@ -53,8 +57,7 @@ async function requestClosed(client: PoolClient, job: Job, status: "resolved" | 
   if (!live.rowCount) return { skip: "state_changed" };
   return notify(client,
     `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
-     SELECT q.institution_id,q.student_id,$3::bigint,'request',q.id,'Your '||coalesce(CASE q.category WHEN 'enrollment_letter' THEN 'enrollment letter '
-       WHEN 'examinations' THEN 'examinations ' WHEN 'fees' THEN 'fees ' WHEN 'library' THEN 'library ' WHEN 'transport' THEN 'transport ' END,'')||'request has been '||q.status
+     SELECT q.institution_id,q.student_id,$3::bigint,'request',q.id,'Your '||${requestKind("q")}||'request has been '||q.status
      FROM service_request q JOIN membership m ON m.institution_id=q.institution_id AND m.account_id=q.student_id AND m.role='student' AND m.ended_at IS NULL
      WHERE q.institution_id=$1 AND q.id=$2 AND ${notSuspendedSql("m.institution_id", "m.account_id")} ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
 }
@@ -64,10 +67,11 @@ const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.ins
     AND ${noticeAudience("n", "m.account_id", "m.role", false)}`;
 // A job that waited longer than this (the hosted pass runs once a day and used to do ten) is dropped, not announced late: the news is on
 // its own page, and nobody should get weeks of it in one morning. Alerts about work still waiting for someone (a request to review, a
-// correction to decide, a case to handle) have no limit: each checks that it is still open, and an old one matters more.
+// correction to decide, a case to handle) have no limit: each checks that it is still open, and an old one matters more. Nor has a moved meeting: however long ago it was
+// moved, people need the new time while it is still ahead, and the handler drops it once it is over.
 const freshDays: Record<string, number> = { "attendance-summary-prepare": 3, "notice-published-notify": 7, "grade-published-notify": 7, "request-resolved-notify": 7,
   "request-declined-notify": 7, "attendance-correction-decided": 7, "case-closed-notify": 7, "sport-selected-notify": 7, "sport-declined-notify": 7,
-  "sport-announcement-notify": 7, "meeting-moved-notify": 7 };
+  "sport-announcement-notify": 7 };
 const tooOld = (job: Job) => Date.now() - job.occurred_at.getTime() > (freshDays[job.rule_key] ?? Infinity) * 86_400_000;
 const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>> = {
   /** One inbox item per member of the audience, and, when this server has phone alert keys, a phone wake-up for members who
@@ -98,7 +102,10 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT a.institution_id,r.account_id,$3,'assignment',a.id,left('New assignment: '||a.title||' · due '||${when("a.deadline")},300)
        FROM assignment a JOIN institution i ON i.id=a.institution_id JOIN offering o ON o.institution_id=a.institution_id AND o.id=a.offering_id ${students}
-       WHERE a.institution_id=$1 AND a.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+       WHERE a.institution_id=$1 AND a.id=$2
+         -- One alert, not two: whoever was just reminded of the deadline already knows about the work and when it is due.
+         AND NOT EXISTS (SELECT 1 FROM notification n WHERE n.institution_id=a.institution_id AND n.recipient_id=r.account_id AND n.entity_id=a.id AND n.kind='reminder')
+       ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
   async "assignment-deadline-reminder"(client, job) {
     const { rows: [a] } = await client.query<{ deadline: Date; published: boolean; now: Date }>(
@@ -114,6 +121,9 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        FROM assignment a JOIN institution i ON i.id=a.institution_id JOIN offering o ON o.institution_id=a.institution_id AND o.id=a.offering_id ${students}
        WHERE a.institution_id=$1 AND a.id=$2
          AND NOT EXISTS (SELECT 1 FROM submission s WHERE s.institution_id=a.institution_id AND s.assignment_id=a.id AND s.student_id=r.account_id)
+         -- "New assignment" names the deadline too. Told in the last 6 hours, a second alert about the same work says nothing new.
+         AND NOT EXISTS (SELECT 1 FROM notification n WHERE n.institution_id=a.institution_id AND n.recipient_id=r.account_id AND n.entity_id=a.id AND n.kind='assignment'
+           AND n.created_at>clock_timestamp()-interval '6 hours')
        ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
   async "grade-published-notify"(client, job) {
@@ -174,8 +184,9 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     if (!r.current) return { skip: "superseded" };
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
-       SELECT q.institution_id,q.assigned_to,$3::bigint,'request',q.id,'Enrollment-letter request assigned to you'
+       SELECT q.institution_id,q.assigned_to,$3::bigint,'request',q.id,upper(left(k.words,1))||substr(k.words,2)||' assigned to you'
        FROM service_request q JOIN membership m ON m.institution_id=q.institution_id AND m.account_id=q.assigned_to AND m.role='admin' AND m.ended_at IS NULL
+       CROSS JOIN LATERAL (SELECT ${requestKind("q")}||'request' AS words) k
        WHERE q.institution_id=$1 AND q.id=$2 ON CONFLICT DO NOTHING`,
       [job.institution_id, job.entity_id, job.event_id]);
   },
@@ -267,8 +278,9 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT m.institution_id,m.account_id,$3::bigint,CASE m.role WHEN 'admin' THEN 'followup' ELSE 'escalation' END,$2::uuid,
-         'Enrollment-letter request waiting more than 48 hours without review'
-       FROM membership m WHERE m.institution_id=$1 AND m.role IN ('admin','principal') AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
+         upper(left(k.words,1))||substr(k.words,2)||' waiting more than 48 hours without review'
+       FROM membership m JOIN service_request q ON q.institution_id=m.institution_id AND q.id=$2::uuid
+       CROSS JOIN LATERAL (SELECT ${requestKind("q")}||'request' AS words) k WHERE m.institution_id=$1 AND m.role IN ('admin','principal') AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
       [job.institution_id, job.entity_id, job.event_id]);
   },
   async "partnership-renewal-remind"(client, job) {
@@ -318,7 +330,12 @@ const category = (error: unknown) => {
 };
 const held = `EXISTS (SELECT 1 FROM automation_setting s WHERE s.institution_id=j.institution_id AND s.rule_key=j.rule_key AND s.state<>'active')`;
 
-/** Claim a bounded batch with a lease, then run each job in its own fenced transaction. */
+/** A job somebody may claim now: due, or claimed by a worker that died, and its rule not paused. */
+const runnableJob = `((j.status='queued' AND j.run_after<=clock_timestamp()) OR (j.status='running' AND j.lease_until<clock_timestamp())) AND NOT ${held}`;
+/** The part of that a quick pass takes (lib/quick-alerts.ts): recent, and nothing about a safety or transport report. */
+export const quickJob = `${runnableJob} AND ${quickWindow("j.institution_id", "j.run_after")} AND j.rule_key<>'safety-escalate' AND NOT (j.rule_key LIKE 'case-%'
+  AND EXISTS (SELECT 1 FROM audit_event qe WHERE qe.institution_id=j.institution_id AND qe.id=j.event_id AND ${heldCase("qe.institution_id", "qe.entity_id")}))`;
+
 /** AD-024: once per institution-local week, after Monday 08:00, record the previous full week's operations digest.
  * Idempotent: the period is the key, so every worker run after the boundary is a no-op until next week. */
 export async function deliverDigests() {
@@ -340,17 +357,26 @@ export async function deliverDigests() {
     ON CONFLICT DO NOTHING`)).rowCount ?? 0;
 }
 
-export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 } = {}) {
-  await db.query("INSERT INTO worker_heartbeat (worker,seen_at) VALUES ($1,clock_timestamp()) ON CONFLICT (worker) DO UPDATE SET seen_at=EXCLUDED.seen_at", [worker]);
-  await deliverDigests();
+/** Claim a bounded batch with a lease, then run each job in its own fenced transaction. A `quick` batch takes recent work only, writes no
+ * heartbeat (it is not a worker that keeps running) and hands back untouched what it has not started by `until`. */
+export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60, quick = false, until = Infinity } = {}) {
+  if (!quick) {
+    await db.query("INSERT INTO worker_heartbeat (worker,seen_at) VALUES ($1,clock_timestamp()) ON CONFLICT (worker) DO UPDATE SET seen_at=EXCLUDED.seen_at", [worker]);
+    await deliverDigests();
+  }
   const { rows: claimed } = await db.query<Job>(
-    `WITH next AS (SELECT j.id FROM job j WHERE ((j.status='queued' AND j.run_after<=clock_timestamp()) OR (j.status='running' AND j.lease_until<clock_timestamp()))
-       AND NOT ${held} ORDER BY j.run_after,j.id LIMIT $1 FOR UPDATE SKIP LOCKED)
+    `WITH next AS (SELECT j.id FROM job j WHERE ${quick ? quickJob : runnableJob} ORDER BY j.run_after,j.id LIMIT $1 FOR UPDATE SKIP LOCKED)
      UPDATE job j SET status='running',attempt=j.attempt+1,lease_token=gen_random_uuid(),lease_until=clock_timestamp()+make_interval(secs=>$2)
      FROM next, audit_event e WHERE j.id=next.id AND e.institution_id=j.institution_id AND e.id=j.event_id
      RETURNING j.id::text,j.institution_id,j.event_id::text,j.rule_key,j.attempt,j.lease_token,e.entity_id,e.revision,e.occurred_at`, [limit, leaseSeconds]);
   const summary = { succeeded: 0, skipped: 0, deferred: 0, held: 0, retried: 0, dead: 0, fenced: 0 };
+  // News first, reminders after: for work due soon the student gets "New assignment", which names the deadline, and not also the reminder.
+  claimed.sort((a, b) => Number(a.rule_key === "assignment-deadline-reminder") - Number(b.rule_key === "assignment-deadline-reminder") || Number(a.id) - Number(b.id));
   for (const job of claimed) {
+    if (Date.now() >= until) {
+      summary.held += (await db.query("UPDATE job SET status='queued',attempt=attempt-1,lease_until=NULL WHERE id=$1 AND lease_token=$2 AND status='running'", [job.id, job.lease_token])).rowCount ?? 0;
+      continue;
+    }
     try {
       const status = await transaction(async client => {
         const fence = await client.query(`SELECT ${held} AS held FROM job j WHERE id=$1 AND lease_token=$2 AND status='running' FOR UPDATE`, [job.id, job.lease_token]);
@@ -494,12 +520,34 @@ async function requireAdmin(client: PoolClient, current: Scope) {
 const operatorAudit = (client: PoolClient, current: Scope, action: string, ref: string) => client.query(
   "INSERT INTO audit_event (institution_id,actor_id,entity_id,action,ref) VALUES ($1,$2,$1,$3,$4)", [current.institution, current.account, action, ref]);
 
+/** True when a notice, a moved class and the like really are announced right after the change: switched on for the server and this college, this
+ * server has done it before, and nothing recent has been waiting for a quarter of an hour. Pages promise "within a minute" only then. */
+export async function alertsRightAway(institution: string) {
+  const { rows: [state] } = await db.query<{ quick: boolean }>(`SELECT q.enabled AND coalesce(c.quick_alerts,true) AND q.last_run_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM job j WHERE j.institution_id=$1 AND j.run_after<clock_timestamp()-interval '15 minutes' AND ${quickJob}) AS quick
+    FROM quick_alert_pass q LEFT JOIN channel_setting c ON c.institution_id=$1`, [institution]);
+  return state?.quick ?? false;
+}
+
+/** The office's switch for its own college. Off: alerts wait for the nightly run, as before. On again: only what comes due from now on is sent
+ * right away; what waited meanwhile still goes out at night. */
+export async function setQuickAlerts(current: Scope, on: boolean) {
+  await transaction(async client => {
+    await requireAdmin(client, current);
+    const { rowCount } = await client.query(`INSERT INTO channel_setting (institution_id,quick_alerts,quick_alerts_since,changed_by) VALUES ($1,$2,CASE WHEN $2 THEN clock_timestamp() END,$3)
+      ON CONFLICT (institution_id) DO UPDATE SET quick_alerts=EXCLUDED.quick_alerts,quick_alerts_since=EXCLUDED.quick_alerts_since,changed_by=EXCLUDED.changed_by,changed_at=clock_timestamp()
+      WHERE channel_setting.quick_alerts<>EXCLUDED.quick_alerts`, [current.institution, on, current.account]);
+    // The same choice twice, or from an old page, changes nothing and is not recorded twice.
+    if (rowCount) await operatorAudit(client, current, "channels.changed", `quick_alerts=${on ? "on" : "off"}`);
+  });
+}
+
 /** Automation Centre read model: rules, institution job health, global worker liveness and effort evidence. Admin and principal only. */
 export async function automationOverview(current: Scope) {
   if (current.role !== "admin" && current.role !== "principal") return null;
   const member = await db.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL", [current.institution, current.account, current.role]);
   if (!member.rowCount) return null;
-  const [rules, failures, health, workers, effort, active, schedules] = await Promise.all([
+  const [rules, failures, health, workers, effort, active, schedules, quick, alerts] = await Promise.all([
     db.query<{ key: string; title: string; event_type: string; authority: string; workflow: string; state: string;
       succeeded: number; skipped: number; waiting: number; scheduled: number; dead: number; cancelled: number; notified: number; last_run: Date | null }>(
       `SELECT r.key,r.title,r.event_type,r.authority,r.workflow,coalesce(s.state,'active') AS state,
@@ -527,9 +575,21 @@ export async function automationOverview(current: Scope) {
       "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY (status='running') DESC,run_after,id LIMIT 10", [current.institution]),
     db.query<{ key: string; title: string; every_minutes: number; next_run_at: Date; last_finished_at: Date | null; last_outcome: string | null; last_count: number | null }>(
       "SELECT key,title,(extract(epoch FROM every)/60)::int AS every_minutes,next_run_at,last_finished_at,last_outcome,last_count FROM worker_schedule ORDER BY key"),
+    alertsRightAway(current.institution),
+    // When people were last told something, and what is still to come: in the next minutes, with the nightly run, or on phones after 7 AM.
+    db.query<{ server_on: boolean; college_on: boolean; last_sent: Date | null; now_waiting: number; night_waiting: number; phones_waiting: number }>(
+      `SELECT q.enabled AS server_on,coalesce(c.quick_alerts,true) AS college_on,
+         (SELECT max(j.finished_at) FROM job j WHERE j.institution_id=$1 AND j.status='succeeded' AND (j.outcome->>'notified')::int>0) AS last_sent,
+         w.quick AS now_waiting,w.waiting-w.quick AS night_waiting,
+         (SELECT count(*) FROM push_message p WHERE p.institution_id=$1 AND p.phone_state IN ('waiting','failed') AND p.next_attempt_at IS NOT NULL
+           AND p.kind=ANY($2) AND p.created_at>clock_timestamp()-interval '18 hours')::int AS phones_waiting
+       FROM quick_alert_pass q LEFT JOIN channel_setting c ON c.institution_id=$1
+       CROSS JOIN LATERAL (SELECT count(*)::int AS waiting,(count(*) FILTER (WHERE ${quickJob}))::int AS quick FROM job j WHERE j.institution_id=$1 AND ${runnableJob}) w`,
+      [current.institution, nightHeldKinds]),
   ]);
   return { rules: rules.rows, failures: failures.rows, active: active.rows, schedules: schedules.rows, health: health.rows[0], workersLive: workers.rows[0].live,
-    workerSeenAt: workers.rows[0].seen_at, workerOnTimer: workers.rows[0].nightly, workerLive: workers.rows[0].live > 0, effort };
+    workerSeenAt: workers.rows[0].seen_at, workerOnTimer: workers.rows[0].nightly, workerLive: workers.rows[0].live > 0, effort,
+    alerts: { ...alerts.rows[0], quick } };
 }
 
 /** Reduction = 100 × (baseline − post) / baseline, per case, kept separate by evidence quality. Never mixes synthetic and measured. */

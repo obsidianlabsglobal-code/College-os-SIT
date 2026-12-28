@@ -63,10 +63,10 @@ export const rolePhoneKinds: Record<Scope["role"], readonly string[]> = {
   hod: borrowing, driver: borrowing,
 };
 
-/** Reminders written by the nightly pass, which never wakes a phone (21:00 to 07:00, lib/push.ts reminderKinds). With one pass a
- * day (docs/operation-nexus-ascension/SCHEDULED_WORK.md) they reach people in the app only, so the Notifications page says that
- * instead of offering a phone switch that does nothing. The saved phone choice is kept for a host that runs passes by day; empty
- * this list there. 'library_hold' is not one of them: the library desk's own action sends that alert at once. */
+/** Reminders written by the nightly pass, which never wakes a phone (21:00 to 07:00, lib/push.ts reminderKinds). Where alerts also go out
+ * after requests (lib/quick-alerts.ts) phones get them after 07:00. Where they do not, these reach people in the app only, and the
+ * Notifications page says that instead of offering a phone switch that does nothing. The saved phone choice is kept either way.
+ * 'library_hold' is not one of them: the library desk's own action sends that alert at once. */
 export const inAppOnlyKinds: readonly string[] = ["fee", "loan_due"] satisfies (typeof phoneKinds)[number][];
 
 const subscriptionInput = z.object({ in_app: z.array(z.enum(notificationKinds)).max(notificationKinds.length),

@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseConnection } from "./database-target";
 import { isDroppedConnectionError, isIdempotentRead, isTransientConnectError, poolSettings, withRetry, type DbEnv, type PoolSettings } from "./db-connect";
 import { Pool, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
+import { JOB_QUEUED, queuedWork } from "./queued-work";
 import { WorkflowError } from "./workflow-error";
 
 type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, done: (release?: Error | boolean) => void) => void;
@@ -10,6 +11,9 @@ type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, 
 // transaction()) comes from that pool instead. Only the hosted worker route sets it, to run a worker pass as the
 // least-privilege nexus_worker role inside a web process whose own pool is nexus_app.
 const routed = new AsyncLocalStorage<Pool>();
+
+// The request a connection is serving now. The message arrives outside that request's async context, so the context is kept here.
+const serving = new WeakMap<PoolClient, <T>(run: () => T) => T>();
 
 /**
  * A pg Pool whose new connections are retried with backoff when the server is starting (a scale-to-zero database),
@@ -29,6 +33,13 @@ export class NexusPool extends Pool {
     // A scale-to-zero server ends idle connections when it suspends (57P01). Without a listener, pg's idle-client error
     // would crash the process. Log the code only: never the message, which can name the host.
     this.on("error", error => console.error("Idle database connection closed", { code: (error as { code?: string }).code ?? "unknown" }));
+    this.on("connect", client => client.on("notice", notice => {
+      if ((notice as { code?: string }).code !== JOB_QUEUED) return;
+      const inRequest = serving.get(client), handler = queuedWork();
+      if (!inRequest || !handler) return;
+      serving.delete(client);  // once per use of the connection is enough
+      inRequest(() => handler.queued(this));
+    }));
   }
 
   override connect(): Promise<PoolClient>;
@@ -36,8 +47,14 @@ export class NexusPool extends Pool {
   override connect(callback?: ConnectCallback): Promise<PoolClient> | void {
     const target = routed.getStore();
     if (target && target !== this) return callback ? target.connect(callback) : target.connect();
+    // A worker pass is not a request: it runs with its queries routed to the worker's pool.
+    const handler = target ? undefined : queuedWork(), inRequest = handler && AsyncLocalStorage.snapshot();
+    handler?.used(this);
     const result = withRetry(() => super.connect(), {
       retries: this.settings.retries, baseMs: this.settings.retryBaseMs, maxMs: this.settings.retryMaxMs, retryable: isTransientConnectError,
+    }).then(client => {
+      if (inRequest) serving.set(client, inRequest); else serving.delete(client);
+      return client;
     });
     if (!callback) return result;
     result.then(client => callback(undefined, client, release => client.release(release)), error => callback(error, undefined, () => undefined));

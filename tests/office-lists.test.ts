@@ -108,7 +108,9 @@ test("PR-018: My work reads open requests and cases only, and every one of them"
 
 test("PR-011: the notices page and the principal's board do not promise an alert at once", () => {
   const page = readFileSync("app/notices/page.tsx", "utf8"), board = readFileSync("app/leadership/boards.tsx", "utf8");
-  assert.doesNotMatch(page, /is told in the app|tells the audience in the app|within a minute|straight away/);
+  assert.doesNotMatch(page, /is told in the app|tells the audience in the app|straight away/);
+  // "Within a minute" is said only where alerts really go out right after a change (alertsRightAway); everywhere else, up to a day.
+  for (const line of page.split("\n").filter(l => l.includes("within a minute"))) assert.match(line, /quick \?/);
   assert.match(page, /can take up to a day/);
   assert.doesNotMatch(board, /"Nothing has waited too long"/);
 });
