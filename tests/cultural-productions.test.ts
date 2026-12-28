@@ -81,8 +81,9 @@ test("a cultural club records a production with rehearsals and parts; students f
     await assert.rejects(recordProduction(who, show()), /unavailable/);
   assert.deepEqual((await productionsView(leadScope)).clubs.map(c => c.id), [club]);
   assert.deepEqual((await productionsView(dancerScope)).clubs, []);
-  const id = await recordProduction(leadScope, show());
-  await assert.rejects(recordProduction(officerScope, show()), /already recorded this production/);
+  const same = show();  // one time for both: the minute may change between two calls
+  const id = await recordProduction(leadScope, same);
+  await assert.rejects(recordProduction(officerScope, same), /already recorded this production/);
   assert.deepEqual(await actions(id), [["culture.production_recorded", null]]);
 
   // Rehearsals start ahead and end before the performance; parts have a kind, a unique name and places.
