@@ -117,7 +117,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Make and publish an assignment", steps: ["Open Full overview in the menu and fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
     { title: "Mark work and publish feedback", steps: ["Open Check work in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
     { title: "See your timetable", steps: ["Open Timetable in the menu.", "Switch between Day view and Week view.", "Open a class to see its room and students."] },
-    { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Tick the students who belong in your section.", "Choose Approve selected or Reject selected."] },
+    { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Check the name and USN, then choose Approve beside the student.", "Approved the wrong person? Choose Undo within 10 minutes."] },
     { title: "Notices and AURA", steps: ["Open Notices for college news.", "Open AURA in the menu to ask about your schedule or marking queue."] },
   ],
   hod: [
@@ -133,7 +133,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Handle requests", steps: ["Open Service requests in the menu, or tap the requests on Today.", "Open a request and choose Start review.", "Choose Record outcome when it is done."] },
     { title: "Set up courses and people", steps: ["Open College setup in the menu.", "Add departments, classes and staff roles there. Subjects and their teachers go on Class subjects.", "Use the roster import to add many teachers or students from a sheet."] },
     { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
-    { title: "Publish a notice", steps: ["Open Notices in the menu.", "Fill in Create notice and choose Post notice.", "To keep it back, tick Save as a draft instead and choose Publish notice later."] },
+    { title: "Publish a notice", steps: ["Open Notices in the menu.", "Choose Write a notice, say who should read it, and choose Post notice.", "Something wrong? Choose Withdraw notice on it. To keep a notice back, open More choices and tick Save as a draft."] },
     { title: "Check who changed what", steps: ["Open Audit log in the menu.", "Filter by area or date. It shows who acted and when, not the record itself."] },
     { title: "Help your staff", steps: ["Every person has Help in their menu with their own guide.", "Below you can read the guide for every role."] },
   ],

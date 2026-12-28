@@ -52,7 +52,13 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
       await openWorkflow(page, "Leave");
       await expect(page.getByRole("heading", { name: "Leave", level: 1 })).toBeVisible();
       const ask = page.getByRole("region", { name: "Ask for leave" });
-      await ask.getByLabel("Kind of leave").selectOption({ index: 1 });
+      // The usual kind is chosen already. Sending too early says what is missing beside the box and keeps the rest.
+      await expect(ask.getByLabel("Kind of leave")).toHaveValue("Casual leave");
+      await ask.getByRole("button", { name: "Tomorrow" }).click();
+      await expect(ask.getByLabel("First day", { exact: true })).not.toHaveValue("");
+      await ask.getByRole("button", { name: "Send request" }).click();
+      await expect(ask.getByText("Enter a reason.")).toBeVisible();
+      await expect(ask.getByLabel("Reason")).toBeFocused();
       await ask.getByLabel("First day", { exact: true }).fill(day);
       await ask.getByLabel("Reason").fill(`Family function ${tag}`);
       await ask.getByRole("button", { name: "Send request" }).click();
@@ -60,6 +66,13 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
       const mine = page.getByRole("region", { name: "Your leave" }).getByRole("listitem").filter({ hasText: `Family function ${tag}` });
       await expect(mine.getByText("Waiting for the department head")).toBeVisible();
       await expect(mine.getByText(`Leave class ${tag} A`)).toBeVisible();
+      await mine.getByRole("button", { name: "Take back" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Taken back." })).toBeVisible();
+      await expect(mine.getByText("Taken back")).toBeVisible();
+      await ask.getByLabel("First day", { exact: true }).fill(day);
+      await ask.getByLabel("Reason").fill(`Family function ${tag} again`);
+      await ask.getByRole("button", { name: "Send request" }).click();
+      await expect(page.getByRole("status").filter({ hasText: "Leave request sent" })).toBeVisible();
       await noOverflow(page, width);
       await page.screenshot({ path: `${evidence}/teacher-request-${width}.png`, fullPage: true });
 
@@ -101,7 +114,7 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
       await db.query(`DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE institution_id=$1 AND entity_id IN (${sessions}))`, [f.institution, offerings]);
       await db.query(`DELETE FROM audit_event WHERE institution_id=$1 AND entity_id IN (${sessions})`, [f.institution, offerings]);
       await db.query("DELETE FROM class_session WHERE institution_id=$1 AND offering_id=ANY($2::uuid[])", [f.institution, offerings]);
-      await db.query("DELETE FROM staff_leave WHERE institution_id=$1 AND reason=$2", [f.institution, `Family function ${tag}`]);
+      await db.query("DELETE FROM staff_leave WHERE institution_id=$1 AND reason LIKE $2", [f.institution, `Family function ${tag}%`]);
       await db.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=ANY($2::uuid[])", [f.institution, offerings]);
       await db.query("DELETE FROM offering WHERE institution_id=$1 AND id=ANY($2::uuid[])", [f.institution, offerings]);
       await db.query("DELETE FROM section WHERE institution_id=$1 AND name LIKE $2", [f.institution, `Leave class ${tag}%`]);

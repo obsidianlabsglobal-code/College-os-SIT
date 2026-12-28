@@ -29,6 +29,7 @@ test("the office sends a closure notice to one building and only people with a c
     await page.getByLabel("Audience").selectOption({ label: `Only people using ${building}` });
     await page.getByLabel("Title").fill(`Water off ${tag}`);
     await page.getByLabel("Notice", { exact: true }).fill("No water on Friday morning.");
+    await page.getByText("More choices: files, an end date, a draft").click();
     await page.getByLabel("Kind").selectOption("operational");
     await page.getByLabel(/Save as a draft instead/).check();
   await page.getByRole("button", { name: "Post notice" }).click();
