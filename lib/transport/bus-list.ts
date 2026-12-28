@@ -393,16 +393,20 @@ type ListedStop = { id: string; label: string; time: string | null; route_id: st
 const busStopList = async (c: Pick<PoolClient, "query">, institution: string, bus: string) => (await c.query<ListedStop>(`
   SELECT id,label,to_char(pickup_time,'HH24:MI') AS time,route_id,route_stop_id FROM transport_bus_stop
   WHERE institution_id=$1 AND bus_id=$2 AND stop_order IS NOT NULL ORDER BY stop_order`, [institution, bus])).rows;
-/** Minutes after the first stop. A stop with no time, or a time earlier than the stop before it, takes the stop before's. */
-function stopOffsets(times: readonly (number | null)[]) {
+/** No two stops are further apart than this; a longer step past midnight is a time typed wrongly. */
+const LONGEST_GAP = 180;
+/** Minutes after the first stop. A stop with no time, or a time earlier than the stop before it, takes the stop before's. A bus that is
+ * still on the road at midnight goes on into the next day: 12:10 AM after 11:50 PM is 20 minutes later, not a typing mistake. */
+export function stopOffsets(times: readonly (number | null)[]) {
   const offsets: number[] = [];
   let untimed = 0, backwards = 0;
   for (const [n, t] of times.entries()) {
     const before = offsets[n - 1] ?? 0, first = times[0] ?? null;
     if (n === 0) offsets.push(0);
     else if (t === null || first === null) { untimed++; offsets.push(before); }
-    else if (t - first < before) { backwards++; offsets.push(before); }
-    else offsets.push(Math.min(1439, t - first));
+    else if (t - first >= before) offsets.push(Math.min(1439, t - first));
+    else if (t + 1440 - first - before <= LONGEST_GAP) offsets.push(t + 1440 - first);
+    else { backwards++; offsets.push(before); }
   }
   return { offsets, untimed, backwards };
 }

@@ -10,7 +10,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
-import { eveningShown, importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails,
+import { eveningShown, importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails, stopOffsets,
   type BusImportPreview, type BusTripPreview, type BusTripResult } from "../lib/transport/bus-list";
 import { changeTransportTrip } from "../lib/transport/trips";
 import { tripRiders } from "../lib/transport/bus-alerts";
@@ -82,15 +82,26 @@ async function fictional(name: string, role: "faculty" | "driver", phone?: strin
   return { institution: f.institution, account: id, role } as Scope;
 }
 const accountOf = async (alias: string) => (await owner.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail(alias)])).rows[0].id;
-/** "h:mm AM" in Asia/Kolkata, `minutes` from now. */
+const indiaMinute = () => { const at = new Date(Date.now() + 330 * 60_000); return at.getUTCHours() * 60 + at.getUTCMinutes(); };
+let leaves = 0;
+/** "h:mm AM" in India, `minutes` from now. The first bus (20) leaves today at any hour, because only a trip still to come today is made:
+ * near midnight it leaves sooner, and its later stops are after midnight. */
 function clockIn(minutes: number) {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .formatToParts(new Date(Date.now() + minutes * 60_000));
-  const h = Number(parts.find(p => p.type === "hour")!.value), m = Number(parts.find(p => p.type === "minute")!.value);
+  const at = (leaves + minutes - 20) % 1440, h = Math.floor(at / 60), m = at % 60;
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
+test("a bus still on the road at midnight goes on into the next day; a time typed too early takes the one before", () => {
+  const at = (h: number, m: number) => h * 60 + m;
+  assert.deepEqual(stopOffsets([at(23, 40), at(23, 55), at(0, 5), null, at(0, 30)]), { offsets: [0, 15, 25, 25, 50], untimed: 1, backwards: 0 });
+  assert.deepEqual(stopOffsets([at(7, 30), at(7, 50), at(7, 40), at(8, 0)]), { offsets: [0, 20, 20, 30], untimed: 0, backwards: 1 });
+  assert.deepEqual(stopOffsets([at(23, 50), at(7, 0)]), { offsets: [0, 0], untimed: 0, backwards: 1 }, "seven hours to the next stop is a typing mistake");
+});
+
 test("bus-list buses get ready for trips, run live with unplaced stops, and learn stop places from phones", async () => {
+  // In the very last minute of the day nothing is still to come: this waits for the new day.
+  while (indiaMinute() === 1439) await new Promise(done => setTimeout(done, 1_000));
+  leaves = Math.min(indiaMinute() + 20, 1439);
   office = await grantFakeTransportOffice(owner);
   process.env.NEXUS_TRANSPORT_LIVE_ENABLED = "true";
   const i = f.institution;
