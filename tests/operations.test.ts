@@ -52,7 +52,7 @@ test("requests have one accountable owner; others cannot act until reassigned", 
   assert.ok(!(await requests(admin, "mine")).some(r => r.id === id));
   assert.ok(!(await requests(admin, "unassigned")).some(r => r.id === id));
   await assert.rejects(advanceRequest(admin, id, "in_progress"), /assigned to someone else/);
-  const assigned = (n: { entity_id: string; title: string }) => n.entity_id === id && n.title === "Enrollment-letter request assigned to you";
+  const assigned = (n: { entity_id: string; title: string }) => n.entity_id === id && n.title === "Enrollment letter request assigned to you";
   const inbox = await eventually(() => notifications(colleague), items => items.some(assigned));
   assert.equal(inbox.filter(assigned).length, 1);
   await assignRequest(colleague, id, admin.account);

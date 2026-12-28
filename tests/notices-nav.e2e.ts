@@ -2,10 +2,7 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
-import { routeDatabase } from "../lib/db";
-import { runJobs } from "../lib/automation";
 
 // Live pilot: the principal posts to one class, the class is told in the app (unread badge on Notices), opening Notices reads
 // it and the principal sees the reach count; each role's phone dock holds at most four places plus More.
@@ -27,11 +24,6 @@ async function shots(page: Page, name: string) {
     await page.screenshot({ path: `${evidence}/${name}-${width}.png`, fullPage: true, style: "nextjs-portal { visibility: hidden !important; }" });
   }
 }
-/** The background worker is not part of the test server: run its automation pass once, as the worker role. */
-async function workerPass() {
-  const worker = new Pool({ connectionString: process.env.WORKER_DATABASE_URL });
-  try { await routeDatabase(worker, () => runJobs({ worker: "notices-nav-e2e", limit: 200 })); } finally { await worker.end(); }
-}
 const dockLabels = (page: Page) => page.getByRole("navigation", { name: "Campus workflows" }).locator("a:visible:not(.nx-menu-action)")
   .evaluateAll(links => links.map(link => link.querySelector("span")?.textContent ?? ""));
 
@@ -51,9 +43,11 @@ test("the principal posts to a class; a student there sees the unread badge, rea
   await notice.getByRole("button", { name: "Publish notice" }).click();
   await expect(notice.getByRole("button", { name: "Publish notice" })).toHaveCount(0);
   await expect(notice).toContainText("Section A");
-  await workerPass();
-  await page.reload();
-  await expect(notice).toContainText(/Reach: sent to \d+ people · 0 opened it/);
+  // No worker runs here: the server itself sends the alert after it has answered the request that published the notice (lib/quick-alerts.ts).
+  await expect(async () => {
+    await page.reload();
+    await expect(notice).toContainText(/Reach: sent to \d+ people · 0 opened it/, { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   await shots(page, "principal-notices");
 
   await signIn(page, "student");

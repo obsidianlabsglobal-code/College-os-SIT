@@ -32,6 +32,8 @@ test("a member chooses notifications per kind and channel and reads only their o
     await db.query("UPDATE push_message SET phone_state='sent',phone_attempted_at=now(),fetched_at=now() WHERE title=$1", [`Bus approaching ${tag}`]);
     await db.query("INSERT INTO push_message (institution_id,account_id,title,body,url) VALUES ($1,$2,$3,'','/transport')", [f.institution, faculty.id, `Driver report ${tag}`]);
 
+    await db.query(`INSERT INTO channel_setting (institution_id,changed_by,quick_alerts) VALUES ($1,$2,false) ON CONFLICT (institution_id) DO UPDATE SET quick_alerts=false`, [f.institution, faculty.id]);
+
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "student");
     await page.goto(at("student", "/settings"));
@@ -40,7 +42,8 @@ test("a member chooses notifications per kind and channel and reads only their o
     const receive = page.getByRole("region", { name: "What you receive" });
     await receive.getByRole("group", { name: "Cases and requests" }).getByLabel("In the app").uncheck();
     await expect(receive.getByRole("group", { name: "Bus approaching your stop" }).getByLabel("On your phone")).toBeChecked();
-    // Loan reminders are prepared at night, when no phone is woken: no phone switch, plainly the app only. The held book is sent at once.
+    // Loan reminders are prepared at night, when no phone is woken: no phone switch, plainly the app only, on a server where alerts do not go
+    // out through the day (this college's switch is off below). The held book is sent at once.
     const loans = receive.getByRole("group", { name: "Library books and borrowed equipment" });
     await expect(loans).toContainText("In the app only");
     await expect(loans.getByLabel("On your phone")).toHaveCount(0);
@@ -83,6 +86,7 @@ test("a member chooses notifications per kind and channel and reads only their o
     await expect(page.getByText(`Letter received ${tag}`)).toHaveCount(0);
     await expect(page.getByText(`Bus approaching ${tag}`)).toHaveCount(0);
   } finally {
+    await db.query("UPDATE channel_setting SET quick_alerts=true WHERE institution_id=$1", [f.institution]);
     await db.query("DELETE FROM push_message WHERE title LIKE $1", [`% ${tag}`]);
     const ids = (await db.query("SELECT id FROM case_record WHERE institution_id=$1 AND title=$2", [f.institution, `Leave request ${tag}`])).rows.map(r => r.id);
     await db.query("DELETE FROM notification WHERE institution_id=$1 AND entity_id=ANY($2)", [f.institution, ids]);

@@ -30,6 +30,11 @@ leaks data, S1 gives a wrong result or blocks daily work, S2 is smaller. No S0 w
 | PR-017 | S2 | A corrected student name did not reach requests, cases, attendance exceptions, fees, department and guardian lists | `studentName()` in each, and in search, so search, lists and files agree. The rest is PR-025 | `0aaee1ba` |
 | PR-018 | S2 | Notices and "My work" loaded every record on each opening | Notices: newest 30, all unread, own drafts, a linked one, and "Show older notices". My work: open records only, all of them | `3a1dbab8` |
 | PR-022 | S2 | Opening an "Ask AURA" address stored the question again | Stored only when sent | `d689aee5` |
+| PR-015 | S2 | Two request alerts said "Enrollment-letter request" for every kind | `lib/automation.ts` names the kind | `next/alerts` |
+| PR-027 | S2 | The Automation page left out the "notice published" rule | `app/automation/page.tsx`; a group without a name now shows too | `next/alerts` |
+| N4 | S2 | Work due within a day gave two alerts at once, "New assignment" and "Due within 24 hours" | One alert: the new assignment, which names the deadline | `next/alerts` |
+| N6 | S2 | A moved staff meeting still ahead was not announced when the move had waited over 7 days | No age limit while the meeting is ahead | `next/alerts` |
+| new | S2 | The renewal reminder for an agreement was refused by the database when the real worker login ran it (it may not read `notification`) | Migration 060 lets the worker see who was told about which record, never the words | `next/alerts` |
 
 ## Fixed on `next/faults` (28 Dec; each has a test, and those marked * were seen to fail on the old code)
 
@@ -50,11 +55,9 @@ leaks data, S1 gives a wrong result or blocks daily work, S2 is smaller. No S0 w
 
 | Id | Sev | Problem | Where | How seen | Smallest fix | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| PR-015 | S2 | Two request alerts are titled "Enrollment-letter request…" whatever the kind: "assigned to you" and "waiting more than 48 hours". (The resolved and declined alerts name the kind. The correction alert to a teacher who left is fixed on `ascension/fix2`, `3129a6f3`; confirm after its merge.) | `lib/automation.ts:167`, `:258` | read | Use the request's kind in both titles | Library lane |
 | PR-019 | S2 | The new teacher cannot change attendance recorded before they took over, except through a student's correction request | `lib/academic-day.ts:350` | read | College decision first | director |
 | PR-020 | S2 | Four different attendance minimums are stored (screen minimum, planning target, policy, exam rule), so two screens can disagree about one student | `lib/attendance-insights.ts:87`, `lib/attendance-planning.ts:28`, `lib/see-eligibility.ts:205` | read | College picks one source | director |
 | PR-021 | S2 | The join QR pictures are fixed SIT files for classes A to D | `app/admin/page.tsx:154` | read | Left on purpose. The one live college has exactly these four classes, so nothing is wrong today. Drawing a code needs a QR generator the project does not have (no new packages in this phase), and the printed codes must keep working. Draw them from the college's own sections before a second college joins | director |
-| PR-027 | S2 | The Automation page leaves out the "notice published" rule, so the office cannot pause it or see how many are waiting. The live build has the same gap | `app/automation/page.tsx:19` | read | Add "notices" to the page's list of groups | after the tester |
 | PR-034 | S2 | The office's timetable reads every class of the college for the week (1,440 classes, 0.8 MB with 60 classes) | `app/timetable/page.tsx`, `lib/academic-day.ts` `timetable()` | measured | Ask for a class first, as the weekly timetable does | attendance lane |
 | PR-035 | S2 | Bus pages show the sign-in name after a correction | `lib/transport/`: `boarding.ts:132`, `bus-alerts.ts:83,91,140,167`, `bus-list.ts:225,273`, `disruptions.ts:222`, `incident-responses.ts:42`, `oversight.ts:39`, `passes.ts:62`, `sos.ts:70` | read | `studentName()` as in PR-025 | trips lane |
 | PR-036 | S2 | Giving a class a new mentor "for every student" leaves the earlier teacher as a class mentor too, so they still approve joins and see the class's attendance | `lib/mentoring.ts` `assignClassMentor` | read | College decision first: may a class have two mentors? If not, end the earlier post | director |

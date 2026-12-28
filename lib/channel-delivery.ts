@@ -7,6 +7,7 @@ import { mailStatus, sendMail } from "./email";
 import { mailCaps, mailRoom, mailUsage, nextReset, noticeOffice, notTaken, returnMail, takeMail, type MailLimit } from "./email/quota";
 import { e164, sendSms, smsStatus } from "./sms";
 import { currentPushStatus, pushStatus } from "./push";
+import { heldCase, quickWindow } from "./quick-alerts-sql";
 import type { Scope } from "./scope";
 
 // AD-023 and OP-011: the worker step that sends staff email and the safety text page. The notification trigger
@@ -23,7 +24,9 @@ type Claimed = { institution_id: string; id: string; channel: "email" | "sms"; d
   lease_token: string; staff: boolean; open: boolean; next_attempt_at: Date };
 type Outcome = "sent" | "retried" | "dead" | "skipped" | "fenced";
 
-const due = `((d.state IN ('queued','failed') AND d.next_attempt_at<=clock_timestamp()) OR (d.state='sending' AND d.lease_until<clock_timestamp()))`;
+const dueNow = `((d.state IN ('queued','failed') AND d.next_attempt_at<=clock_timestamp()) OR (d.state='sending' AND d.lease_until<clock_timestamp()))`;
+/** The staff emails a quick pass sends (lib/quick-alerts.ts): recent, never a safety page and nothing about a safety or transport report. */
+export const quickMail = `${dueNow} AND d.purpose='staff_update' AND ${quickWindow("d.institution_id", "d.next_attempt_at")} AND NOT ${heldCase("d.institution_id", "d.entity_id")}`;
 const finish = "destination=NULL,message=NULL,lease_until=NULL,lease_token=NULL,finished_at=clock_timestamp()";
 
 function appLink(env: Env) {
@@ -40,10 +43,11 @@ const smsText = (message: string) => `NEXUS safety alert: ${message}. Open NEXUS
 
 /**
  * One delivery pass. `pool` is the worker's least-privilege connection in production (scripts/worker.ts); tests pass the
- * nexus_worker pool to prove its grants. `fetch` and `env` are injectable so tests never reach a provider.
+ * nexus_worker pool to prove its grants. `quick` handles recent staff email only and leaves every other row as it is. `fetch` and `env` are injectable so tests never reach a provider.
  */
-export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = process.env as Env, fetch, limit = 20, leaseSeconds = 60 }:
-  { pool?: Pick<Pool, "query">; env?: Env; fetch?: FetchLike; limit?: number; leaseSeconds?: number } = {}) {
+export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = process.env as Env, fetch, limit = 20, leaseSeconds = 60, quick = false }:
+  { pool?: Pick<Pool, "query">; env?: Env; fetch?: FetchLike; limit?: number; leaseSeconds?: number; quick?: boolean } = {}) {
+  const due = quick ? quickMail : dueNow;
   const summary: Record<Outcome, number> = { sent: 0, retried: 0, dead: 0, skipped: 0, fenced: 0 };
   const mail = mailStatus(env), sms = smsStatus(env);
 
@@ -57,7 +61,7 @@ export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = 
   // A worker that stopped mid-send may already have handed the message over. Only Resend takes an idempotency key that
   // makes a second try safe; for any other provider the row is closed as dead rather than risk a duplicate text or email.
   summary.dead += (await pool.query(`UPDATE channel_delivery d SET state='dead',error_category='outcome_unknown',${finish}
-    WHERE d.state='sending' AND d.lease_until<clock_timestamp() AND NOT (d.channel='email' AND $1)`, [mail.provider === "resend"])).rowCount ?? 0;
+    WHERE ${due} AND d.state='sending' AND NOT (d.channel='email' AND $1)`, [mail.provider === "resend"])).rowCount ?? 0;
 
   // AD-023: staff email shares the deployment's email allowance with sign-in codes (lib/email/quota.ts) and always leaves
   // the sign-in reserve. When the staff share is used up, email rows are not claimed at all: they stay queued exactly as

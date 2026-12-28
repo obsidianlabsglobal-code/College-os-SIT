@@ -2,6 +2,39 @@
 
 Checked in code at `dc2fd23e` on 24 Dec 2026, then changed on `ascension/library`. The live database and its logs were not read.
 
+**Changed on 28 December 2026 (`next/alerts`): alerts no longer wait for the night.** Read "Alerts right after a change" first. The tables below still
+describe the nightly pass, which stays as it was and does everything else.
+
+## Alerts right after a change
+
+A web request that queues work also starts one small worker pass, after its own answer has been sent (`lib/quick-alerts.ts`, Next.js `after`). It
+uses the worker login the host already has. There is no new service, secret, setting or timer.
+
+- **How a request is known to have queued work.** Every queued job is one insert into `job`, whichever action, page or database function wrote the event.
+  A trigger there answers the statement with one INFO message on the same connection (SQLSTATE `NXJOB`). `lib/db.ts` hears it and passes it on
+  inside the request that is using the connection. No action announces anything, and no query is spent on asking.
+- **What one pass does.** Up to 5 seconds of new work: jobs (in-app alerts), then phones, then staff email. What does not fit waits for the next
+  pass or the night. The nightly recurring schedules, feeds and digest are not part of it.
+- **One at a time.** Requests of one server share a pass in memory; servers share one claim in `quick_alert_pass`, taken over the web app's own
+  connection. Only the holder opens a worker connection. A request that comes while a pass is running is counted, and the holder looks once more
+  before it lets go. If the holder dies, the claim ends after 20 seconds, a job's claim after 60.
+- **Recent work only** (`lib/quick-alerts-sql.ts`). A pass takes work that became due after quick alerts were last switched on (for the very first pass:
+  at most 10 minutes before it) and within the last 24 hours. An old backlog is left to the nightly pass, so the count before going live still applies.
+- **Work whose time comes later** (a phone alert held at night, a second try, "due within 24 hours", 48 hours without review) queues nothing new when
+  it falls due. The first request a server answers, and then one request in ten minutes per server, also asks once, after its answer, whether any is
+  due. This is also the fallback if the INFO message were ever lost between the database and the app: alerts then take up to ten minutes of use
+  instead of a second. Nothing runs when nobody uses the app, and an idle database is not kept awake.
+- **Night.** From 21:00 to 07:00 notices and reminders appear in the app only. The first request that looks after 07:00 wakes the phones, unless
+  the alert is over 18 hours old or its notice has ended.
+- **Not touched:** safety reports, transport reports, SOS and other safety or transport-office phone alerts, and safety texts. They keep their pace until
+  the college approves who answers them.
+- **Off switch.** The office: Automation, "Send alerts only at night" (`channel_setting.quick_alerts`). The whole server, one statement as the
+  database owner: `UPDATE quick_alert_pass SET enabled=false`; on again: `SET enabled=true, since=NULL`. Either way nothing that waited is sent in one go.
+- **How to see it working.** `SELECT since,last_run_at,asked FROM quick_alert_pass`, the Automation page, and one log line per pass with counts only.
+
+Measured on the build machine with the database next to it: the answer was out after 11 ms, inbox and phone told 80 ms after the action began. In a real
+Next.js development server the alert was there 0.2 seconds after the notice was published. On the live host expect one to a few seconds. Not measured there.
+
 ## How the host runs work
 
 - Vercel Hobby calls `/api/cron/worker` once a day, at some minute of the hour from 21:30 UTC (03:00 to 03:59 in India): `vercel.json`.
@@ -34,6 +67,9 @@ Every interval must stay well under a day. A "24 hours" schedule would skip a da
 Before: one batch of 10 a night for the whole server. Each class with attendance recorded makes one job and each published assignment two, so
 more than 10 events a day grew without bound. Now batches repeat for up to 60% of the time left. With 10 ms added to every database round trip, one
 pass finished 250 jobs in 23 s, and later steps still ran. Above roughly 250 events a day on such a link the queue would still grow.
+
+"Late" in this table means: when only the nightly pass runs. With quick alerts on, all of them except `safety-escalate` go out within seconds of the event, or,
+for a time that falls due later, with the first request that looks after it.
 
 | Job | Trigger | Runs on hosting | What people notice |
 | --- | --- | --- | --- |
@@ -79,9 +115,7 @@ SELECT rule_key,count(*),min(run_after) FROM job WHERE status='queued' AND run_a
 
 Old news is dropped instead of announced (`freshDays` in `lib/automation.ts`); RELEASE_READINESS.md lists what, and how to count the rest first.
 
-## What would make alerts timely
+## What made alerts timely
 
-Nothing inside one nightly pass can. Either choice needs a decision, so neither was made here:
-
-1. Turn on the 15-minute caller: two GitHub secrets and the current workflow on the default branch (`docs/DEPLOY_FREE.md` step 5).
-2. Run a small pass after a web request that queued work (Next.js `after()`), using the worker login the host already has.
+Nothing inside one nightly pass could. The small pass after a web request was built, because it needs nothing from the owner. The 15-minute caller stays
+possible beside it (two GitHub secrets, `docs/DEPLOY_FREE.md` step 5); both take jobs with the same claims, so neither repeats the other.

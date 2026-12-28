@@ -3,6 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
 import { markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
+import { alertsRightAway } from "../../lib/automation";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
@@ -18,8 +19,8 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   // PR-018: the newest notices and everything unread; "Show older" adds a page of older ones each time.
   const show = Math.min(3000, Math.max(NOTICES_SHOWN, Math.trunc(Number(selection.show)) || NOTICES_SHOWN));
   const linked = z.uuid().safeParse(selection.notice).data;
-  const [{ records, older },targets,sections,options,buildings] = await Promise.all([noticePage(current,filter,show,linked),noticeTargets(current),noticeSections(current),
-    workspaces(user.id),noticeBuildings(current)]);
+  const [{ records, older },targets,sections,options,buildings,quick] = await Promise.all([noticePage(current,filter,show,linked),noticeTargets(current),noticeSections(current),
+    workspaces(user.id),noticeBuildings(current),alertsRightAway(current.institution)]);
   // Opening Notices reads them: the unread badge clears and the author's reach counts this member. "New" marks what was unread.
   // The drafts view shows no published notice, so it reads none.
   if (filter !== "draft") await markNoticesRead(current);
@@ -30,7 +31,9 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/notices">
     <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
-      context={canDraft ? "Post to the people you are responsible for. They can read a notice here as soon as you post it. The alert, in the app and on phones that have alerts on, is sent later and can take up to a day."
+      context={canDraft ? "Post to the people you are responsible for. They can read a notice here as soon as you post it. "
+        + (quick ? "The alert, in the app and on phones that have alerts on, usually follows within a minute. Phones stay silent from 9 PM to 7 AM and get it after 7 AM."
+          : "The alert, in the app and on phones that have alerts on, is sent later and can take up to a day.")
         : "Notices from your teachers, your department, the office and the principal."} />
       <nav className="row" aria-label="Filter notices">
         {(["all","published",...(canDraft ? ["draft"] : [])]).map(value => <Link key={value}
@@ -41,7 +44,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       <section className="panel stack" aria-label="Notice list">
         {!records.length && <p className="empty-state">{filter === "draft" ? "You have no drafts." : canDraft
           ? "No notices yet. Your first notice appears here once you publish it."
-          : "No notices yet. When your teachers, department or the principal post one, it appears here at once. The alert about it can come up to a day later."}</p>}
+          : "No notices yet. When your teachers, department or the principal post one, it appears here at once." + (quick ? "" : " The alert about it can come up to a day later.")}</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
           <div><h2>{record.title}</h2>
             {record.unread && <span className="tag tag-attention">New</span>}
@@ -52,6 +55,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
             <a href={`/notices/files/${file.id}?${query}`} download>{file.name}</a> <span className="meta">{size(file.size)}</span></li>)}</ul>}
           {record.mine && record.published_at && <p className="meta notice-reach">{record.reached
             ? `Reach: sent to ${record.reached} ${record.reached === 1 ? "person" : "people"} · ${record.opened} opened it`
+            : quick ? "Reach: people can read this now. Their alert is on its way. This count starts when it is sent."
             : "Reach: people can read this now. Their alert has not been sent yet; it can take up to a day. This count starts after that."}</p>}
           {!record.published_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
             <input type="hidden" name="id" value={record.id} />
@@ -80,7 +84,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
           {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
             <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
           <label><input type="checkbox" name="draft-only" /> Save as a draft instead (nobody is told until you publish it)</label>
-          <p className="meta">People can read the notice here as soon as you publish it, but their alert can take up to a day. If it is urgent, also tell them another way. Notices are never sent by email.</p>
+          <p className="meta">People can read the notice here as soon as you publish it{quick ? ". Their alert usually follows within a minute, and phones get it after 7 AM if you publish at night." : ", but their alert can take up to a day."} If it is urgent, also tell them another way. Notices are never sent by email.</p>
         </ActionForm>
       </section>}
     </div>

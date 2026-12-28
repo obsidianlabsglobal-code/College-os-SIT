@@ -11,7 +11,7 @@ j AS (
     EXISTS (SELECT 1 FROM automation_setting s WHERE s.institution_id=j.institution_id AND s.rule_key=j.rule_key AND s.state<>'active') AS paused,
     CASE
       WHEN j.rule_key IN ('notice-published-notify','grade-published-notify','request-resolved-notify','request-declined-notify','attendance-correction-decided',
-        'case-closed-notify','sport-selected-notify','sport-declined-notify','sport-announcement-notify','meeting-moved-notify') AND c.pass-e.occurred_at > interval '7 days' THEN 'drop'
+        'case-closed-notify','sport-selected-notify','sport-declined-notify','sport-announcement-notify') AND c.pass-e.occurred_at > interval '7 days' THEN 'drop'
       WHEN j.rule_key='notice-published-notify' THEN CASE WHEN n.published_at IS NULL OR n.expires_on < (c.pass AT TIME ZONE 'Asia/Kolkata')::date THEN 'drop' ELSE 'send' END
       WHEN j.rule_key='meeting-moved-notify' THEN CASE WHEN mt.starts_at+make_interval(mins=>mt.duration_minutes) <= c.pass THEN 'drop' ELSE 'send' END
       WHEN j.rule_key='attendance-summary-prepare' THEN CASE WHEN c.pass-e.occurred_at > interval '3 days' THEN 'drop' ELSE 'send' END

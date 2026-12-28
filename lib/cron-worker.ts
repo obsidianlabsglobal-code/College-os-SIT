@@ -4,7 +4,7 @@ import { runJobs } from "./automation";
 import { runSchedules } from "./schedules";
 import { deliverChannels } from "./channel-delivery";
 import { fetchResearchFeeds } from "./research-feeds";
-import { deliverPush, reminderKinds } from "./push";
+import { deliverPush, neverHostedKinds, nightHeldKinds } from "./push";
 import { drainBatches, runWorkerPass, type PassResult, type WorkerStep } from "./worker-pass";
 
 // AI-013 (free hosting, docs/DEPLOY_FREE.md): /api/cron/worker runs ONE bounded worker pass for hosts with no
@@ -62,7 +62,7 @@ export function hostedWorkerSteps(worker = "hosted-cron"): WorkerStep[] {
     { name: "jobs", share: 0.6, run: until => drainBatches(until, 10, () => runJobs({ worker, limit: 10 })) },
     { name: "channels", share: 0.7, run: async until => {
       const half = Date.now() + (until - Date.now()) / 2;
-      const [phones] = await Promise.allSettled([drainBatches(half, 20, () => deliverPush({ limit: 20, holdAtNight: ["notice", ...reminderKinds], leave: ["safety", "transport"] }), reached)]);
+      const [phones] = await Promise.allSettled([drainBatches(half, 20, () => deliverPush({ limit: 20, parallel: 10, holdAtNight: nightHeldKinds, leave: neverHostedKinds }), reached)]);
       const messages = await drainBatches(until, 10, () => deliverChannels({ limit: 10 }));
       if (phones.status === "rejected") throw phones.reason; // the step reports failed, after email and texts had their turn
       return { ...messages, phones: phones.value };
@@ -78,10 +78,11 @@ let workerPool: NexusPool | null = null;
  * remote) even though this web process's own pool is nexus_app: routeDatabase sends every query of the pass there.
  */
 export async function hostedWorkerPass(budgetMs: number, env: Env = process.env): Promise<PassResult> {
-  workerPool ??= createDatabasePool("worker", env, { max: 2 });
-  const pool = workerPool;
-  return routeDatabase(pool, () => runWorkerPass(hostedWorkerSteps(), { budgetMs }));
+  return routeDatabase(hostedWorkerPool(env), () => runWorkerPass(hostedWorkerSteps(), { budgetMs }));
 }
+
+/** The one small pool this process uses as nexus_worker, shared by the nightly pass and the quick ones (lib/quick-alerts.ts). */
+export const hostedWorkerPool = (env: Env = process.env): NexusPool => workerPool ??= createDatabasePool("worker", env, { max: 2 });
 
 /** Tests only: close the cached worker pool. */
 export async function closeHostedWorkerPool() {

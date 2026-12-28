@@ -14,7 +14,7 @@ import { RuleFlow } from "../experience/campus3-charts";
 const authority: Record<string, string> = { L0: "Read only", L1: "Prepares drafts only", L2: "Runs after confirmation", L3: "Pre-authorized, low risk" };
 const workflows: Record<string, string> = { attendance: "Attendance communication", assignments: "Assignment coordination",
   results: "Results communication", requests: "Administrative requests", timetable: "Timetable change coordination", cases: "Cases and grievances", sports: "Sports team decisions",
-  partnerships: "Industry agreements" };
+  partnerships: "Industry agreements", notices: "College notices" };
 const stateLabel: Record<string, string> = { active: "Active", paused: "Paused · work is held", disabled: "Disabled · new events ignored" };
 // Row 355: the checks each stored rule passes before its action, in words (never the exact status tag text above).
 const stateCheck: Record<string, string> = { active: "Rule switched on", paused: "Rule paused, so work waits", disabled: "Rule switched off, so events are ignored" };
@@ -25,16 +25,37 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   const overview = await automationOverview(current);
   if (!overview) notFound();
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const { health } = overview;
+  const { health, alerts } = overview;
+  const waiting = [alerts.now_waiting && `${alerts.now_waiting} going out next`, alerts.night_waiting && `${alerts.night_waiting} for the night run`].filter(Boolean).join(" · ");
   const wait = health.oldest_wait_seconds;
-  const groups = Object.keys(workflows).map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);
+  // A rule whose group has no name here still shows, so none can be missed again (PR-027).
+  const groups = [...new Set([...Object.keys(workflows), ...overview.rules.map(rule => rule.workflow)])].map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);
   return <Chrome user={user} current={current} section="/automation">
     <PageHeader title="Automation Centre" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
+    <section className="panel stack" aria-labelledby="alerts-title">
+      <h2 id="alerts-title">When alerts go out</h2>
+      <p>{!alerts.college_on ? <><strong>Once a night.</strong> Your office switched quick alerts off. People see an alert the next morning.</>
+        : !alerts.server_on ? <><strong>Once a night.</strong> Quick alerts are switched off for this server. People see an alert the next morning.</>
+        : alerts.quick ? <><strong>Right after a change, usually within a minute.</strong> From 9 PM to 7 AM no phone rings for a notice or a reminder. Phones get those after 7 AM.</>
+        : <><strong>Not right away at the moment.</strong> Quick alerts are on, but this server has not sent them yet or is behind. The night run sends what is left.</>}</p>
+      <dl className="metrics" aria-label="Alerts">
+        <div><dt>Last alert sent</dt><dd>{alerts.last_sent ? when.format(alerts.last_sent) : "None yet"}</dd></div>
+        <div><dt>Alerts waiting</dt><dd>{alerts.now_waiting + alerts.night_waiting}{waiting && <span className="meta"> {waiting}</span>}</dd></div>
+        <div><dt>Phone alerts waiting</dt><dd>{alerts.phones_waiting}</dd></div>
+      </dl>
+      {current.role === "admin" && <ActionForm key={String(alerts.college_on)} action={automation} context={current} operation="quick-alerts" secondary
+        label={alerts.college_on ? "Send alerts only at night" : "Send alerts right away"} confirmationTitle="Hold alerts for the night" confirmationLabel="Yes, only at night"
+        confirmation={alerts.college_on ? "A cancelled class or a new notice is then announced the next morning, in the app. You can switch it back here."
+          : undefined}>
+        <input type="hidden" name="state" value={alerts.college_on ? "off" : "on"} />
+      </ActionForm>}
+    </section>
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
       {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
-        This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning.</> : <>
+        {alerts.quick ? "The night run does the rest: reminders, clean-up and anything left over." : "This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning."}</> : <>
       <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
-      {overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
+      {!overview.workerLive && alerts.quick ? " · That is normal here: alerts go out right after a change, and a night run does the rest."
+        : overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
         ? ` · last seen ${when.format(overview.workerSeenAt)}. New work is queued safely and runs when a worker restarts.`
         : " · no worker has started yet. Automations are queued, not executed."}</>}
     </p>
@@ -61,7 +82,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
     </section>
 
     {groups.map(([workflow, rules]) => <section key={workflow} className="panel stack" aria-labelledby={`wf-${workflow}`}>
-      <h2 id={`wf-${workflow}`}>{workflows[workflow]}</h2>
+      <h2 id={`wf-${workflow}`}>{workflows[workflow] ?? "Other"}</h2>
       <ul className={styles.rules}>{rules.map(rule => {
         const total = rule.succeeded + rule.skipped + rule.waiting + rule.scheduled + rule.dead + rule.cancelled;
         return <li key={rule.key} className={styles.rule}>

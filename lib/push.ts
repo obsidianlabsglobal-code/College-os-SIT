@@ -4,6 +4,7 @@ import { WorkflowError } from "./assignments";
 import { db } from "./db";
 import { mailSenderAddress } from "./email";
 import { guardianTransportSql, type GuardianActor } from "./guardian";
+import { quickWindow } from "./quick-alerts-sql";
 import { notSuspendedSql } from "./suspension-sql";
 import type { Scope } from "./scope";
 
@@ -198,7 +199,18 @@ const freshFor = "CASE WHEN p.kind IN ('notice','fee','library_hold','loan_due')
 /** Kinds that can wait for the morning: `holdAtNight` keeps them queued from 21:00 to 07:00 college time. */
 export const reminderKinds = ["fee", "library_hold", "loan_due"] as const satisfies readonly PushKind[];
 
-type Claimed = { institution_id: string; id: string; account_id: string; kind: PushKind; attempts: number; member: boolean; open: boolean };
+const night = (institution: string) => `EXISTS (SELECT 1 FROM institution i WHERE i.id=${institution}
+         AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20)`;
+/** What a worker pass on free hosting holds at night, and what it never sends (lib/cron-worker.ts says why). */
+export const nightHeldKinds = ["notice", ...reminderKinds] as const satisfies readonly PushKind[];
+export const neverHostedKinds = ["safety", "transport"] as const satisfies readonly PushKind[];
+const list = (kinds: readonly string[]) => kinds.map(k => `'${k}'`).join(",");
+const duePush = `p.phone_state IN ('waiting','failed') AND p.next_attempt_at<=clock_timestamp() AND (p.lease_until IS NULL OR p.lease_until<clock_timestamp())`;
+const quickRecent = `${quickWindow("p.institution_id", "p.next_attempt_at")} AND p.kind NOT IN (${list(neverHostedKinds)})`;
+/** Phone alerts a quick pass would send now (lib/quick-alerts.ts): recent, not a safety or transport-office alert, not held for the night. */
+export const quickPush = `${duePush} AND ${quickRecent} AND NOT (p.kind IN (${list(nightHeldKinds)}) AND ${night("p.institution_id")})`;
+
+type Claimed = { institution_id: string; id: string; account_id: string; kind: PushKind; attempts: number; member: boolean; open: boolean; over: boolean };
 type Wake = "ok" | "gone" | "retry" | "refused";
 export type PushSummary = { sent: number; retried: number; failed: number; no_phone: number; skipped: number; muted: number; woken: number; gone: number };
 
@@ -214,14 +226,16 @@ const categoryOf = (status: number) => status === 401 || status === 403 ? "auth"
  * retried with backoff (network, timeout, 429 or 5xx), failed for good (after five tries or a refusal), no phone, muted,
  * or skipped. Gone subscriptions (404/410) are removed. `ids` limits the pass to those messages; `holdAtNight` leaves those
  * kinds waiting at night, so a nightly worker pass never wakes a sleeping member for a reminder. `leave` never claims those kinds.
+ * `quick` looks at recent messages only and leaves every other row as it is. `parallel` members are woken at the same time; nobody new is
+ * started after `until`, and what was not started is handed back untouched.
  */
-export async function deliverPush({ pool = db, env = process.env, fetch: fetcher = fetch as unknown as Fetcher, limit = 50, leaseSeconds = 60, ids, holdAtNight = [], leave = [] }:
-  { pool?: Queryable; env?: Env; fetch?: Fetcher; limit?: number; leaseSeconds?: number; ids?: string[]; holdAtNight?: readonly PushKind[]; leave?: readonly PushKind[] } = {}): Promise<PushSummary> {
+export async function deliverPush({ pool = db, env = process.env, fetch: fetcher = fetch as unknown as Fetcher, limit = 50, leaseSeconds = 60, ids, holdAtNight = [], leave = [], quick = false, parallel = 1, until = Infinity }:
+  { pool?: Queryable; env?: Env; fetch?: Fetcher; limit?: number; leaseSeconds?: number; ids?: string[]; holdAtNight?: readonly PushKind[]; leave?: readonly PushKind[];
+    quick?: boolean; parallel?: number; until?: number } = {}): Promise<PushSummary> {
   const summary: PushSummary = { sent: 0, retried: 0, failed: 0, no_phone: 0, skipped: 0, muted: 0, woken: 0, gone: 0 };
   const only = ids ? [...new Set(ids)] : null;
   if (only && !only.length) return summary;
-  const due = `p.phone_state IN ('waiting','failed') AND p.next_attempt_at<=clock_timestamp()
-    AND (p.lease_until IS NULL OR p.lease_until<clock_timestamp()) AND ($1::uuid[] IS NULL OR p.id = ANY($1))`;
+  const due = `${duePush} AND ($1::uuid[] IS NULL OR p.id = ANY($1))${quick ? ` AND ${quickRecent}` : ""}`;
   const close = (state: string, category: string | null) =>
     `phone_state='${state}',error_category=${category ? `'${category}'` : "NULL"},next_attempt_at=NULL,lease_until=NULL,lease_token=NULL`;
   const count = async (sql: string, params: unknown[] = []) => (await pool.query(sql, [only, ...params])).rowCount ?? 0;
@@ -243,8 +257,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
   const token = randomUUID();
   const { rows } = await pool.query<Claimed>(
     `WITH next AS (SELECT p.institution_id,p.id FROM push_message p WHERE ${due} AND NOT p.kind = ANY($6)
-       AND NOT (p.kind = ANY($5) AND EXISTS (SELECT 1 FROM institution i WHERE i.id=p.institution_id
-         AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20))
+       AND NOT (p.kind = ANY($5) AND ${night("p.institution_id")})
        ORDER BY p.next_attempt_at,p.id LIMIT $2 FOR UPDATE SKIP LOCKED)
      UPDATE push_message p SET attempts=least(p.attempts+1,10),lease_token=$4,lease_until=clock_timestamp()+make_interval(secs=>$3)
      FROM next WHERE (p.institution_id,p.id)=(next.institution_id,next.id)
@@ -256,8 +269,11 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
          -- wake-up carries nothing; the phone gets the words only under the full link and grant check (takeAllPushMessages).
          OR (p.kind='bus' AND p.url LIKE '/guardian/%' AND EXISTS (SELECT 1 FROM guardian_link gl WHERE gl.institution_id=p.institution_id
            AND gl.guardian_id=p.account_id AND gl.ended_at IS NULL))) AS member,
-       p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
-         AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL) AS open`,
+       (p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
+         AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL)) AS open,
+       -- A notice held for the morning may be past its last day by then: readers no longer see it, so the alert would open nothing.
+       p.kind='notice' AND EXISTS (SELECT 1 FROM notice n JOIN institution i ON i.id=n.institution_id WHERE n.institution_id=p.institution_id
+         AND n.id::text=substring(p.url from '#notice-(.+)$') AND n.expires_on<(clock_timestamp() AT TIME ZONE i.timezone)::date) AS over`,
     [only, limit, leaseSeconds, token, holdAtNight, leave]);
   const record = async (claimed: Claimed[], sql: string, params: unknown[] = []) => claimed.length
     ? (await pool.query(`UPDATE push_message SET ${sql} WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND lease_token=$3 AND phone_state IN ('waiting','failed')`,
@@ -265,9 +281,9 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
 
   const byMember = new Map<string, Claimed[]>();
   for (const row of rows) {
-    if (!row.member || !row.open) {
-      // The member left (or lost the addressed role), or the safety report got an owner after it was queued.
-      summary.skipped += await record([row], close("skipped", row.member ? "handled" : "not_member"));
+    if (!row.member || !row.open || row.over) {
+      // The member left (or lost the addressed role), the safety report got an owner after it was queued, or the notice ended.
+      summary.skipped += await record([row], close("skipped", !row.member ? "not_member" : row.over ? "expired" : "handled"));
       continue;
     }
     const key = `${row.institution_id} ${row.account_id}`;
@@ -280,7 +296,8 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
      JOIN unnest($1::uuid[],$2::text[]) AS w(institution_id,account_id) ON (s.institution_id,s.account_id)=(w.institution_id,w.account_id)`,
     [groups.map(g => g[0].institution_id), groups.map(g => g[0].account_id)])).rows;
 
-  for (const group of groups) {
+  /** Wakes every phone of one member and says how each answered. No database transaction is open. */
+  const wake = async (group: Claimed[]) => {
     const [{ institution_id: institution, account_id: account }] = group;
     // Stored before the allowlist existed: never contacted.
     const endpoints = subscriptions.filter(s => s.institution_id === institution && s.account_id === account && pushHostAllowed(s.endpoint)).map(s => s.endpoint);
@@ -302,6 +319,9 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
         results.push({ wake: "retry", category: name === "TimeoutError" || name === "AbortError" ? "timeout" : "network" });
       }
     }
+    return { group, results };
+  };
+  const settle = async ({ group, results }: Awaited<ReturnType<typeof wake>>) => {
     const tried = new Date();
     if (results.some(r => r.wake === "ok")) {
       summary.sent += await record(group, "phone_state='sent',error_category=NULL,next_attempt_at=NULL,lease_until=NULL,lease_token=NULL,phone_attempted_at=$4", [tried]);
@@ -319,6 +339,15 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
         if (again) summary.retried += n; else summary.failed += n;
       }
     }
+  };
+  for (let at = 0; at < groups.length; at += parallel) {
+    if (Date.now() >= until) {
+      const rest = groups.slice(at).flat();
+      for (const college of new Set(rest.map(r => r.institution_id)))
+        await record(rest.filter(r => r.institution_id === college), "attempts=greatest(attempts-1,0),lease_until=NULL,lease_token=NULL");
+      break;
+    }
+    for (const done of await Promise.all(groups.slice(at, at + parallel).map(wake))) await settle(done);
   }
   return summary;
 }

@@ -207,7 +207,7 @@ test("news that is old, over or past its last day is not announced; work still w
   for (const [id, hours] of [[past, -2], [soon, 48]] as const) {
     await owner.query("INSERT INTO meeting (institution_id,id,organizer_id,title,starts_at,agenda) VALUES ($1,$2,$3,$4,now()+make_interval(hours=>$5),'Fictional')", [i, id, account("admin"), `Meeting ${marker}`, hours]);
     await owner.query("INSERT INTO meeting_participant (institution_id,meeting_id,account_id) VALUES ($1,$2,$3)", [i, id, account("faculty")]);
-    await event(id, "meeting.moved");
+    await event(id, "meeting.moved", 20);  // N6: moved long ago; only whether the meeting is still ahead counts
   }
   for (const [id, days] of [[ended, -1], [open, 0]] as const) {
     await owner.query(`INSERT INTO notice (institution_id,id,author_id,author_role,title,body,published_at,expires_on)
@@ -215,7 +215,7 @@ test("news that is old, over or past its last day is not announced; work still w
     await event(id, "notice.published", 2);
   }
   // Only the age is looked at before anything else, so these events need no record behind them.
-  const news = ["grade.published", "service_request.resolved", "service_request.declined", "attendance_correction.decided", "case.closed", "sport.player_selected", "sport.player_declined", "sport.announcement_posted", "meeting.moved"], waited = news.map(() => randomUUID());
+  const news = ["grade.published", "service_request.resolved", "service_request.declined", "attendance_correction.decided", "case.closed", "sport.player_selected", "sport.player_declined", "sport.announcement_posted"], waited = news.map(() => randomUUID());
   for (const [at, action] of news.entries()) await event(waited[at], action, 8);
   await owner.query("INSERT INTO service_request (institution_id,id,student_id,category,description,status,created_at) VALUES ($1,$2,$3,'library','Fictional','submitted',now()-interval '30 days')", [i, asked, account("student")]);
   await event(asked, "service_request.submitted", 30);
