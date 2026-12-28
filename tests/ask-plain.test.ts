@@ -152,7 +152,8 @@ test("the subject, the test, the day and the month that were said are the ones a
   assert.match(await said(me, "marks in ia 1"), /^Latest: Control Systems, IA-1: 18 of 25\.$/);
   assert.equal(await said(me, "my ia 3 marks"), "No internal marks are published in test 3 for you yet.");
   // Tomorrow's cancelled class is no answer about yesterday or next week.
-  for (const words of ["was my class cancelled yesterday", "next week classes cancelled", "what was due yesterday", "my attendance yesterday", "was yesterday a holiday", "classes from monday to friday"]) assert.equal((await ask(me, words)).answer, null, words);
+  for (const words of ["was my class cancelled yesterday", "next week classes cancelled", "what was due yesterday", "was yesterday a holiday", "classes from monday to friday"]) assert.equal((await ask(me, words)).answer, null, words);
+  assert.deepEqual([(await ask(me, "my attendance yesterday")).answer!.title, (await ask(me, "my attendance yesterday")).answer!.link.label], ["Your attendance yesterday", "Open that day"], "how each class of that day is marked, not the figure of the semester");
   const month = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 9)).toISOString().slice(0, 10), at = randomUUID();
   await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) VALUES ($1,$2,$3,'holiday',$4,$4,$5)", [i, at, `Fictional Mela ${tag}`, month, admin]);
   try {

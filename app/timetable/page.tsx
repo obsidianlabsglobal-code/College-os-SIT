@@ -30,6 +30,7 @@ import { timetableAction } from "./actions";
 import styles from "./timetable.module.css";
 import { ProgressRing } from "../experience/progress-ring";
 import { corrections } from "../../lib/corrections";
+import { prefill } from "../../lib/ask/prefill";
 import { attendanceEligibility } from "../../lib/policies";
 import { sectionBatches } from "../../lib/lab-batches";
 import { LabBatches } from "./lab-batches";
@@ -90,7 +91,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const proposals = detail ? await classProposals(current,detail.row.id) : [];
-  const query = workspaceQuery(current);
+  const query = workspaceQuery(current), correcting = prefill(params,"correction").asked;  // opened from the ask box: "I was present but marked absent"
   const rollOpen = current.role==="faculty" && detail && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.start<=new Date() &&
     detail.learners.length>0 && (!detail.row.substitute_id || detail.row.substitute_id===current.account);
   const work = rollOpen ? await waitingClasses(current) : null;
@@ -353,11 +354,11 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         {groupDraft && <AttendanceGroupCopy key={detail?.row.revision} draft={groupDraft} fictionalPractice={fictionalPractice} />}
         {current.role==="student" && detail.row.attendance && <p>Your attendance: {detail.row.attendance}</p>}
         {current.role==="student" && detail.row.state==="conducted" && detail.row.attendance==="absent"
-          && !requests.some(row=>row.session_id===detail.row.id && row.status==="submitted") && <details>
+          && !requests.some(row=>row.session_id===detail.row.id && row.status==="submitted") && <details open={correcting}>
           <summary>Request an attendance correction</summary>
           <ActionForm action={timetableAction} context={current} operation="correction-request" once label="Send correction request">
             <input type="hidden" name="session" value={detail.row.id} />
-            <label>Why should this mark change?<textarea name="reason" maxLength={500} required /></label>
+            <label>Why should this mark change?<textarea name="reason" maxLength={500} required defaultValue={correcting ? "I was present in this class." : undefined} /></label>
           </ActionForm>
         </details>}
         {busDelays.length>0 && <section aria-label="Bus delays" className="stack">

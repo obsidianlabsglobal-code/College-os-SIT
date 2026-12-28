@@ -4,6 +4,7 @@ import { studentAssignmentSummaries } from "../assignments";
 import { notices, requests } from "../connected";
 import { myRecords } from "../degree-records";
 import { seeExaminations } from "../exam-room";
+import { db } from "../db";
 import { exams } from "../exams";
 import { feeRecords, feeRupees, paymentStatus } from "../fee-office";
 import { ownClass } from "../home-staff";
@@ -40,7 +41,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
   const d: Details = choice.details, zone = at.timezone;
   const time = localeDateFormat({ timeZone: zone, hour: "numeric", minute: "2-digit" }), moment = localeDateFormat({ timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const dayName = localeDateFormat({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), localDay = (x: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone, dateStyle: "short" }).format(x);
-  const dayText = (day: string) => dayName.format(new Date(`${day}T12:00:00Z`)), onDay = (day: string) => day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`;
+  const dayText = (day: string) => dayName.format(new Date(`${day}T12:00:00Z`)), onDay = (day: string) => day === at.today ? "today" : day === plusDays(at.today, -1) ? "yesterday" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`;
   const about = <T extends { course: string }>(rows: T[]) => at.subjects.length ? rows.filter(r => at.subjects.includes(r.course)) : rows;
   const reply = (title: string, source: string, label: string, path: string, summary: string, items: Answer["items"] = [], notes: string[] = []): Answer => ({ title, source, summary, items, notes, link: { label, path } });
   /** Holidays in the college calendar from this day on, to the end of its month or of a later one. */
@@ -59,11 +60,34 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
   const who = (c: { section: string }) => scope.role === "faculty" ? `, ${c.section}` : "";
 
   switch (choice.key) {
+    case "answer:day_marks": {
+      const day = d.date ?? at.today, rows = (await classesOn(day)).filter(c => c.state !== "cancelled"), title = `Your attendance ${onDay(day)}`, words = { present: "Present", absent: "Absent", late: "Late", "bus delay excuse": "Excused, your bus was late" };
+      const marked = rows.filter(c => c.attendance), absent = marked.filter(c => c.attendance === "absent"), say = (summary: string) => reply(title, "Your timetable and the attendance your teachers marked", "Open that day", daily(day), summary, rows.slice(0, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: c.attendance ? words[c.attendance] : +c.start > +at.now ? "Not started yet" : "Not marked yet" })));
+      if (!rows.length) return say(`No class ${day < at.today ? "was" : "is"} on your timetable ${onDay(day)}.`);
+      if (!marked.length) return say(`No class of ${onDay(day).replace(/^on /, "")} is marked yet.`);
+      return say(`${marked.length} of ${plural(rows.length, "class")} ${onDay(day)} ${marked.length === 1 ? "is" : "are"} marked. ${absent.length ? `You are marked absent in ${absent.map(c => c.course).join(", ")}.` : "You are not marked absent."}`);
+    }
     case "answer:day_classes": {
       const day = d.date ?? at.today, source = "Your published timetable", label = "Open Timetable", title = `Your classes ${onDay(day)}`;
-      const [rows, free] = await Promise.all([classesOn(day), holidays(day)]), holiday = free.find(h => h.from <= day && h.to >= day), held = rows.filter(c => c.state !== "cancelled");
+      const [every, free] = await Promise.all([classesOn(day), holidays(day)]), holiday = free.find(h => h.from <= day && h.to >= day), all = every.filter(c => c.state !== "cancelled");
       if (holiday) return reply(title, "Your published timetable and the college calendar", label, daily(day), `No classes ${onDay(day)}: it is a holiday, ${holiday.title}.`);
-      return reply(title, source, label, daily(day), held.length ? `${plural(held.length, "class")} ${onDay(day)}. The first is ${held[0].course}${who(held[0])}, ${time.format(held[0].start)}, ${held[0].room}.` : `No class is on your timetable ${onDay(day)}.`,
+      // A part of the day, one time, or one class of the day: only that is answered.
+      const wall = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), from = (c: { start: Date }) => wall.format(c.start), to = (c: { finish: Date }) => wall.format(c.finish);
+      const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), clock = (t: string) => spoken.format(new Date(`2026-01-01T${t}:00Z`)), name = at.subjects.length === 1 ? `${at.subjects[0]} class` : "class";
+      const line = (c: typeof all[number]) => `${c.course}${who(c)}, ${time.format(c.start)} to ${time.format(c.finish)}, ${c.room}.`, detail = (c: typeof every[number]) => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: c.state === "cancelled" ? "Cancelled" : c.room });
+      const said = (summary: string, list: typeof every) => reply(title, source, label, daily(day), summary, list.slice(0, 10).map(detail));
+      const free_ = /\b(free|busy)\b/i.test(at.words), ends = /\b(end|ends|over|finish|finishes|close|closes|leave|get over)\b/i.test(at.words), starts = /\b(start|starts|begin|begins|open|opens|come|reach|go)\b/i.test(at.words);
+      if (d.at) {
+        const now = all.filter(c => from(c) <= d.at! && to(c) > d.at!), next = all.find(c => from(c) > d.at!);
+        return now.length ? said(`${free_ ? "No. " : ""}At ${clock(d.at)} ${onDay(day)}: ${line(now[0])}`, now.slice(1)) : said(`${free_ && all.length ? "Yes, you are free" : `No ${name}`} at ${clock(d.at)} ${onDay(day)}.${next ? ` The next one is ${line(next)}` : ""}`, []);
+      }
+      const inside = (c: typeof every[number]) => (!d.after || from(c) >= d.after || to(c) > d.after && free_) && (!d.before || from(c) < d.before), held = all.filter(inside), rows = every.filter(inside);
+      const part = [d.after && `after ${clock(d.after)}`, d.before && `before ${clock(d.before)}`].filter(Boolean).join(" and ");
+      if (d.nth) { const one = d.nth === "first" ? all[0] : d.nth === "last" ? all.at(-1) : all[d.nth - 1]; return said(one ? `Your ${d.nth === "first" || d.nth === "last" ? d.nth : ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh"][d.nth]} ${name} ${onDay(day)} is ${line(one)}` : all.length ? `You have only ${plural(all.length, "class")} ${onDay(day)}.` : `No ${name} is on your timetable ${onDay(day)}.`, one ? [] : rows); }
+      if (all.length && !part && (ends || starts)) { const c = ends ? [...all].sort((a, b) => +a.finish - +b.finish).at(-1)! : all[0]; return said(ends ? `Your last ${name} ${onDay(day)} ends at ${time.format(c.finish)}: ${c.course}${who(c)}, ${c.room}.` : `Your first ${name} ${onDay(day)} is ${line(c)}`, rows); }
+      if (free_) return said(held.length ? `No. ${plural(held.length, "class")} ${part ? `${part} ` : ""}${onDay(day)}. The first is ${line(held[0])}` : `${all.length ? "Yes. " : ""}No class is on your timetable ${part ? `${part} ` : ""}${onDay(day)}.`, rows);
+      if (part) return said(held.length ? `${plural(held.length, "class")} ${part} ${onDay(day)}. The first is ${line(held[0])}` : `No ${name} ${part} ${onDay(day)}.`, rows);
+      return reply(title, source, label, daily(day), held.length ? `${plural(held.length, "class")} ${onDay(day)}. The first is ${held[0].course}${who(held[0])}, ${time.format(held[0].start)}, ${held[0].room}.` : `No ${name} is on your timetable ${onDay(day)}.`,
         rows.slice(0, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: c.state === "cancelled" ? "Cancelled" : c.room })));
     }
     case "answer:changes": {
@@ -80,8 +104,20 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
     case "answer:holiday": {
       const from = d.date ?? at.today, all = await holidays(from, 3), source = "The college calendar", label = "Open Calendar", items = (list: typeof all) => list.slice(0, 8).map(h => ({ title: h.title, detail: span(h) }));
       const path = `/calendar?month=${from.slice(0, 7)}`, next = all.find(h => h.to > from || !d.date);
+      if (d.festival && !d.date) {
+        const stem = d.festival.slice(0, 5), named = (await db.query<{ title: string; from: string; to: string }>(`SELECT e.title,to_char(e.starts_on,'YYYY-MM-DD') AS from,to_char(e.ends_on,'YYYY-MM-DD') AS to FROM calendar_entry e
+          WHERE e.institution_id=$1 AND e.kind='holiday' AND e.withdrawn_at IS NULL AND e.ends_on>=$4::date AND e.title ILIKE '%'||$5||'%' AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+          ORDER BY e.starts_on LIMIT 5`, [scope.institution, scope.account, scope.role, at.today, stem])).rows, word = d.festival[0].toUpperCase() + d.festival.slice(1);
+        return reply(`${word} holiday`, source, label, named[0] ? `/calendar?month=${named[0].from.slice(0, 7)}` : path, named[0] ? `${named[0].title}, ${span(named[0])}.` : `No holiday called ${word} is in the college calendar yet.`, items(named.slice(1)), named[0] || !all[0] ? [] : [`The next holiday is ${all[0].title}, ${span(all[0])}.`]);
+      }
       if (!d.date) {
         const [y, m] = at.today.split("-").map(Number), coming = /\b(next|coming) month\b/i.test(at.words), wanted = coming ? new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7) : at.today.slice(0, 7);
+        const spoken = /\b(jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|ust|tember|ober|ember)?\b/i.exec(at.words)?.[1].slice(0, 3).toLowerCase();
+        if (spoken) {
+          const n = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(spoken) + 1, named = `${n < m ? y + 1 : y}-${String(n).padStart(2, "0")}`, name = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${named}-02T00:00:00Z`));
+          const there = await holidays(named === at.today.slice(0, 7) ? at.today : `${named}-01`);
+          return reply(`Holidays in ${name}`, source, label, `/calendar?month=${named}`, there.length ? `${plural(there.length, "holiday")} in ${name}. ${there[0].title}, ${span(there[0])}.` : `No holiday is recorded for ${name}.`, items(there.slice(1)));
+        }
         const month = /\bmonth\b/i.test(at.words) ? all.filter(h => h.from.slice(0, 7) <= wanted && h.to.slice(0, 7) >= wanted) : null;
         if (month && coming) return reply("Holidays next month", source, label, `/calendar?month=${wanted}`, month.length ? `${plural(month.length, "holiday")} next month.` : "No holiday is recorded for next month.", items(month));
         if (month) return reply("Holidays this month", source, label, path, month.length ? `${plural(month.length, "holiday")} left this month.` : "No more holidays are recorded for this month.", items(month));
@@ -92,15 +128,19 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         : `No holiday is recorded for ${dayText(from)}. ${held.length ? `You have ${plural(held.length, "class")}, the first at ${time.format(held[0].start)}.` : "No class is on your timetable that day either."}`, [], next && next !== holiday ? [`The next holiday is ${next.title}, ${span(next)}.`] : []);
     }
     case "answer:notices": {
-      const rows = await notices(scope, "published", 20), unread = rows.filter(n => n.unread).length, source = "Notices sent to you", label = "Open Notices", today = /\btoday/i.test(at.words) ? rows.filter(n => localDay(n.published_at!) === at.today) : null;
+      const everyone = await notices(scope, "published", d.sender ? 100 : 20), wanted = d.sender && { principal: "principal", hod: "hod", office: "admin", teacher: "faculty" }[d.sender];
+      const by = wanted ? new Set((await db.query<{ id: string }>("SELECT id FROM notice WHERE institution_id=$1 AND author_role=$2 AND id=ANY($3::uuid[])", [scope.institution, wanted, everyone.map(n => n.id)])).rows.map(n => n.id)) : null;
+      const rows = by ? everyone.filter(n => by.has(n.id) && (d.sender !== "teacher" || !at.subjects.length || at.subjects.some(s => n.audience.startsWith(s)))) : everyone, person = d.sender && { principal: "the principal", hod: "your department head", office: "the office", teacher: at.subjects.length === 1 ? `your ${at.subjects[0]} teacher` : "your teachers" }[d.sender];
+      const unread = rows.filter(n => n.unread).length, source = "Notices sent to you", label = "Open Notices", week = /\bweek\b/i.test(at.words), today = /\btoday/i.test(at.words) ? rows.filter(n => localDay(n.published_at!) === at.today) : null;
+      if (!rows.length && person) return reply(`Notices from ${person}`, source, label, "/notices", `No notice from ${person} has been sent to you.`);
       if (!rows.length) return reply("Notices", source, label, "/notices", "No notice has been sent to you yet.");
       const newest = rows[0], line = `${newest.title}, ${moment.format(newest.published_at!)}.`;
-      return reply("Notices", source, label, "/notices", today ? today.length ? `${plural(today.length, "notice")} today. The newest is ${line}` : `No notice today. The last one is ${line}` : `${unread ? `${unread === 20 ? "20 or more" : unread} you have not opened. ` : "Nothing new. "}The newest is ${line}`,
-        (today?.length ? today : rows).slice(0, 5).map(n => ({ title: n.title, detail: `${n.unread ? "New. " : ""}${n.audience}, ${moment.format(n.published_at!)}` })));
+      return reply(person ? `Notices from ${person}` : "Notices", source, label, "/notices", today ? today.length ? `${plural(today.length, "notice")} today. The newest is ${line}` : `No notice${person ? ` from ${person}` : ""} today. The last one is ${line}` : `${unread ? `${unread === 20 ? "20 or more" : unread} you have not opened. ` : "Nothing new. "}The newest is ${line}`,
+        (today?.length ? today : week ? rows.filter(n => +n.published_at! > +at.now - 7 * 86_400_000) : rows).slice(0, 5).map(n => ({ title: n.title, detail: `${n.unread ? "New. " : ""}${n.audience}, ${moment.format(n.published_at!)}` })));
     }
     case "answer:marks": {
       const all = about(await publishedMarks(scope));
-      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), test = /\b(?:ia|cie|internals?)[ -]?(\d)\b/i.exec(at.words)?.[1];
+      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), test = d.test;
       const rows = (onlyInternal ? all.filter(m => m.internal) : all).filter(m => !test || m.name.match(/\d+/g)?.includes(test)), [last] = rows;
       return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published${test ? ` in test ${test}` : ""} for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
         rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), last && /\bpass/i.test(at.words) ? ["Whether you pass is decided by your college and VTU. Exam eligibility shows where you stand."] : []);
@@ -113,9 +153,10 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         first.room === seeExaminations || /, seat \d+$/.test(first.room) ? [] : ["No seat number is published for this exam. This is its room."]);
     }
     case "answer:fees": {
-      const { all: rows, open, paise: owed } = await feesOwed(scope), source = "The college office's fee records", label = "Open Your fees";
+      const every = await feesOwed(scope), kind = d.fee, of = <T extends { label: string }>(list: T[]) => kind ? list.filter(f => f.label.toLowerCase().includes(kind.slice(0, 4))) : list, rows = of(every.all), open = of(every.open), owed = kind ? open.reduce((n, f) => n + f.amount_paise - f.reconciled_paise, 0) : every.paise, source = "The college office's fee records", label = "Open Your fees";
+      if (kind && !rows.length && every.all.length) return reply("Your fees", source, label, "/finance", `No ${kind} fee is recorded here for you.`, every.open.slice(0, 5).map(f => ({ title: f.label, detail: `${feeRupees(f.amount_paise - f.reconciled_paise)}, due ${dayText(f.due_on)}` })), every.open.length ? ["These are the fees that are recorded and not paid yet."] : []);
       if (!rows.length) return reply("Your fees", source, label, "/finance", "No fee record is kept here for you. Ask the college office what you owe.");
-      return reply("Your fees", source, label, "/finance", open.length ? `${feeRupees(owed)} is not paid yet. ${open[0].label} is ${open[0].due_on < at.today ? "past its date, " : "due "}${dayText(open[0].due_on)}.` : "Every fee recorded here is paid.",
+      return reply("Your fees", source, label, "/finance", open.length ? `${feeRupees(owed)} is not paid yet. ${open[0].label} is ${open[0].due_on < at.today ? "past its date, " : "due "}${dayText(open[0].due_on)}.` : `Every ${kind ? `${kind} ` : ""}fee recorded here is paid.`,
         rows.slice(0, 8).map(f => ({ title: f.label, detail: `${feeRupees(f.amount_paise)}, due ${dayText(f.due_on)}. ${paymentStatus(f.amount_paise, f.reconciled_paise)}` })), ["Only payments the office has matched are counted, so a payment made today may not show yet."]);
     }
     case "answer:due_work": {

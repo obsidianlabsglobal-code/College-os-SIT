@@ -3,7 +3,7 @@ import type { Details } from "./understand";
 // A form opened from the ask box carries what was said in its address: `fill` names the form and each `f_…` one field. The page checks
 // every value again here and only puts it in the empty form; nothing is saved until the person presses the form's own button. An address
 // is written to server logs, so the reason for leave, and anything for a grievance, a safety report or ragging, is never put in it.
-export type FormName = "leave" | "letter" | "certificate" | "request" | "case" | "book" | "notice";
+export type FormName = "leave" | "letter" | "certificate" | "request" | "case" | "book" | "notice" | "correction";
 type Params = Record<string, string | string[] | undefined>;
 
 export function fillParams(form: FormName, details: Partial<Record<keyof Details | "audience", string | number | boolean | undefined>>) {

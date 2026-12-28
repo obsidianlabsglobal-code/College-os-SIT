@@ -3,6 +3,7 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { classroom } from "./aura-attendance-support";
 
 // The ask box: on the Search page at phone and laptop size, and from any page (app/search/ask-anywhere.tsx).
 async function signIn(page: Page, alias: string) {
@@ -90,6 +91,20 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await expect(dialog).toBeHidden();
   });
 }
+
+test("a student says they were present but marked absent, and that class opens with the request started, unsent", async ({ page }) => {
+  const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL }); await db.connect();
+  const student = (await db.query('SELECT id FROM "user" WHERE email=$1', [demoEmail("student")])).rows[0].id as string, room = await classroom([{ name: "Fictional Hydraulics", present: 3, absent: 1, left: 2 }], { student });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "student");
+    await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent("i was present in hydraulics but marked absent")}`);
+    await page.getByRole("main").getByRole("link", { name: /^Ask for an absence to be corrected, Fictional Hydraulics/ }).click();
+    await expect(page).toHaveURL(/\/timetable\?.*session=/);
+    await expect(page.getByLabel("Why should this mark change?")).toHaveValue("I was present in this class.");
+    expect((await db.query("SELECT count(*)::int AS n FROM attendance_correction WHERE student_id=$1 AND session_id=ANY(SELECT id FROM class_session WHERE section_id=$2)", [student, room.section])).rows[0].n).toBe(0);
+  } finally { await room.done(); await db.end(); }
+});
 
 test("speaking: told once who hears it, the words are shown and wait for Find", async ({ page }) => {
   await speech(page, "apply leave friday");
