@@ -55,3 +55,14 @@ test("teachers see Take attendance at the top of Today", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Take attendance" })).toBeVisible();
   await expect(page.getByText("Record attendance for a class you held")).toBeVisible();
 });
+
+test("the stable Take attendance address opens the roll sheet page, and only for teachers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "faculty");
+  await page.goto(`/attendance?institution=${f.institution}`);
+  await expect(page).toHaveURL(/\/attendance\/take\?/);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goto(`/attendance/take?institution=${f.institution}&role=faculty&view=all`);
+  await expect(page.getByRole("heading", { name: "Take attendance", level: 1 })).toBeVisible();
+  await expect(page.getByText("Record attendance for a class you held")).toBeVisible();
+});

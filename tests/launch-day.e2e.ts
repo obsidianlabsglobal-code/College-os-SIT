@@ -119,11 +119,11 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
       await shot(page, "record-held-class");
       console.log("[launch-day] 5a form filled");
       await held.getByRole("button", { name: "Open roll sheet" }).click();
-      await expect(page).toHaveURL(/\/timetable\?.*session=/);
+      await expect(page).toHaveURL(/\/attendance\/take\?.*session=/);
       console.log("[launch-day] 5b roll sheet open");
-      await page.getByRole("button", { name: "Mark remaining present" }).click();
-      await page.getByRole("button", { name: "Record attendance" }).click();
-      await expect(page.getByRole("button", { name: "Save correction" })).toBeVisible();
+      await page.getByRole("button", { name: "Review", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: /^Save \d+ present, 0 absent$/ }).click();
+      await expect(page.getByRole("heading", { name: "Attendance saved" })).toBeVisible();
       await shot(page, "roll-sheet-saved");
     } catch (error) {
       console.log("[launch-day] step 5 failed at", page.url());

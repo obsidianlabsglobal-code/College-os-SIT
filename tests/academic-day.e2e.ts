@@ -82,20 +82,24 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading",{name:`${course} class`})).toBeVisible();
     await expect(page.getByRole("region",{name:`${course} class`})).toBeFocused();
-    await expect(page.getByRole("button",{name:"Record attendance"})).toHaveCount(0);
+    await expect(page.getByRole("heading",{name:"Take class attendance"})).toHaveCount(0);
 
     await signIn(page,"faculty");
     await page.goto(path("faculty",historical,oldSession));
-    await page.getByText("Bulk actions",{exact:true}).click();
-    await page.getByRole("button",{name:"Mark all absent"}).click();
-    await page.getByRole("button",{name:"Record attendance"}).click();
-    await expect(page.getByRole("button",{name:"Save correction"})).toBeVisible();
-    await page.getByText("Bulk actions",{exact:true}).click();
-    await page.getByRole("button",{name:"Mark all present"}).click();
+    const everyone = page.getByText("Find a name, or mark everyone",{exact:true}), review = page.getByRole("button",{name:"Review",exact:true});
+    await everyone.click();
+    await page.getByRole("button",{name:"Mark everyone absent"}).click();
+    await review.click();
+    await page.getByRole("dialog").getByRole("button",{name:/^Save 0 present, \d+ absent$/}).click();
+    await expect(page.getByRole("heading",{name:"Attendance saved"})).toBeVisible();
+    await page.getByRole("link",{name:"Correct a mark"}).click();
+    await everyone.click();
+    await page.getByRole("button",{name:"Mark everyone present"}).click();
+    await review.click();
     await page.getByLabel("Correction reason").fill("Verified the laboratory register");
     await page.getByRole("button",{name:"Save correction"}).click();
+    await expect(page.getByRole("heading",{name:"Attendance saved"})).toBeVisible();
     await expect(page.getByText("Attendance recorded",{exact:true}).last()).toBeVisible();
-    await expect(page.getByLabel("Correction reason")).toBeEmpty();
 
     await signIn(page,"student");
     await page.goto(path("student",historical,oldSession));

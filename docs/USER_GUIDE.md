@@ -70,10 +70,10 @@ Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assig
 
 ### Take attendance
 
-1. On Today, tap Take attendance.
-2. Choose Open roll sheet for the class.
-3. Mark each student and choose Record attendance.
-4. To fix a mistake, open the same class and choose Correct recorded attendance.
+1. Tap Take attendance and choose the class if you are asked.
+2. Everyone starts as present. Tap who is absent, or type their roll numbers.
+3. Choose Review, check the numbers and names, then save.
+4. To fix a mistake, open the same class and choose Correct a mark, or change it in Correct recorded attendance.
 
 ### Make and publish an assignment
 

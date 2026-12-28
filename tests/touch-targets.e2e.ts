@@ -9,7 +9,7 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 // must each draw an outline or a focus ring. Fictional data only.
 const plan: [string, string, string[]][] = [
   ["student", "student", ["/", "/timetable", "/transport", "/notices", "/cases", "/settings", "/learning"]],
-  ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities"]],
+  ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities", "/attendance/take"]],
   ["hod", "hod", ["/", "/cases", "/attendance-exceptions"]],
   ["admin", "admin", ["/", "/admin/pilot-health", "/admin/students", "/cases"]],
 ];

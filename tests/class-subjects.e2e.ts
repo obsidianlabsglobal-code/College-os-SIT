@@ -124,8 +124,8 @@ test("the HOD adds two subjects to a class, a student approved earlier sees both
     await held.getByLabel("Started at").fill("06:05");
     await held.getByLabel("Ended at").fill("06:55");
     await held.getByRole("button", { name: "Open roll sheet" }).click();
-    await expect(page).toHaveURL(/\/timetable\?.*session=/);
-    await expect(page.locator("#class-details")).toContainText(first);
+    await expect(page).toHaveURL(/\/attendance\/take\?.*session=/);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toContainText(first);
     await page.screenshot({ path: `${evidence}/teacher-roll-sheet-1366.png`, fullPage: true });
   } finally {
     // The demo teachers and student keep only their fixture courses, so later tests see the same Today and course lists.
