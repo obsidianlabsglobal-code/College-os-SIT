@@ -11,7 +11,8 @@ type Found = { el: HTMLElement | null; viaMore: boolean };
 type Box = { top: number; left: number; width: number; height: number };
 const PAD = 6, GAP = 12, GUTTER = 16;
 
-const shown = (el: Element | null | undefined): el is HTMLElement => !!el && el.getClientRects().length > 0;
+// checkVisibility also knows a link inside a closed menu group, which still has a box in newer browsers but is not on the screen.
+const shown = (el: Element | null | undefined): el is HTMLElement => !!el && el.getClientRects().length > 0 && (el.checkVisibility?.() ?? true);
 function find(step: TourStep): Found | null {
   if (step.menu) {
     const links = [...document.querySelectorAll<HTMLElement>(`#workspace-navigation a[href^='${step.menu}?']`)];

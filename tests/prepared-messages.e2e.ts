@@ -1,4 +1,5 @@
 import { expect,test } from "@playwright/test";
+import { openWorkflow } from "./workspace-navigation";
 import { demoEmail,demoPassword,fixtures } from "../scripts/fixtures";
 
 test("student drafts and copies a personal letter without submitting it; role scope remains enforced",async ({page})=>{
@@ -8,8 +9,7 @@ test("student drafts and copies a personal letter without submitting it; role sc
   await page.getByLabel("Email").fill(demoEmail("student"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await page.getByRole("button",{name:"More",exact:true}).click();
-  await page.getByRole("dialog").getByRole("link",{name:"Letter drafts"}).click();
+  await openWorkflow(page,"Letter drafts");
   await expect(page.getByRole("heading",{name:"Letter drafts",exact:true})).toBeVisible();
   await page.getByLabel("Addressed to").fill("Head of Department");
   await page.getByLabel("From date").fill("2026-12-17");

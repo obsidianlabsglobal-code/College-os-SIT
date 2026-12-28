@@ -35,6 +35,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await expect(menu.getByRole("link",{name:"College setup"})).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
+  await openOverview(page);
   const open=page.getByRole("button",{name:"Ask AURA"});
   await open.click();
   const sheet=page.getByRole("dialog",{name:"Academic lookup"});

@@ -435,7 +435,7 @@ test("N4: work due soon gives one alert, the new assignment with its deadline; a
 test("PR-015: an alert about a request names its kind, for its owner and when it waits too long", async () => {
   const student = as.get("student")!, words = { enrollment_letter: "Enrollment letter request", library: "Library request", other: "Request" } as const;
   for (const [category, name] of Object.entries(words)) {
-    const id = await createRequest(student, `Fictional ${category} ${tag}`, category as keyof typeof words);
+    const id = await createRequest(student, `Fictional ${words[category as keyof typeof words]} ${tag}`, category as keyof typeof words);
     await owner.query("UPDATE service_request SET assigned_to=$2,assigned_at=now(),created_at=now()-interval '3 days' WHERE id=$1", [id, account("admin")]);
     await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,ref) VALUES ($1,$2,$3,'service_request.assigned',$4)", [i, account("admin"), id, marker]);
     await runQuickPass({ steps: steps() });

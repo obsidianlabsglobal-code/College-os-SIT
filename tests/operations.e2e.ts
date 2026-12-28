@@ -1,7 +1,7 @@
 // covers: AD-018, AD-022, AD-024, SA-017
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
-import { openWorkflow } from "./workspace-navigation";
+import { openOverview, openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -23,6 +23,7 @@ test("admin claims a request from the unassigned queue, then finds the change in
   await db.end();
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.31" });
   await signIn(page, "admin");
+  await openOverview(page);
   await expect(page.getByLabel("Operations report")).toContainText("Unassigned open requests");
   await page.goto(`/requests?institution=${f.institution}&role=admin&view=unassigned`);
   const record = page.getByRole("article").filter({ hasText: text });

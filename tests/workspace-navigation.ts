@@ -16,14 +16,18 @@ export async function menuLink(page:Page, name:string | RegExp) {
   const phone = await more.isVisible();
   if (phone) await more.click();
   const menu = phone ? page.getByRole("dialog").getByRole("navigation",{name:"More workflows"}) : nav;
-  const link = menu.getByRole("link",{name,exact:true}), hidden = page.getByRole("link",{name,exact:true,includeHidden:true});
-  if (!await link.isVisible()) await menu.locator("details").filter({has:hidden}).locator("summary").click();
+  const link = menu.getByRole("link",{name,exact:true});
+  // A page in a closed group is found by its written label: in the phone's sheet a hidden link would also be named by the hint under it.
+  const words = typeof name === "string" ? new RegExp(`^${name.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&")}$`) : name;
+  const label = page.locator(".nx-link-text > span:first-child").filter({hasText:words});
+  if (!await link.isVisible()) await menu.locator("details").filter({has:label}).locator("summary").click();
   await expect(link).toBeVisible();
   return link;
 }
 
-/** The charts, lists and reports of the person's role: the same workspace as the page they are on. */
+/** The charts, lists and reports of the person's role: from the menu's own link, in the same workspace. */
 export async function openOverview(page:Page) {
-  await page.goto("/overview" + new URL(page.url()).search);
+  // The menu's own link: right after signing in the address of Today names no workspace yet, and every other page needs one.
+  await page.goto((await page.locator("#workspace-navigation a[href^='/overview?']").first().getAttribute("href"))!);
   await expect(page.getByRole("heading",{name:"Full overview",level:1})).toBeVisible();
 }

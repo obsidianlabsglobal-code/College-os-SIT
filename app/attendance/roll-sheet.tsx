@@ -247,7 +247,7 @@ function Editor({ current, session, revision, learners, correction, title, when,
   // Without JavaScript the check step comes back from the server and stands in for the list; with it, it is a sheet over the list.
   const inPlace = checking && !ready;
   return <section className={styles.sheet} aria-labelledby={id}>
-    <form ref={form} action={formAction} onSubmit={submit} autoComplete="off" aria-busy={saving !== "no"}>
+    <form ref={form} action={formAction} onSubmit={submit} data-keeps-unsent={ready || undefined} autoComplete="off" aria-busy={saving !== "no"}>
       <input type="hidden" name="institution" value={current.institution} />
       <input type="hidden" name="session" value={session} />
       <input type="hidden" name="revision" value={revision} />

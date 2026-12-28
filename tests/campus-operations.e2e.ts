@@ -74,7 +74,7 @@ test("a student requests a supervised lab slot the office approves, and borrows 
     await expect(page.getByText("0 of 1 available")).toBeVisible();
     const check = page.getByRole("form", { name: "Check when a room is free" });
     await check.getByLabel("Check room").selectOption({ label: `Lab ${tag}` });
-    await check.getByLabel("On").fill(tomorrowNight.slice(0, 10));
+    await check.getByLabel("On", { exact: true }).fill(tomorrowNight.slice(0, 10));
     await check.getByRole("button", { name: "Show taken times" }).click();
     await expect(page.getByRole("status", { name: "Taken times" })).toContainText(/9:00\s?pm – 10:00\s?pm · Booked/i);
     await expect(page.getByRole("status", { name: "Taken times" })).not.toContainText("Robot build");

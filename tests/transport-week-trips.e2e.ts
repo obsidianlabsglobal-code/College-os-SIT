@@ -44,7 +44,8 @@ for (const { ip, ...size } of sizes) test(`trips make themselves around a holida
     await signIn(page, "replacement");
     await page.goto(`/transport?institution=${i}&role=transport`);
     const panel = page.getByRole("region", { name: "Trips for the next 7 days" });
-    await expect(panel.getByText("No trips are made yet.")).toBeVisible();
+    // Today has no service of its own, so nothing is missing before tomorrow.
+    await expect(panel.getByText(`No trips after ${tripDays([day(0)])}.`)).toBeVisible();
     await panel.getByRole("button", { name: "Create trips for the next 7 days" }).click();
     await expect(panel.getByText(`Trips are made up to ${tripDays([day(6)])}.`)).toBeVisible();
     await expect(panel.getByText("Next check tonight.")).toBeVisible();

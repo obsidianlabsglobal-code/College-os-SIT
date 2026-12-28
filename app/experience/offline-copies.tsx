@@ -61,7 +61,8 @@ export function OfflineCopies() {
     const onSubmit = (event: SubmitEvent) => {
       const form = event.target as HTMLFormElement | null;
       if (form?.hasAttribute("data-sign-out")) void clearCopies();
-      if (navigator.onLine) return;
+      // A form that keeps its own unsent work and says so itself (the roll sheet) is left to do that.
+      if (navigator.onLine || form?.hasAttribute("data-keeps-unsent")) return;
       // Captured on window, before React's own listener: nothing is sent and nothing typed is lost.
       event.preventDefault();
       event.stopPropagation();
