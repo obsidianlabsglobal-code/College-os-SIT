@@ -3,14 +3,15 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("HOD and principal boards show responsibilities, rosters and department comparison", async ({ page }, testInfo) => {

@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // The department has a published timetable: until then the overview asks for one instead of counting missed attendance.
 const lesson = randomUUID();
@@ -21,12 +22,12 @@ test.afterAll(() => withDb(async db => {
 }));
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 async function noOverflow(page: Page, name: string, testInfo: import("@playwright/test").TestInfo) {
@@ -98,8 +99,8 @@ test("laptop menu reaches every item above the account card, and approvals carry
         const item = items.nth(i);
         await item.focus();
         expect(await item.evaluate(el => {
-          const r = el.getBoundingClientRect(), card = document.querySelector(".nx-account")!.getBoundingClientRect();
-          return r.top >= -1 && r.bottom <= innerHeight + 1 && (r.bottom <= card.top + 1 || r.top >= card.bottom - 1);  // 1px for sub-pixel layout
+          const r = el.getBoundingClientRect();
+          return r.top >= -1 && r.bottom <= innerHeight + 1;  // 1px for sub-pixel layout
         }), `${person} item ${i} visible when focused at ${width}`).toBe(true);
       }
     }

@@ -32,7 +32,7 @@ test("in a browser tab the line about installing comes on the third visit, until
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     return { context, page };
   };
   const early = await signIn(false, 1);

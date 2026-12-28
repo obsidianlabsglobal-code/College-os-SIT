@@ -2,16 +2,17 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // ID-009 temporary suspension: the office suspends a teacher, who then finds no workspace at this college, and
 // reinstates them. Fictional data only.
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("the office suspends and reinstates a teacher's access", async ({ page }, testInfo) => {

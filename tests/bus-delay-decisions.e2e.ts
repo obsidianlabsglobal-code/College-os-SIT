@@ -25,7 +25,7 @@ for (const [width, day] of [[390, "2026-10-28"], [1366, "2026-10-21"]] as const)
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/timetable?institution=${f.institution}&role=faculty&day=${day}&session=${fx.ids.first}`, { waitUntil: "networkidle" });
     const region = page.getByRole("region", { name: "Bus delays" });
     await expect(region).toContainText(student.name);

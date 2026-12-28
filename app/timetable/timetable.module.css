@@ -1,15 +1,10 @@
-.page { display: grid; gap: var(--space-4); padding-block: var(--space-5); min-width: 0; }
-.page .hero { justify-content: flex-start; }
-.hero > div:first-child { flex: 1 1 100%; }
-@media (min-width: 55rem) { .hero > div:first-child { flex: 1 1 0; } }
-.hero { display: grid; gap: var(--space-2); align-content: start; }
+.page { display: grid; gap: var(--space-4); padding-block: 0 var(--space-5); min-width: 0; }
 .planner { display: grid; gap: var(--space-4); align-items: start; }
 .timeline { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
 .session { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr); gap: var(--space-3);
   padding: var(--space-3); border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--canvas); overflow-wrap: anywhere; }
 .session a { font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
 .session time { font-variant-numeric: tabular-nums; padding-block: .45rem; }
-.next { background: var(--tint); border-color: var(--border); }
 .forecast { margin-top: var(--space-3); }
 .forecast summary { cursor: pointer; padding-block: var(--space-2); font-weight: 650; }
 .forecast input { max-width: 12rem; }
@@ -31,7 +26,6 @@
 .week a[aria-current], .week a:hover { background: var(--sage); }
 .week span { font-size: var(--text-xs); color: var(--muted); }
 .week time { font-size: var(--text-sm); font-weight: 650; }
-.next { background: var(--atmosphere); }
 .weekCalendar > summary { color: var(--accent-text); font-weight: 650; }
 .week { list-style: none; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
 .week > li { min-width: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); }
@@ -60,7 +54,7 @@
 .page .strip a[aria-current] span { color: inherit; opacity: .85; }
 .page .strip a[aria-current] i:not([data-count="0"]) { background: var(--on-accent); }
 .days { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
-.dayLabel { font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
+.dayLabel { font-size: var(--text-sm); color: var(--muted); margin: 0; }
 .session { grid-template-columns: 4.5rem minmax(0,1fr) auto; align-items: center; background: var(--surface); border-inline-start: 4px solid var(--accent); }
 .session time { display: grid; padding: 0; }
 .session time strong { font-size: var(--text-base); white-space: nowrap; }
@@ -79,9 +73,6 @@
 .state[data-state="draft"] { background: var(--peach); color: var(--warning); }
 .session[data-live] .state { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: var(--text-sm); } .state { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
-.hero { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:var(--space-3); }
-.hero h1 { line-height:1.1; letter-spacing:-.04em; }
-.eyebrow { color: var(--accent-text); font-size:var(--text-sm); font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
 .periodControls { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin-block:var(--space-3); }
 .periodControls a,.shortcut { display:inline-flex; align-items:center; justify-content:center; min-height:44px;
   padding:.4rem .75rem; background:var(--surface); color: var(--accent-text); border:1px solid var(--control-border);
@@ -100,7 +91,6 @@
 }
 
 /* Living Geometry, full pass: timetable blocks by state with soft tints, times always visible, list on phones. Styling only. */
-.next { background: var(--atmosphere), var(--surface); border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); }
 .session { min-height: 3.25rem; border-radius: var(--radius-control); border-inline-start-width: 3px; background: color-mix(in srgb, var(--chart-1) 6%, var(--surface)); }
 .session time strong { font-weight: 650; color: var(--ink); }
 .session[data-state="conducted"] { background: color-mix(in srgb, var(--chart-success) 7%, var(--surface)); }
@@ -125,38 +115,29 @@
 }
 
 /* NEXUS Ink (4 Dec): the next class sits on the ink slab, sessions read as quiet rows with an ink time and a hex state. */
-.hero h1 { font-size: var(--text-hero); line-height: .98; letter-spacing: -.045em; }
-.eyebrow { color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; }
-.next { display: grid; gap: .5rem; padding: clamp(1.25rem, 3vw, 2rem); border-color: transparent; background-color: var(--slab); color: var(--slab-text); }
-.page .next h2 { margin: 0; color: var(--volt); font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
-.next a { width: fit-content; color: var(--slab-text); font: 700 var(--text-title)/1.05 var(--font-display); letter-spacing: -.035em; text-decoration: none; }
-.next a:hover { text-decoration: underline; text-decoration-color: var(--volt); text-decoration-thickness: 2px; }
-.next :global(.meta) { margin: 0; color: var(--slab-muted); font: 500 var(--text-sm)/1.4 var(--font-mono); }
+.next { display: grid; gap: .5rem; padding: clamp(1.25rem, 3vw, 2rem); border-color: transparent; color: var(--slab-text); }
+.page .next h2 { margin: 0; color: var(--area-solid); font: 600 var(--text-sm)/1.2 var(--font-body); }
+.next a { width: fit-content; color: var(--slab-text); font: 700 var(--text-title)/1.05 var(--font-display); letter-spacing: var(--track-display); text-decoration: none; }
+.next a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.next :global(.meta) { margin: 0; color: var(--slab-muted); font: 500 var(--text-sm)/1.4 var(--font-body); }
 .session { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-.session time strong { font: 600 var(--text-base)/1.2 var(--font-mono); }
+.session time strong { font: 600 var(--text-base)/1.2 var(--font-body); }
 .session[data-state="conducted"], .session[data-state="cancelled"] { border-inline-start-color: var(--border); }
 .session[data-state="draft"] { border-style: dashed; }
-.session[data-live] { background: var(--volt-tint); border-color: var(--ink); }
-.state { font: 600 var(--text-xs)/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sunken); }
+.session[data-live] { background: var(--mint-tint); border-color: var(--mint-strong); }
+.state { font: 600 var(--text-xs)/1.4 var(--font-body); background: var(--sunken); }
 .page .segmented a[aria-current], .page .strip a[aria-current] { box-shadow: none; }
-.page .strip a[aria-current] { background: var(--ink); color: var(--paper, var(--canvas)); }
-.strip i:not([data-count="0"]) { background: var(--volt-strong); box-shadow: 0 0 0 1px var(--ink); }
+.page .strip a[aria-current] { border-color: transparent; background: var(--area-solid); color: var(--volt-ink); }
+.page .strip a[aria-current] i:not([data-count="0"]) { background: var(--volt-ink); }
+.strip i:not([data-count="0"]) { background: var(--area-strong); box-shadow: none; }
 
-/* Design PDF (10 Dec): timetable blocks by type in the premium families. A coloured edge, a tint and a word, never colour alone. */
-.session[data-kind] { border-inline-start: 4px solid var(--kind-edge); }
-.session[data-kind="class"] { --kind-edge: var(--sky-strong); --kind-tint: var(--sky-tint); --kind-text: var(--sky-text); }
-.session[data-kind="lab"] { --kind-edge: var(--lavender-strong); --kind-tint: var(--lavender-tint); --kind-text: var(--lavender-text); }
-.session[data-kind="mentoring"] { --kind-edge: var(--rose-strong); --kind-tint: var(--rose-tint); --kind-text: var(--rose-text); }
-.session[data-kind="library"] { --kind-edge: var(--mint-strong); --kind-tint: var(--mint-tint); --kind-text: var(--mint-text); }
-.session[data-kind="exam"] { --kind-edge: var(--apricot-strong); --kind-tint: var(--apricot-tint); --kind-text: var(--apricot-text); }
-.kind { display: inline-block; margin-inline-start: .375rem; padding: .0625rem .5rem; border-radius: 999px;
-  font: 600 var(--text-xs)/1.4 var(--font-body); background: var(--kind-tint); color: var(--kind-text); vertical-align: .125rem; }
+/* A subject keeps its own colour (subjectHue in lib/areas.ts); the rows and the hour grid draw it, always beside its name. */
 
 /* Design Bible attendance what-if (10 Dec): two sliders and a projected bar against the target, mint for at/above, apricot below. */
 .whatIf { display: grid; gap: .75rem; margin-block: .75rem; }
 .slide { display: grid; gap: .25rem; font-size: var(--text-base); }
 .slide span { display: flex; justify-content: space-between; gap: 1rem; }
-.slide b { font: 700 var(--text-base)/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.slide b { font: 700 var(--text-base)/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .slide input[type="range"] { inline-size: 100%; accent-color: var(--ink); min-block-size: 44px; }
 .whatIfBar { position: relative; display: block; block-size: .75rem; border-radius: 6px; background: var(--chart-track); }
 .whatIfBar span { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 6px; background: var(--mint-strong); transition: width .25s ease; }
@@ -165,5 +146,5 @@
 /* Bible p7 collision markers on the person's own week. */
 .session[data-clash] { box-shadow: inset 0 0 0 2px var(--rose-strong); }
 .clash { display: inline-flex; align-items: center; gap: .375rem; margin: .25rem 0 0; color: var(--rose-text); font-size: var(--text-sm); font-weight: 600; }
-.clash::before { content: "!"; display: inline-grid; place-items: center; inline-size: 1.125rem; block-size: 1.125rem; border-radius: 50%; background: var(--rose-strong); color: var(--on-status); font: 700 var(--text-xs)/1 var(--font-mono); }
+.clash::before { content: "!"; display: inline-grid; place-items: center; inline-size: 1.125rem; block-size: 1.125rem; border-radius: 50%; background: var(--rose-strong); color: var(--on-status); font: 700 var(--text-xs)/1 var(--font-body); }
 @media (prefers-reduced-motion: no-preference) { .page .segmented a[aria-current] { animation: segIn 280ms ease-out both; } @keyframes segIn { from { opacity: .4; transform: scaleX(.75); } } }

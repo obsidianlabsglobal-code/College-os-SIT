@@ -79,7 +79,7 @@ for (const [width, height] of sizes) {
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const banner = page.getByRole("complementary", { name: "Install College OS" });
     await expect(banner).toBeVisible();
     const top = () => page.evaluate(() => document.querySelector("main > *")!.getBoundingClientRect().top);

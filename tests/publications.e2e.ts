@@ -18,7 +18,7 @@ test("a teacher adds a publication with provenance, finds it by keyword and copi
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/growth?institution=${fixtures.institution}&role=faculty`);
     await page.getByRole("link", { name: "Search and cite the department publication library" }).click();
     await expect(page.getByRole("heading", { name: "Publication library" })).toBeVisible();

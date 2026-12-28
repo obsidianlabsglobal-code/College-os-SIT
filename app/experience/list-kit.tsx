@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { Hue } from "../../lib/areas";
 import styles from "./list-kit.module.css";
 
 // List kit (11 Dec, /mnt/project-files/college-os-design-review/list-design-rules.md): grouped lists with pinned headers, a time column,
 // rows that are tappable end to end with no underline, a coloured type bar instead of a badge, and one row per subject per time slot.
-// Colour families match the month grid: class sky, deadline apricot, exam rose, event lavender, institution date mint.
-export type ListTone = "sky" | "lavender" | "rose" | "mint" | "apricot" | "neutral";
+// A class carries its subject's own colour (subjectHue in lib/areas.ts); other dates match the month grid: deadline apricot, exam rose, event lavender.
+export type ListTone = Hue | "neutral";
 
 /** An ordered list of groups (days), each with a header that stays pinned while its rows scroll. */
 export function GroupedList({ label, children }: { label: string; children: ReactNode }) {

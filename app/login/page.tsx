@@ -22,7 +22,7 @@ export default function LoginPage() {
       <GoogleSignIn />
       <section className="panel stack">
         <p><strong>Teachers and students</strong> sign in with a 6-digit code sent to their email. No password needed.</p>
-        <div><Link className="button" href="/login/code">Sign in with an email code</Link></div>
+        <div><Link className="button nx-main" href="/login/code">Sign in with an email code</Link></div>
       </section>
       <section className="panel">
         <p className="meta"><strong>Office accounts</strong> use a password.</p>

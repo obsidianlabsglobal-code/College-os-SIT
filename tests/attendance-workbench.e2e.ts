@@ -6,6 +6,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { fixtures as f, demoEmail, demoPassword } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 async function signIn(page: Page, persona: string) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
@@ -13,7 +14,7 @@ async function signIn(page: Page, persona: string) {
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 /** A class of 60: the demo student (no USN) and 59 with roll numbers 1 to 59. Each class is [starts, ends] in minutes from now. */
@@ -175,7 +176,7 @@ test("a refresh and a lost connection keep the marks on the phone, and sign out 
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":roll:") || k.includes("roll")).length)).toBe(0);
     await page.goto(take(fx.sessions[1]));
     await student(sheet, 5).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page.getByLabel("Password")).toBeVisible();
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("nexus-draft-")).length)).toBe(0);
   } finally { await context.setOffline(false); await fx.clear(); }

@@ -16,7 +16,7 @@ test("the office records a new place for equipment and sees the move history on 
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`/facilities?institution=${f.institution}&role=admin`);
     const panel = page.getByRole("region", { name: "Equipment status" });

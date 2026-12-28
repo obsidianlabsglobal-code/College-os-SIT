@@ -12,7 +12,7 @@ async function open(page: Page, alias: "principal" | "admin") {
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/careers?institution=${f.institution}&role=${alias}`);
   return page.getByRole("region", { name: "Placement employers" });
 }

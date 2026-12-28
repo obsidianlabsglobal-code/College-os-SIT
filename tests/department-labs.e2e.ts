@@ -3,16 +3,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // DH-018 journey: the office records a department lab, the HOD checks free times and requests it weekly for a section,
 // the office approves every waiting date, and the HOD sees the approval. Phone and laptop widths without sideways scroll.
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 const date = (days: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86400000));

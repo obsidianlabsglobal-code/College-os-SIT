@@ -67,7 +67,7 @@ for (const role of ["student", "faculty"] as const) test(`a new ${role} gets the
     expect(await outcome()).toBe("finished");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await expect(page.locator("dialog.guide-tour"), "finished: not shown again after a reload").toHaveCount(0);
 
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -105,7 +105,7 @@ for (const role of ["student", "faculty"] as const) test(`a new ${role} gets the
       expect(await outcome()).toBe("skipped");
     }
     await page.reload();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await expect(page.locator("dialog.guide-tour"), "the replay link does not stick after a reload").toHaveCount(0);
   } finally {
     await db.query("DELETE FROM audit_event WHERE actor_id=$1", [id]);

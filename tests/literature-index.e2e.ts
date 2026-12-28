@@ -27,7 +27,7 @@ test("a teacher's search also shows the external index with provenance, cites it
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/publications?institution=${fixtures.institution}&role=faculty`);
     const outside = page.getByRole("region", { name: "External index" });
     await expect(outside).toContainText("Test index: fictional records for local and pilot use.");

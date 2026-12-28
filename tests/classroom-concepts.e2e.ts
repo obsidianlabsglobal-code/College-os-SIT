@@ -10,7 +10,7 @@ test("a teacher identifies most missed classroom concepts from bounded practice 
   try{
     await page.setExtraHTTPHeaders({"x-forwarded-for":"198.18.140.14"});await page.goto('/login');
     await page.getByLabel('Email').fill(demoEmail('faculty'));await page.getByLabel('Password').fill(demoPassword);
-    await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/outcomes?institution=${f.institution}&role=faculty&offering=${f.offering}`);
     const panel=page.getByRole('region',{name:'Classroom concepts from practice',exact:true});
     await expect(panel).toContainText(x.name);await expect(panel).toContainText('5 of 5 practice responses missed (100%)');

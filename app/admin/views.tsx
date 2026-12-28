@@ -280,7 +280,7 @@ export async function JoiningView({ current }: { current: Scope }) {
         <li key={role}><a href={`/join-qr/${role}.svg`} download={`NEXUS-join-${role}.svg`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/join-qr/${role}.svg`} alt={`QR code to join as ${name}`} width={132} height={132} /></a>
-          <strong>{name}</strong><code>/join/{role.replace(/^student-(\w)$/, "student?class=$1")}</code></li>)}</ul>
+          <strong>{name}</strong><code>/join/<wbr />{role.replace(/^student-(\w)$/, "student?class=$1")}</code></li>)}</ul>
     </section>
     <section className="panel stack" aria-labelledby="pilot-departments">
       <h2 id="pilot-departments">Departments switched on</h2>

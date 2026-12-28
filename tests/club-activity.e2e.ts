@@ -30,7 +30,7 @@ for (const width of [390,1366]) {
       await page.getByLabel("Email").fill(demoEmail("faculty"));
       await page.getByLabel("Password").fill(demoPassword);
       await page.getByRole("button",{name:"Sign in",exact:true}).click();
-      await expect(page.getByRole("button",{name:"Sign out",exact:true})).toBeVisible();
+      await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
       await page.goto(`/clubverse/${id}?institution=${fixtures.institution}&role=faculty`);
       await expect(page.getByRole("heading",{name})).toBeVisible();
       await expect(page.getByText(/^Faculty advisors: /)).toBeVisible();

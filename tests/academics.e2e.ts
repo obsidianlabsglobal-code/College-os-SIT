@@ -57,7 +57,7 @@ test("what needs me on Today, then every subject on My academics", async ({ page
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height] of [[390, 844], [1366, 768]]) {
       const fits = async (what: string) => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${what} at ${width} px`).toBe(width);

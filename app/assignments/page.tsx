@@ -1,3 +1,4 @@
+import { subjectHue } from "../../lib/areas";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { studentAssignmentSummaries } from "../../lib/assignments";
@@ -40,7 +41,7 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ i
   const board = selection.view === "board";
   const card = (row: Row, group: DueGroup) => <li key={row.id} data-group={group}>
     <Link className={styles.title} href={`/assignments/${row.id}?${query}`}>{row.title}</Link>
-    <p className={styles.meta}>{row.course} · {row.section}</p>
+    <p className={`nx-subject ${styles.meta}`} data-hue={subjectHue(row.course)}>{row.course} · {row.section}</p>
     <p className={styles.due}><span className={styles.tag} data-group={group}>{status(row, group)}</span>
       <time dateTime={row.deadline.toISOString()}>{fmt.dayMonth(row.deadline)}</time></p>
   </li>;
@@ -51,7 +52,7 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ i
       <thead><tr><th scope="col">Assignment</th><th scope="col">Course</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
       <tbody>{groups[group].map(row => <tr key={row.id}>
         <th scope="row"><Link className={styles.title} href={`/assignments/${row.id}?${query}`}>{row.title}</Link></th>
-        <td>{row.course} · {row.section}</td>
+        <td><span className="nx-subject" data-hue={subjectHue(row.course)}>{row.course} · {row.section}</span></td>
         <td><time dateTime={row.deadline.toISOString()}>{fmt.dayMonth(row.deadline)}</time></td>
         <td><span className={styles.tag} data-group={group}>{status(row, group)}</span></td>
       </tr>)}</tbody>

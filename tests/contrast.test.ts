@@ -30,7 +30,7 @@ function failing(fronts: string[], backs: string[], least: number) {
 }
 
 const papers = ["canvas", "surface", "surface-elevated", "sunken", "control-rest", "control-hover"];
-const families = ["lavender", "mint", "sky", "apricot", "rose"];
+const families = ["lavender", "mint", "sky", "apricot", "rose", "teal", "cyan", "gold", "fuchsia", "steel"];
 const tints = ["volt-tint", "tint-strong", "sage", "peach", "sky", "rose", ...families.map(f => `${f}-tint`)];
 
 test("every text colour reads on every paper", () => {
@@ -47,10 +47,26 @@ test("text reads on tinted cards, and each tone on its own tint", () => {
 test("text reads on filled buttons, marks and the ink slab", () => {
   assert.deepEqual([
     ...failing(["on-accent"], ["accent", "accent-hover"], 4.5),
-    ...failing(["on-status"], ["success", "warning", "danger", "danger-solid", "info", "sky-strong", "lavender-strong", "rose-strong", "mint-text", "rose-text", "sky-text"], 4.5),
-    ...failing(["volt-ink"], ["volt", "volt-strong", "apricot-strong", "warning-solid"], 4.5),
+    ...failing(["on-status"], ["success", "warning", "warning-solid", "danger", "danger-solid", "info", "sky-strong", "lavender-strong", "rose-strong", "mint-text", "rose-text", "sky-text"], 4.5),
+    ...failing(["volt-ink"], ["volt", "volt-strong", "apricot-strong", "badge"], 4.5),
     ...failing(["slab-text", "slab-muted", "volt"], ["slab", "slab-2"], 4.5),
   ], []);
+});
+test("the part of the college a page belongs to reads everywhere it is shown", () => {
+  const solids = [...families.map(f => `${f}-solid`), "paper-solid"];
+  assert.deepEqual([
+    // The black icon on the bright tile, and the bright icon in the dark menu.
+    ...failing(["volt-ink"], solids, 7), ...failing(solids, ["slab", "slab-2"], 7),
+    // Page names and their line of context lie on a wash that runs from the tint to the paper; so do back links.
+    ...failing(["ink", "muted", "tertiary", "faint", "accent-text"], families.map(f => `${f}-tint`), 4.5),
+  ], []);
+  // Every area in lib/areas.ts has its colours, and each colour is one of the families tested here.
+  const rules = new Map([...css.matchAll(/\[data-area="([a-z]+)"\][^{]*\{([^}]+)\}/g)].filter(m => m[2].includes("--area-solid")).map(m => [m[1], m[2]]));
+  for (const area of ["today", "classes", "attendance", "marks", "exams", "bus", "money", "notices", "clubs", "help", "college"])
+    for (const part of ["tint", "strong", "text", "solid"]) {
+      const family = rules.get(area)?.match(new RegExp(`--area-${part}: var\\(--([a-z]+)-${part}\\)`))?.[1];
+      assert.ok(family && (families.includes(family) || part === "solid" && family === "paper"), `${area} ${part}`);
+    }
 });
 test("controls, focus and chart marks stand out from what is behind them", () => {
   const marks = ["chart-1", "chart-2", "chart-3", "chart-success", "chart-warning", "chart-alert", "cat-1", "cat-2", "cat-3", "cat-4", ...families.map(f => `${f}-strong`)];

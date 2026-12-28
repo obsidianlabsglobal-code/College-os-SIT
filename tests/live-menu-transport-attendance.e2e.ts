@@ -10,7 +10,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("student finds Transport in the More menu and a plain no-routes page at 390 px and 1366 px", async ({ page }, testInfo) => {

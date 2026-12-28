@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 
@@ -18,8 +19,8 @@ test("the office imports a teacher, a new student joins by email code, the teach
     return (await db.query("SELECT body FROM dev_mailbox WHERE to_email=$1 ORDER BY id DESC LIMIT 1", [email])).rows[0].body.match(/\b(\d{6})\b/)[1] as string;
   };
   const codeSignIn = async (email: string) => {
-    if (await page.getByRole("button", { name: "Sign out" }).isVisible()) {
-      await page.getByRole("button", { name: "Sign out" }).click();
+    if (await page.getByRole("button", { name: "Your account" }).isVisible()) {
+      await signOut(page);
       await expect(page).toHaveURL(/\/login$/);
     }
     await page.goto("/login/code");
@@ -38,7 +39,7 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(at("admin", "/admin/roster-import"));
     await page.getByLabel("Where the teacher list came from").fill("College staff register");
     await page.getByLabel("Teacher list authorized by (name and post)").fill("Fictional Principal");
@@ -49,7 +50,7 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await expect(page.getByRole("heading", { name: "Imported" })).toBeVisible();
 
     // A new student opens the college's join link, signs in with a code, and asks to join Section B.
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
     await page.goto(`/join/student?institution=${f.institution}`);
     await expect(page).toHaveURL(/\/login\/code\?next=/);

@@ -10,7 +10,7 @@ test("a student asks AURA in plain words and gets sourced answers from their own
   await page.getByLabel("Email").fill(demoEmail("student"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/aura?institution=${f.institution}&role=student`);
   await page.getByRole("link", { name: "Ask AURA a question in plain words" }).click();
   await page.getByRole("textbox", { name: "Question" }).fill("What's due this week and where is my lab?");

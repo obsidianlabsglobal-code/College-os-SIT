@@ -15,7 +15,7 @@ test("the office adds a campus and sets the academic year from a phone, and read
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/admin?institution=${f.institution}&role=admin&view=college`);
     const college = page.getByRole("region", { name: "Name, logo and date format" });
     await college.getByLabel("Current academic year (like 2026-27)").fill("2026-27");

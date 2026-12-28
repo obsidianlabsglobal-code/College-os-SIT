@@ -11,15 +11,16 @@ import {changeOccupancy} from "../lib/transport/occupancy";
 import {publishFictionalTransportPosition} from "../lib/transport/telemetry";
 import {changeDisruption,officeDisruptions} from "../lib/transport/disruptions";
 import type {Scope} from "../lib/scope";
+import { signOut } from "./sign-out";
 
 async function visit(page:Page,alias:string,role:Scope["role"]){
-  const signOut=page.getByRole("button",{name:"Sign out"});
-  if(await signOut.isVisible())await signOut.click();
+  const account=page.getByRole("button", { name: "Your account" });
+  if(await account.isVisible())await signOut(page);
   await page.goto("/login",{waitUntil:"networkidle"});
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(signOut).toBeVisible({timeout:25_000});
+  await expect(account).toBeVisible({timeout:25_000});
   await page.goto(`/transport?institution=${f.institution}&role=${role}`,{waitUntil:"networkidle"});
 }
 

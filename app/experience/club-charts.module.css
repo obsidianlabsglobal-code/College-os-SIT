@@ -10,7 +10,7 @@
 .col[data-family="rose"] { --fam: var(--rose-strong); }
 .col[data-family="mint"] { --fam: var(--mint-strong); }
 .col h4 { display: flex; justify-content: space-between; margin: 0; font-size: var(--text-base); }
-.col h4 span { color: var(--muted); font: 600 var(--text-xs)/1.4 var(--font-mono); }
+.col h4 span { color: var(--muted); font: 600 var(--text-xs)/1.4 var(--font-body); }
 .col ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .col li { display: grid; gap: .125rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .col li a { display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 44px; overflow-wrap: anywhere; }
@@ -21,7 +21,7 @@
 .graph { inline-size: 100%; max-inline-size: 30rem; block-size: auto; }
 .edge { stroke: var(--border-strong); stroke-linecap: round; }
 .count circle { fill: var(--surface); stroke: var(--lavender-strong); stroke-width: 1.5; }
-.count text { fill: var(--ink); font: 700 var(--text-xs) var(--font-mono); text-anchor: middle; }
+.count text { fill: var(--ink); font: 700 var(--text-xs) var(--font-body); text-anchor: middle; }
 .hub circle { fill: var(--sky-strong); }
 .hub text { fill: var(--on-accent); font: 700 var(--text-sm) var(--font-body); text-anchor: middle; }
 .node circle { fill: var(--surface); stroke: var(--mint-strong); stroke-width: 2.5; }

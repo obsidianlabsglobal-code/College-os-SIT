@@ -13,7 +13,7 @@ async function open(browser: Browser, baseURL: string | undefined, alias: string
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/ventures?institution=${f.institution}&role=${role}`);
   return page;
 }

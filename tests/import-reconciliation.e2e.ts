@@ -15,7 +15,7 @@ test("the office compares an outside student list and reads the outcome counts o
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/admin/roster-import?institution=${f.institution}&role=admin`);
     await page.getByRole("link", { name: "Compare an outside student list with NEXUS" }).click();

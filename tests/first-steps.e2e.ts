@@ -33,7 +33,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const today = `/?institution=${f.institution}&role=faculty`;
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });

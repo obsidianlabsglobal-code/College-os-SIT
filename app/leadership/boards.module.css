@@ -6,12 +6,11 @@
 @media (min-width: 64rem) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .hero { display: grid; gap: .625rem; padding: clamp(1.375rem, 3vw, 2.25rem); border: 0; border-radius: var(--radius-focus); }
-.hero h2 { margin: .25rem 0 0; max-width: 22ch; color: var(--slab-text); font: 700 var(--text-title)/1.02 var(--font-display); letter-spacing: -.045em; }
+.hero h2 { margin: .25rem 0 0; max-width: 22ch; color: var(--slab-text); font: 700 var(--text-title)/1.02 var(--font-display); letter-spacing: var(--track-display); }
 .hero :global(.meta) { max-width: 64ch; color: var(--slab-muted); }
 .hero :global(.row) a { color: var(--slab-text); }
-.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0; color: var(--volt) !important; font: 600 var(--text-xs)/1.2 var(--font-mono);
-  letter-spacing: .06em; text-transform: uppercase; }
-.eyebrow::before { content: ""; width: .55rem; height: .62rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
+.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0; color: var(--slab-muted) !important; font: 600 var(--text-xs)/1.2 var(--font-body); }
+.eyebrow::before { content: ""; width: .55rem; height: .62rem; background: var(--sky-solid); clip-path: var(--nx-hex-shape); }
 
 /* Figures on the slab: big numerals over hairlines. */
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 1rem 0 0; border-top: 1px solid var(--slab-line); }
@@ -19,8 +18,8 @@
 .kpis > div { min-width: 0; padding: 1rem 1rem .25rem 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .kpis > div + div { padding-inline-start: 1rem; border-inline-start: 1px solid var(--slab-line); }
 @media (max-width: 47.99rem) { .kpis > div:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; } .kpis > div:nth-child(n+3) { border-top: 1px solid var(--slab-line); } }
-.kpis dt { color: var(--slab-muted); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
-.kpis dd { margin: .5rem 0 0; color: var(--slab-text); font: 700 var(--text-title)/1 var(--font-display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.kpis dt { color: var(--slab-muted); font: 600 var(--text-xs)/1.3 var(--font-body); }
+.kpis dd { margin: .5rem 0 0; color: var(--slab-text); font: 700 var(--text-title)/1 var(--font-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; }
 .kpis + .kpis { margin-top: 0; }
 
 .people { display: grid; gap: 0; margin: .5rem 0 0; padding: 0; list-style: none; }
@@ -31,7 +30,7 @@
 .chips > div { display: flex; align-items: baseline; gap: .375rem; padding: .25rem .625rem; border-radius: 999px; background: var(--sunken); font-size: var(--text-xs); }
 .chips > div[data-attention] { background: var(--peach); color: var(--warning); }
 .chips dt { color: inherit; font-weight: 500; }
-.chips dd { margin: 0; font: 600 var(--text-xs)/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.chips dd { margin: 0; font: 600 var(--text-xs)/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .roster { columns: 12rem auto; margin: .5rem 0 0; padding: .375rem 0 0; font-size: var(--text-sm); list-style: none; }
 .roster li { break-inside: avoid; padding-block: .125rem; }
 .people details summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
@@ -40,7 +39,7 @@
 .hero > p:has(> a) { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 0; }
 .hero > p:has(> a) a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 1px solid #FFFFFF2E; border-radius: 999px;
   color: var(--slab-text); font-size: var(--text-sm); font-weight: 550; text-decoration: none; }
-.hero > p:has(> a) a:hover { border-color: var(--volt); color: var(--volt); }
+.hero > p:has(> a) a:hover { border-color: #FFFFFF; color: #FFFFFF; }
 .hero > p:has(> a) a:first-child:only-child, .hero > p:first-of-type:has(> a) a { }
 
 /* Ease-of-use pass (7 Dec 2026). The slab's link rows are pills, but a real button on the slab keeps its volt colours. */
@@ -55,7 +54,7 @@
 .tasks > li[data-attention] { border-color: var(--warning-solid); background: var(--peach); }
 .tasks > li > :global(.meta) { margin: 0 0 .5rem; }
 .tasks > li > :global(.button) { margin-top: auto; min-height: 44px; }
-.count { display: block; margin-bottom: .25rem; font: 700 var(--text-title)/1 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.count { display: block; margin-bottom: .25rem; font: 700 var(--text-title)/1 var(--font-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; }
 .tasks > li[data-attention] .count { color: var(--warning); }
 /* Tools that are not the day's decisions: a calm wrapped row of links under the board. */
 .tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }

@@ -8,7 +8,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("an HOD asks for a department briefing from the dashboard and gets source-linked items", async ({ page }, testInfo) => {

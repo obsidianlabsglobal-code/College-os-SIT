@@ -11,16 +11,23 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
-  // Phones keep one 56 px top row; Appearance lives in the More sheet (Living Geometry, 3 Dec).
+  // Phones keep one 56 px top row. Appearance is behind the person's own picture (28 Dec), with their profile, settings, help and Sign out.
   const more=page.getByRole("button",{name:"More",exact:true});
-  const theme=page.getByRole("dialog",{name:"Student menu"}).getByLabel("Appearance");
-  await more.click();
-  await theme.selectOption("light");
+  const me=page.getByRole("button",{name:"Your account"}), mine=page.getByRole("dialog",{name:"Your account"});
+  await me.click();
+  for (const name of ["Your profile","Settings","Help","Language and dates"]) await expect(mine.getByRole("link",{name})).toBeVisible();
+  await expect(mine.getByRole("button",{name:"Sign out",exact:true})).toBeVisible();
+  // The box itself is drawn over by its word, so it is chosen as a person does it: by the word, or from the keyboard.
+  const light=mine.getByRole("group",{name:"Appearance"}).getByRole("radio",{name:"Light"});
+  await light.focus();
+  await page.keyboard.press("Space");
   await page.reload();
-  await more.click();
-  await expect(theme).toHaveValue("light");
-  expect(await theme.evaluate(node=>getComputedStyle(node).colorScheme)).toBe("light");
+  await me.click();
+  await expect(light).toBeChecked();
+  expect(await light.evaluate(node=>getComputedStyle(node).colorScheme)).toBe("light");
   await page.keyboard.press("Escape");
+  await expect(mine).toBeHidden();
+  await expect(me).toBeFocused();
   await more.focus();
   await page.keyboard.press("Enter");
   const menu=page.getByRole("dialog",{name:"Student menu"});

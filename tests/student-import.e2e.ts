@@ -11,7 +11,7 @@ test("the office checks a student sheet and admits the clean rows", async ({ pag
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/admin/roster-import?institution=${f.institution}&role=admin`);
   const sheet = (rows: string) => `name,email,usn,semester,section,phone\n${rows}`;
   await page.getByLabel("How students are added").selectOption("approved");

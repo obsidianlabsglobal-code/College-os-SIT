@@ -9,7 +9,7 @@ async function open(page:Page, role:"faculty"|"student", route:string) {
   await page.getByLabel("Email").fill(demoEmail(role));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`${route}?institution=${f.institution}&role=${role}`);
 }
 

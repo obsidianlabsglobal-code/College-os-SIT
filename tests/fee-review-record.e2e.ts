@@ -6,7 +6,7 @@ const signIn=async(page:Page,alias:string)=>{
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 };
 const fees=(role:string)=>`/fees?institution=${fixtures.institution}&role=${role}`;
 test("saved sample evidence survives reload and a separate reviewer confirms it without posting",async ({page,browser})=>{

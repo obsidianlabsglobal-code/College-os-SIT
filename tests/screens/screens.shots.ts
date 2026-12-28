@@ -18,7 +18,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const at = (path: string, role: string) => { const u = new URL(path, "http://x"); u.searchParams.set("institution", f.institution); u.searchParams.set("role", role); return u.pathname + u.search + u.hash; };
 
@@ -60,6 +60,8 @@ test.beforeAll(async () => {
     await db.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,$2,$1||'@nexus.example.invalid',true)`, [`${tag}-join-${n}`, `Kiran Fictional ${n}`]);
     await db.query("INSERT INTO signup_request(institution_id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,$4,1,$5,$6)", [f.institution, `${tag}-join-${n}`, `Kiran Fictional ${n}`, `4QX25ZY00${n}`, f.section, f.term]);
   }
+  // The driver's own pages need a person with that role.
+  await db.query(`INSERT INTO membership(institution_id,account_id,role) SELECT $1,id,'driver' FROM "user" WHERE email=$2 ON CONFLICT DO NOTHING`, [f.institution, demoEmail("replacement")]);
   await db.end();
 });
 
@@ -70,18 +72,31 @@ const pages: [person: string, role: string, name: string, path: string][] = [
   ["hod", "hod", "home", "/"], ["hod", "hod", "semester", "/admin/semester"], ["principal", "principal", "home", "/"],
   ["admin", "admin", "home", "/"], ["admin", "admin", "approvals", "/approvals/students"], ["admin", "admin", "setup", "/admin"], ["admin", "admin", "automation", "/automation"],
 ];
+// One page of every part of the college, on a phone in dark and in light, so its colours are seen side by side in both.
+const areas: typeof pages = [
+  ["student", "student", "help", "/help"], ["student", "student", "exams", "/exams"], ["student", "student", "fees", "/fees"], ["student", "student", "results", "/results"],
+  ["student", "student", "clubs", "/clubverse"], ["student", "student", "settings", "/settings"],
+  ["hod", "hod", "class", `/subjects?section=${f.section}`], ["admin", "admin", "people", "/admin?view=people"],
+  ["replacement", "driver", "home", "/"], ["replacement", "driver", "bus", "/driver"],
+];
 for (const scheme of ["dark", "light"] as const) for (const [width, height] of [[390, 844], [1366, 768]] as const)
   test(`pictures ${scheme} ${width}`, async ({ page }) => {
     test.setTimeout(10 * 60_000);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     let who = "";
-    for (const [person, role, name, path] of pages) {
-      if (scheme === "light" && name !== "home") continue;
+    if (width === 390) { await page.goto("/login", { waitUntil: "load" }); await shot(page, `sign-in-390-${scheme}`); }
+    for (const [person, role, name, path] of [...pages.filter(([, , name]) => scheme === "dark" || name === "home"), ...width === 390 ? areas : []]) {
       if (who !== person) { await signIn(page, person); who = person; }
       try {
         await page.goto(at(path, role), { waitUntil: "load" });
         await shot(page, `${role}-${name}-${width}-${scheme}`);
+        if (person === "student" && name === "home") {
+          // The person's own menu: it slides in once, then stands still for the picture. Escape gives the page back for the next one.
+          await page.getByRole("button", { name: "Your account" }).click();
+          await shot(page, `${role}-account-${width}-${scheme}`);
+          await page.keyboard.press("Escape");
+        }
         if (name === "home" && scheme === "dark") console.log(`HOME ${role} ${width} ${JSON.stringify(await page.getByRole("main").evaluate((el: HTMLElement) => ({
           press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(e => e.checkVisibility()).length, words: el.innerText.split(/\s+/).filter(w => /\w/.test(w)).length })))}`);
       } catch (error) { console.log(`SHOT-FAILED ${role}-${name}-${width} ${String(error).slice(0, 200)}`); }
@@ -160,4 +175,6 @@ test("picture after saving attendance", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByRole("heading", { name: "Attendance saved" })).toBeVisible();
   await shot(page, "faculty-roll-saved-390-dark");
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await shot(page, "faculty-roll-saved-390-light");
 });

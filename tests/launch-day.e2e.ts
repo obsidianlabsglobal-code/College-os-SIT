@@ -45,7 +45,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   };
   try {
     await page.setViewportSize({ width: 390, height: 844 });

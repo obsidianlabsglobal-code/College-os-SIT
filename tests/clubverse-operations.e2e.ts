@@ -11,6 +11,7 @@ import { officeAffiliateChange } from "../lib/club-affiliates";
 import { changeResource } from "../lib/resource-booking";
 import { demoEmail,demoPassword,fixtures } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
+import { signOut } from "./sign-out";
 
 const stamp=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Kolkata"})
   .format(new Date(Date.now()+offset)).replace(" ","T");
@@ -20,8 +21,8 @@ async function actor(owner:Client,alias:string,role:Scope["role"]):Promise<Scope
   return {account:row.id,role,institution:fixtures.institution};
 }
 async function signIn(page:Page,alias:string) {
-  const out=page.getByRole("button",{name:"Sign out",exact:true});
-  if (await out.isVisible()) { await out.click(); await expect(page).toHaveURL(/\/login$/); }
+  const out=page.getByRole("button", { name: "Your account" });
+  if (await out.isVisible()) { await signOut(page); await expect(page).toHaveURL(/\/login$/); }
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);

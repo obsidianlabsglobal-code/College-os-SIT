@@ -42,9 +42,9 @@ try {
   });
   const page = await context.newPage();
   async function login(persona:string) {
-    const logout = page.getByRole("button",{name:"Sign out"});
+    const logout = page.getByRole("button", { name: "Your account" });
     if (await logout.isVisible()) {
-      await logout.click();
+      { await logout.click(); await page.getByRole("button", { name: "Sign out", exact: true }).click(); }
       await expect(page.getByRole("heading",{name:"Sign in"})).toBeVisible();
     }
     const throttled = page.getByRole("alert").filter({hasText:"Too many attempts"});

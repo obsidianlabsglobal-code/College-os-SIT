@@ -29,7 +29,7 @@ for (const { ip, ...size } of sizes) test(`trips make themselves around a holida
     await p.getByLabel("Email").fill(demoEmail(alias));
     await p.getByLabel("Password").fill(demoPassword);
     await p.getByRole("button", { name: "Sign in" }).click();
-    await expect(p.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(p.getByRole("button", { name: "Your account" })).toBeVisible();
   };
   await page.setViewportSize(size);
   await page.setExtraHTTPHeaders({ "x-forwarded-for": ip });

@@ -1,3 +1,4 @@
+import { subjectHue } from "../../lib/areas";
 import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -68,7 +69,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     <section className="panel stack" aria-labelledby="sittings-title">
       <h2 id="sittings-title">Sittings</h2>
       {rows.length ? <ul className="items nx-timeline">{rows.map(e => <li key={e.id} id={`exam-${e.id}`} tabIndex={-1}><article aria-label={`${e.course} ${e.title}`} className="stack">
-        <div className="row spread"><h3>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
+        <div className="row spread"><h3 className="nx-subject" data-hue={subjectHue(e.course)}>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
         <p className="meta">{when.format(e.start)} – {time.format(e.finish)}{e.room !== seeExaminations && ` · ${seats.get(e.id)?.room ?? e.room}`} · {e.section} · Invigilator {e.invigilator}
           {e.invigilator_id === current.account && " (your duty)"}</p>
         {e.state === "published" && <SeatNote seat={seats.get(e.id)} />}

@@ -20,7 +20,7 @@ test("a student on a phone asks whether they can miss a class, sees the numbers 
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 
     await page.goto(`/aura?institution=${f.institution}&role=student`);
     const question = "can i bunk thermodynmics tmrw?";

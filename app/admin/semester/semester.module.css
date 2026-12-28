@@ -9,14 +9,14 @@
 .block { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
 .block:first-of-type { border-top: 0; padding-top: 0; }
 .block h3 { margin: 0; }
-.block textarea { min-height: 11rem; font-family: var(--font-mono); font-size: var(--text-base); line-height: 1.6; }
+.block textarea { min-height: 11rem; font-family: var(--font-body); font-size: var(--text-base); line-height: 1.6; }
 
 .progress { display: flex; gap: var(--space-2); list-style: none; margin: 0; padding: 0 0 var(--space-3); border-bottom: 1px solid var(--border); }
 .progress li { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: var(--text-base); }
 .progress span { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 650; font-variant-numeric: tabular-nums; }
 .progress b { font-weight: 500; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .progress li[data-state="now"] { color: var(--ink); }
-.progress li[data-state="now"] span { background: var(--volt); border-color: var(--volt); color: var(--volt-ink); }
+.progress li[data-state="now"] span { background: var(--area-solid); border-color: var(--area-solid); color: var(--volt-ink); }
 .progress li[data-state="now"] b { position: static; width: auto; height: auto; clip-path: none; font-weight: 650; }
 .progress li[data-state="done"] span { background: var(--sage); border-color: transparent; color: var(--success); }
 
@@ -42,7 +42,7 @@
 .pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .pick label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .125rem var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-strong);
   border-radius: var(--radius-control); background: var(--surface); cursor: pointer; }
-.pick label:has(input:checked) { border-color: var(--ink); background: var(--volt-tint); }
+.pick label:has(input:checked) { border-color: var(--ink); background: var(--area-tint); }
 .pick label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pick input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; grid-row: span 2; }
 .pick .meta { grid-column: 2; }

@@ -22,7 +22,7 @@ for (const [person, role] of people) test(`${person} pages show plain language, 
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   const query = `institution=${f.institution}&role=${role}`;
   const queue = [`/?${query}`], seen = new Set<string>(), shapes = new Map<string, number>(), found: string[] = [];
   while (queue.length && seen.size < 60) {

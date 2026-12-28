@@ -3,6 +3,7 @@ import { openWorkflow } from "./workspace-navigation";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 test("a club organizer requests a room and sees the custodian confirmation after reload",async ({page}) => {
   const suffix = randomUUID().slice(0,6);
@@ -12,15 +13,15 @@ test("a club organizer requests a room and sees the custodian confirmation after
   const button = (name:string)=>page.getByRole("button",{name,exact:true});
   const link = (name:string)=>page.getByRole("link",{name,exact:true});
   async function login(as:string) {
-    if (await button("Sign out").isVisible()) {
-      await button("Sign out").click();
+    if (await button("Your account").isVisible()) {
+      await signOut(page);
       await expect(page.getByRole("heading",{name:"Sign in"})).toBeVisible();
     }
     await page.goto("/login");
     await page.getByLabel("Email").fill(demoEmail(as));
     await page.getByLabel("Password").fill(demoPassword);
     await button("Sign in").click();
-    await expect(button("Sign out")).toBeVisible();
+    await expect(button("Your account")).toBeVisible();
     await openWorkflow(page,"CLUBVERSE");
   }
   await login("faculty");

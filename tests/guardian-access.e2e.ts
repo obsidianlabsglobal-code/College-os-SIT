@@ -7,11 +7,12 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { browserIdentity } from "./browser-identity";
+import { signOut as pressSignOut } from "./sign-out";
 
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 async function signOut(page: Page) {
-  if (await page.getByRole("button", { name: "Sign out", exact: true }).isVisible()) {
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) {
+    await pressSignOut(page);
     await expect(page).toHaveURL(/\/login$/);
   }
 }
@@ -21,7 +22,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 async function fits(page: Page, shot: string, info: { outputPath: (name: string) => string }) {
   for (const [width, height] of [[390, 844], [1366, 768]]) {

@@ -16,7 +16,7 @@ test("the teacher sees the bus-delay note on the student's first class, with onl
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/timetable?institution=${f.institution}&role=faculty&session=${fx.ids.first}`);
     const note = page.getByRole("region", { name: "Bus delays" });
     await expect(note).toContainText("Asha Sen");
@@ -46,7 +46,7 @@ for (const width of [390, 1366]) test(`a teacher can excuse recorded lateness an
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/timetable?institution=${f.institution}&role=faculty&session=${fx.ids.first}`, { waitUntil: "networkidle" });
     const { rows: [student] } = await owner.query<{ name: string }>('SELECT name FROM "user" WHERE id=$1', [fx.student.account]);
     const tile = page.getByRole("checkbox", { name: `${student.name}, absent` }), check = page.getByRole("dialog");

@@ -44,7 +44,7 @@ test("the office decides class-change and invigilation requests and records a te
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height] of [[390, 844], [1366, 768], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/timetable?institution=${i}&role=admin`);

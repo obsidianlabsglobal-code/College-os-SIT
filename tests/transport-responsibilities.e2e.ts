@@ -36,7 +36,7 @@ test("transport office assigns route and trip responsibilities that persist afte
     await page.getByLabel("Email").fill(demoEmail("replacement"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible({timeout:25_000});
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible({timeout:25_000});
     await page.goto(`/transport?institution=${f.institution}&role=transport`);
 
     const admin=page.getByRole("region",{name:"Transport administration"});

@@ -12,7 +12,7 @@ test("student explicitly requests a topic, sees a response and a persistent priv
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/aura?institution=${fixtures.institution}&role=student`);
     await page.getByText("Study with Claude",{exact:true}).focus();
     await page.keyboard.press("Enter");

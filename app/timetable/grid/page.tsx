@@ -7,6 +7,7 @@ import { gridSections, periodPlan, sectionGrid } from "../../../lib/timetable-gr
 import { termEnds } from "../../../lib/term-end";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "../../../lib/timetable-periods";
 import { Chrome } from "../../chrome";
+import { PageHeader } from "../../page-header";
 import { viewerLocale, wallClock, localeDateFormat } from "../../../lib/locale-format";
 import { ActionForm } from "../../forms";
 import { timetableGridAction } from "./actions";
@@ -28,16 +29,13 @@ export default async function TimetableGrid({ searchParams }: { searchParams: Pr
   const plan = await periodPlan(current);
   const planner = current.role === "admin" || current.role === "hod" || current.role === "principal";
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
-    <header className={styles.hero}>
-      <p className={styles.eyebrow}>Campus and academics</p>
-      <h1>{planner ? "Weekly timetable" : "My week"}</h1>
-      <p className="meta">{planner ? "Set each class's week once. Students and teachers see it after you publish."
+    <PageHeader title={planner ? "Weekly timetable" : "My week"}
+      context={<>{planner ? "Set each class's week once. Students and teachers see it after you publish."
         : current.role === "faculty" ? "Your classes this week across every class you teach." : "Your classes this week."}
-        {" "}{current.role !== "principal" && <Link href={`/timetable?${query}`}>Day and attendance view</Link>}</p>
-      {current.role !== "student" && <p><Link className="button secondary" href={`/timetable/upload?${query}${params.section ? `&section=${encodeURIComponent(params.section)}` : ""}`}>
+        {" "}{current.role !== "principal" && <Link href={`/timetable?${query}`}>Day and attendance view</Link>}</>}
+      actions={current.role !== "student" && <><Link className="button secondary" href={`/timetable/upload?${query}${params.section ? `&section=${encodeURIComponent(params.section)}` : ""}`}>
         {planner ? "Upload a timetable file" : "Upload your class's timetable"}</Link>
-        {!planner && editor && <> <Link className="button" href={`/timetable/grid?${new URLSearchParams({ institution: current.institution, role: editor.role })}`}>Edit class timetables</Link></>}</p>}
-    </header>
+        {!planner && editor && <> <Link className="button" href={`/timetable/grid?${new URLSearchParams({ institution: current.institution, role: editor.role })}`}>Edit class timetables</Link></>}</>} />
     {planner ? <Planner current={current} params={params} plan={plan} query={query} />
       : <MyWeek current={current} periods={plan.periods} timezone={workspace.timezone} query={query} />}
   </div></Chrome>;

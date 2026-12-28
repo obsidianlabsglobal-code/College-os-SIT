@@ -35,7 +35,7 @@ async function signIn(page: Page, persona: string) {
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 const workspace = (role: string) => `institution=${fixtures.institution}&role=${role}`;

@@ -25,7 +25,7 @@ test("a student finds the research directory and verifies a hackathon team size 
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const workspace=`institution=${institution}&role=student`;
     await page.goto(`/careers?${workspace}`);
     await page.getByRole("link",{name:"Browse verified external research programs"}).press("Enter");

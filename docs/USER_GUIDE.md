@@ -1,6 +1,6 @@
 # NEXUS user guide
 
-The same guide is in the app: choose **Help** at the end of the menu (on a phone, under **More**). Help shows the guide for the role you are using now,
+The same guide is in the app: press the question mark at the top of any page. Help shows the guide for the role you are using now,
 and a button to see the welcome tour again. The college office can also read every other role's guide there; a head of
 department can read the teacher and student guides; the principal the department head, teacher and student guides; the
 transport office the driver guide; a teacher the student guide.
@@ -188,7 +188,7 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 
 ### Help your staff
 
-1. Every person has Help in their menu with their own guide.
+1. Every person has Help at the top of every page, with their own guide.
 2. Below you can read the guide for every role.
 
 ## Principal

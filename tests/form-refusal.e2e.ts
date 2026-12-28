@@ -12,7 +12,7 @@ test("a form the server refuses keeps the values that were typed", async ({ page
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/aura/spend?institution=${f.institution}&role=admin`);
   await expect(page.getByRole("heading", { level: 1, name: "AI spending" })).toBeVisible();
 

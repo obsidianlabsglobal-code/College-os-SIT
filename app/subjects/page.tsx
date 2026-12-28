@@ -1,3 +1,4 @@
+import { subjectHue } from "../../lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
@@ -134,7 +135,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
       </details>
       {active.length ? <>
         <ul className="only-phone subject-cards">{active.map(s => <li key={s.id}>
-          <div className="row spread"><strong>{s.name}</strong>{s.code && <span className="tag">{s.code}</span>}</div>
+          <div className="row spread"><strong className="nx-subject" data-hue={subjectHue(s.name)}>{s.name}</strong>{s.code && <span className="tag">{s.code}</span>}</div>
           <TeacherChips subject={s} />
           <p className="meta">{plural(s.students, "student")}</p>
           <Link className="button secondary" href={manage(s)} aria-label={`Manage ${s.name}`}>Manage</Link>
@@ -142,7 +143,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
         <div className="only-laptop table-scroll"><table>
           <caption className="sr-only">Subjects of {data.section.name} this term</caption>
           <thead><tr><th scope="col">Subject</th><th scope="col">Code</th><th scope="col">Teachers</th><th scope="col">Students</th><th scope="col"><span className="sr-only">Manage</span></th></tr></thead>
-          <tbody>{active.map(s => <tr key={s.id}><th scope="row">{s.name}</th><td>{s.code ?? "—"}</td><td><TeacherChips subject={s} /></td><td>{s.students}</td>
+          <tbody>{active.map(s => <tr key={s.id}><th scope="row"><span className="nx-subject" data-hue={subjectHue(s.name)}>{s.name}</span></th><td>{s.code ?? "—"}</td><td><TeacherChips subject={s} /></td><td>{s.students}</td>
             <td><Link className="table-action" href={manage(s)} aria-label={`Manage ${s.name}`}>Manage</Link></td></tr>)}</tbody>
         </table></div>
       </> : <p className="empty-state">No subjects yet. Use Add subject to add the first one.</p>}

@@ -8,6 +8,7 @@ import { twelveHourFormat } from "../../lib/time-format";
 import type { Scope } from "../../lib/scope";
 import { draftKey } from "../experience/ui-kit";
 import { useClientReady } from "../experience/use-client-ready";
+import { Icon } from "../experience/workspace-icon";
 import { rollSheetAction, type RollAnswer } from "./actions";
 import styles from "./roll-sheet.module.css";
 
@@ -69,7 +70,7 @@ function Saved({ answer, next, detailsHref, homeHref, selfHref, title, headingLe
       {answer.already && <p className="meta">It was already saved with these same marks. Nothing was saved twice.</p>}
     </div>
     <div className={styles.savedLinks}>
-      {next ? <Link className="button" href={next.href}>Next class: {next.label}</Link> : <Link className="button" href={homeHref}>Back to Today</Link>}
+      {next ? <Link className={`button nx-main ${styles.next}`} href={next.href}><span>Next class: </span><span>{next.label}</span><Icon name="arrow" size={20} /></Link> : <Link className="button" href={homeHref}>Back to Today</Link>}
       <a className="button secondary" href={selfHref} onClick={event => { event.preventDefault(); onCorrect(); }}>Correct a mark</a>
       {detailsHref && <Link className="button secondary" href={detailsHref}>Class details</Link>}
     </div>

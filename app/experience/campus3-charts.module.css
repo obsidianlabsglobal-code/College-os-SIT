@@ -25,7 +25,7 @@
 .stop { fill: var(--surface); stroke: var(--fam); stroke-width: 2; }
 .busDot { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
 .bus[data-signal="stale"] .busDot { fill: var(--surface); stroke: var(--apricot-strong); stroke-width: 2.5; stroke-dasharray: 3 2; }
-.busNumber { fill: var(--surface); font: 700 var(--text-xs)/1 var(--font-mono); pointer-events: none; }
+.busNumber { fill: var(--surface); font: 700 var(--text-xs)/1 var(--font-body); pointer-events: none; }
 .bus[data-signal="stale"] .busNumber { fill: var(--ink); }
 .busPulse { fill: none; stroke: var(--mint-strong); stroke-width: 2; opacity: 0; }
 .key span[data-bus="receiving"] { --fam: var(--ink); }
@@ -46,7 +46,7 @@
 .board { display: grid; gap: .625rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
 .lane { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: .625rem; border-radius: var(--radius-control); background: var(--sunken); border-block-start: 3px solid var(--fam); }
 .lane h4 { display: flex; justify-content: space-between; margin: 0; font-size: var(--text-sm); color: var(--ink); }
-.lane h4 span { font-family: var(--font-mono); color: var(--muted); }
+.lane h4 span { font-family: var(--font-body); color: var(--muted); }
 .lane ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
 .lane li { display: grid; gap: .125rem; padding: .5rem .625rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); overflow-wrap: anywhere; font-size: var(--text-sm); }
 .lane li small, .lane p { color: var(--muted); font-size: var(--text-xs); margin: 0; font-variant-numeric: tabular-nums; }
@@ -139,7 +139,7 @@ g[data-kind="club"] .ecoLeaf { fill: var(--rose-strong); }
 /* Automation rule flow */
 .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; margin: 0; }
 .flow > div { position: relative; display: grid; gap: .125rem; align-content: start; min-width: 0; padding: .5rem .625rem; border-radius: 10px; background: var(--sunken); border: 1px solid var(--border); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.flow > div small { color: var(--muted); font: 600 var(--text-xs)/1.4 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.flow > div small { color: var(--muted); font: 600 var(--text-xs)/1.4 var(--font-body); }
 .flow > div em { font-style: normal; color: var(--muted); font-size: var(--text-xs); }
 .flow > div[data-node="trigger"] { border-inline-start: 3px solid var(--sky-strong); }
 .flow > div[data-node="check"] { border-inline-start: 3px solid var(--apricot-strong); }

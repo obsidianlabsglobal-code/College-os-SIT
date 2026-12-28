@@ -87,7 +87,7 @@ for (const role of [...demo, "transport", "driver"] as Role[]) test(`the ${role}
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     // A fresh account gets the tour on its own at first sign-in; close it so each size starts from a clean replay.
     if (fresh) {
       await expect(page.locator("dialog.guide-tour")).toBeVisible();

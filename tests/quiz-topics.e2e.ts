@@ -20,7 +20,7 @@ test("a teacher links a practice-quiz question to a question-bank topic, on a ph
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height, choice] of [[390, 844, topic], [1366, 768, "Not linked"]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/courses/${f.offering}/quizzes/${quiz}?institution=${f.institution}&role=faculty`);

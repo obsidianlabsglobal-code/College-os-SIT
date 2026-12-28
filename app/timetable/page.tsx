@@ -12,6 +12,8 @@ import { attendancePercentage } from "../../lib/attendance-math";
 import { attendanceSummary,campusChangeAlternatives,nextClass,sessionDetail,timetable,timetableOptions,upcomingRoomChanges } from "../../lib/academic-day";
 import { ActionForm } from "../forms";
 import { Chrome } from "../chrome";
+import { PageHeader } from "../page-header";
+import { subjectHue } from "../../lib/areas";
 import { SemesterNote } from "../semester-note";
 import { attendanceGroupDraft } from "../../lib/attendance-group-draft";
 import { roomChangeMessage } from "../../lib/prepared-message";
@@ -40,14 +42,13 @@ import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
 import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { ConflictGrid, DayCalendar } from "../experience/teaching-charts";
-import { GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede, type ListTone } from "../experience/list-kit";
+import { GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede } from "../experience/list-kit";
 
 // Timetable blocks by type (design PDF): the subject's name says whether it is a lab, mentoring, the library hour or an exam.
 type SessionKind = "class" | "lab" | "mentoring" | "library" | "exam";
 const sessionKind = (course: string): SessionKind => /\blabs?\b/i.test(course) ? "lab" : /mentor/i.test(course) ? "mentoring"
   : /library/i.test(course) ? "library" : /\b(exam|test|cie|see)\b/i.test(course) ? "exam" : "class";
 const kindLabel: Record<SessionKind, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
-const kindTone: Record<SessionKind, ListTone> = { class: "sky", lab: "lavender", mentoring: "rose", library: "mint", exam: "apricot" };
 
 export const metadata = { title: "Timetable" };
 
@@ -153,7 +154,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   const sessionRow = ({ item, replaces }: { item: (typeof sessions)[number]; replaces: boolean }, items: readonly (typeof sessions)[number][]) => {
     const live = isLive(item), kind = sessionKind(item.course), clash = clashFor(item, items);
     const status = [live ? "Now" : item.state === "published" ? "" : stateLabel[item.state], item.attendance ? attendanceWord[item.attendance] : ""].filter(Boolean).join(" · ");
-    return <ListRow key={item.id} href={sessionLink(item.id)} title={item.course} tone={kindTone[kind]} cancelled={item.state === "cancelled"}
+    return <ListRow key={item.id} href={sessionLink(item.id)} title={item.course} tone={subjectHue(item.course)} cancelled={item.state === "cancelled"}
       emphasis={live ? "live" : clash ? "clash" : undefined} meta={status || undefined} metaTone={live ? "live" : undefined}
       subtitle={[kind !== "class" && kindLabel[kind], item.section, item.room, whoOf(item)].filter(Boolean).join(" · ")}
       notes={<>{clash && <RowNote tone="danger">Clash: another of your classes is at this time</RowNote>}
@@ -162,12 +163,11 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   };
   const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
   return <div className={styles.page}>
-    <header className={styles.hero}>
-      <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance</p></div>
-      <Link className={styles.shortcut} href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
-      {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
-      {editor && <Link className={styles.shortcut} href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
-    </header>
+    <PageHeader title="Timetable" actions={<>
+      <Link className="button secondary" href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
+      {current.role==="student" && <a className="button secondary" href="#attendance">My attendance</a>}
+      {editor && <Link className="button secondary" href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
+    </>} />
     {(current.role==="student" || current.role==="faculty") && <SemesterNote current={current} />}
     {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
@@ -211,7 +211,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
           <SlotList>{slotsOf(items).map(([key, slot]) => <TimeSlot key={key} start={time.format(slot[0].item.start)} end={time.format(slot[0].item.finish)}
             dateTime={slot[0].item.start.toISOString()}>
             {[...Map.groupBy(slot, ({ item }) => `${item.course}|${sessionKind(item.course)}`).values()].map(row => row.length > 1
-              ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} title={row[0].item.course} tone={kindTone[sessionKind(row[0].item.course)]}
+              ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} title={row[0].item.course} tone={subjectHue(row[0].item.course)}
                   subtitle={[sessionKind(row[0].item.course) !== "class" && kindLabel[sessionKind(row[0].item.course)], new Set(row.map(r => r.item.section)).size > 1 && `${new Set(row.map(r => r.item.section)).size} sections`,
                     new Set(row.map(r => r.item.room)).size === 1 && row[0].item.room,
                     new Set(row.map(r => whoOf(r.item))).size === 1 && whoOf(row[0].item)].filter(Boolean).join(" · ")}
