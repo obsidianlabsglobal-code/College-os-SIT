@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { ask } from "../lib/ask";
-import { plusDays } from "../lib/ask/dates";
 import { prefill } from "../lib/ask/prefill";
 import { understand } from "../lib/ask/understand";
 import { requestCorrection } from "../lib/corrections";
@@ -25,6 +24,13 @@ test("60 questions that were looked at while building", () => {
   const r = score(file("ask-people-work.json"));
   console.log(`work: ${summary(r)}`);
   assert.deepEqual(r.wrong, []); assert.ok(r.first >= 59 && r.three === 60, summary(r));
+});
+
+// Scored once, after the work: 55 of 60 first (4 of them asked back), 56 in the top three, 4 not understood and said so, 0 wrong. The reader before
+// this work scored 37, 42 and 3 wrong on the same file. The same person wrote both halves and the reader, so real use will score lower.
+test("60 sealed questions: no worse than on the one time they were scored", () => {
+  const r = score(file("ask-people-sealed.json"));
+  assert.deepEqual(r.wrong, []); assert.ok(r.first >= 55 && r.three >= 56, summary(r));
 });
 
 test("the subject, the time, the class of the day, the test and the sender that were said are carried", () => {
@@ -63,12 +69,11 @@ test("what is wrong, what became of it, and who: each opens its own thing", () =
 });
 
 const i = f.institution, ids = { exam: randomUUID(), test: randomUUID(), notice: randomUUID() }, own = ["Mathematics I for Electrical Stream", "Applied Physics", "Programming in C"];
-let room: Classroom, other: Classroom, today = "";
+let room: Classroom, other: Classroom;
 const q = (sql: string, params: unknown[] = []) => room.owner.query(sql, params), text = async (who: Scope, words: string) => (await ask(who, words)).answer?.summary ?? null;
 before(async () => {
   room = await classroom([{ name: own[0], present: 9, absent: 1, left: 5 }, { name: own[1], present: 6, absent: 4, left: 5 }, { name: own[2], present: 9, absent: 0, left: 5 }]);
   other = await classroom([{ name: "Applied Physics", present: 3, absent: 7, left: 5 }]);
-  today = (await q("SELECT to_char(now() AT TIME ZONE timezone,'YYYY-MM-DD') AS d FROM institution WHERE id=$1", [i])).rows[0].d;
   await q(`UPDATE "user" SET name='Ravindra Fictional' WHERE id=$1`, [room.student.account]); await q(`UPDATE "user" SET name='Manjula Fictional' WHERE id=$1`, [other.student.account]);
   const nine = await room.session(1, 1, "published", { at: 540, length: 60 }); await room.session(0, 1, "published", { at: 660, length: 60 }); await room.session(2, 1, "published", { at: 840, length: 60 });
   const admin = (await q('SELECT id FROM "user" WHERE email=$1', [demoEmail("admin")])).rows[0].id;
@@ -140,5 +145,4 @@ test("the head's and the principal's name is given only where the person already
 
 test("never a wall: at most three choices beside a question that is not clear", async () => {
   for (const words of ["class", "exam attendance marks fees", "physics", "letter", "fictional", "what about my thing", "marks of ravindra", "attendance last month"]) for (const who of [room.student, room.teacher]) { const r = await ask(who, words); if (!r.sure) assert.ok(r.do.length + r.pages.length <= 3 && r.records.length <= (r.do.length + r.pages.length ? 3 : 6), `${words}: ${r.do.length} ${r.pages.length} ${r.records.length}`); }
-  void today; void plusDays;
 });
