@@ -13,6 +13,8 @@ const day = (iso: string) => when.format(new Date(`${iso}T00:00:00+05:30`));
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const status = (d: AdoptionDecision) => d.confirmed_at ? `Confirmed by ${d.owner} on ${when.format(d.confirmed_at)}` : `Awaiting ${d.owner} to confirm`;
 
+export const metadata = { title: "App use in the college" };
+
 // ID-013: the office records how NEXUS fits each area of college work, with the owner who agrees, and tracks staff
 // training and help requests.
 export default async function Adoption({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

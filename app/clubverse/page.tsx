@@ -18,6 +18,8 @@ const formation = (state: string) => ({
   outcome: state === "rejected" ? "declined" as const : undefined,
 });
 
+export const metadata = { title: "CLUBVERSE" };
+
 export default async function Clubverse({ searchParams }: { searchParams: Promise<Record<string,string | undefined>> }) {
   const [params,user] = await Promise.all([searchParams,account()]);
   const current = await scope(params.institution,params.role);

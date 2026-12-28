@@ -34,6 +34,8 @@ function Field({ field, options, value }: { field: AgentField; options: FieldOpt
   </label>;
 }
 
+export const metadata = { title: "AURA agent" };
+
 export default async function AgentPage({ params, searchParams }: { params: Promise<{ agent: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ agent: key }, search, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(search.institution, search.role);

@@ -12,6 +12,8 @@ import { collaborationNetwork, collaboratorOptions, itemKindLabel, shareableItem
 import { viewerLocale } from "../../lib/locale-format";
 import { ResearchNetwork } from "../experience/research-charts";
 
+export const metadata = { title: "Shared work" };
+
 // FC-023: share selected work with approved collaborators.
 export default async function Collaboration({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

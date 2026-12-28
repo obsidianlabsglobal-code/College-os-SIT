@@ -14,6 +14,8 @@ import { documentAccept, documentHint } from "../../lib/files";
 
 const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
+export const metadata = { title: "Notices" };
+
 export default async function Notices({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);

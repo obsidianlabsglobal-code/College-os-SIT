@@ -40,6 +40,8 @@ function Parts({ show, student }: { show: Production; student: boolean }) {
   </>;
 }
 
+export const metadata = { title: "Cultural productions" };
+
 export default async function Productions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

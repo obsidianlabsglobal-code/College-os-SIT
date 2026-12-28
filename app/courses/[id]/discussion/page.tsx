@@ -28,6 +28,8 @@ function Post({ post, current, teacher, when }: { post: DiscussionPost; current:
   </div>;
 }
 
+export const metadata = { title: "Course discussion" };
+
 // SL-017: a discussion space for one course. Only people on its active roster read and post; teachers moderate.
 export default async function CourseDiscussion({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ institution?: string; role?: string }>;

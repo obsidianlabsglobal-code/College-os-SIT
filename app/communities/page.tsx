@@ -12,6 +12,8 @@ import { duration } from "./duration";
 import { FacultyGroup } from "./group";
 import { viewerLocale } from "../../lib/locale-format";
 
+export const metadata = { title: "Faculty communities" };
+
 // FC-024: restricted faculty groups with draft review and release.
 export default async function Communities({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

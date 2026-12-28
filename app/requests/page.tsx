@@ -28,6 +28,8 @@ const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enro
   library: "Library", transport: "Transport", other: "Something else" };
 const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
 
+export const metadata = { title: "Service requests" };
+
 export default async function Requests({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);

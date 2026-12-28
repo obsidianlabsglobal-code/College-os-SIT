@@ -14,6 +14,8 @@ import { CountBars } from "../../experience/charts";
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const yesNo = (value: boolean) => value ? "Yes" : "No";
 
+export const metadata = { title: "Agent studio" };
+
 // PL-016: how every AURA agent is configured and governed, for the office and the principal. The office can switch a
 // catalog agent off or on for this college and lower its daily run limit; the principal reads the same settings.
 export default async function AgentStudio({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

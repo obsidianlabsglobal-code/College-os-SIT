@@ -12,6 +12,8 @@ import styles from "./seating.module.css";
 
 const states: Record<PlanSummary["state"], string> = { draft: "Draft", published: "Published", withdrawn: "Withdrawn" };
 
+export const metadata = { title: "Seating plans" };
+
 export default async function SeatingPlans({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

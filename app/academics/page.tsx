@@ -17,6 +17,8 @@ import styles from "./academics.module.css";
 const FIRST = 6;
 const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
 
+export const metadata = { title: "My academics" };
+
 export default async function Academics({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

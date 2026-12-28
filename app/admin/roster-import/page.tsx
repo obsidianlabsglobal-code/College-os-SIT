@@ -7,6 +7,8 @@ import { applyImportAction, applyStudentImportAction, previewImportAction, previ
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { STUDENT_COLUMNS, TEACHER_COLUMNS, studentImport, teacherImport } from "../../../lib/roster-import";
 
+export const metadata = { title: "Import teachers and students" };
+
 export default async function RosterImport({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

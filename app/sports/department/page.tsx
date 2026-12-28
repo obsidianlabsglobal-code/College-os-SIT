@@ -14,6 +14,8 @@ import { EventMonths } from "../../experience/campus-extra-charts";
 const messages = { reviewed: "Marked as reviewed.", concern: "Concern recorded. The office, the coaches and the match official see it on the sports page." };
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
 
+export const metadata = { title: "Department sports" };
+
 export default async function DepartmentSports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

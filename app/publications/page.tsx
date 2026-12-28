@@ -7,6 +7,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { accessLabels, apa, ieee, manualSources, publicationDepartments, publicationKinds, searchInput, searchPublications, sharingLabels, sourceLabels } from "../../lib/publications";
 import { indexLabels, indexStatus, searchIndex, type IndexSearch } from "../../lib/literature-index";
 
+export const metadata = { title: "Publication library" };
+
 // FC-022: search the department publication library and copy citations. When the deployment switches an external index
 // on for this college, a teacher's keyword search also shows that index's records, labelled with their source and
 // retrieval time, and a teacher may save one into the library with that provenance.

@@ -18,6 +18,8 @@ import { SubjectSearch } from "./subject-search";
 import { attendanceVsMarks } from "../../lib/visual-insights";
 import { attendanceMinimum } from "../../lib/attendance-insights";
 
+export const metadata = { title: "Internal marks" };
+
 // SA-015: internal (CIE) marks. Teachers enter and publish; students, mentors and department heads read published marks.
 export default async function Marks({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

@@ -11,6 +11,8 @@ import { TopicTree } from "../../experience/design-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
+export const metadata = { title: "Knowledge hub" };
+
 // PL-010: the student's knowledge hub. Collections of references they can read, with tags and search.
 export default async function KnowledgeHubPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

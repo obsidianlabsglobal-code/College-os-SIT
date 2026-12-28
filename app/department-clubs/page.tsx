@@ -17,6 +17,8 @@ const palette: readonly Family[] = ["lavender", "sky", "mint", "apricot", "rose"
 const messages = { coordinator: "Faculty coordinator saved.", coordinator_cleared: "Faculty coordinator removed.", endorsed: "Event endorsed. The club leads see it on the club page.",
   returned: "Event returned with your reason. The club leads see it on the club page.", note: "Sent to the club leads." };
 
+export const metadata = { title: "Department clubs" };
+
 export default async function DepartmentClubs({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

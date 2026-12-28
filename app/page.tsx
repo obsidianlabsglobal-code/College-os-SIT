@@ -20,6 +20,8 @@ import { TeacherToday } from "./home/teacher-today";
 import { homeView } from "../lib/home";
 import { SemesterNote } from "./semester-note";
 
+export const metadata = { title: "Today" };
+
 // Today: one calm screen for every role. What to do now, at most five lines that need the person, then the menu's groups. Charts, reports
 // and long lists are on /overview.
 export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string }> }) {

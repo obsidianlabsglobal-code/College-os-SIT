@@ -1,5 +1,7 @@
 import { verifyCertificate, kindLabel } from "../../lib/certificates";
 
+export const metadata = { title: "Verify a certificate" };
+
 // AD-012: public check of a certificate code. Deliberately minimal: type, institution, holder initials, date and status.
 export default async function Verify({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const code = ((await searchParams).code ?? "").trim().toUpperCase();

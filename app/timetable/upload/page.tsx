@@ -15,6 +15,8 @@ import styles from "./upload.module.css";
 // Saving can add many weekly classes in one go on a slow database connection.
 export const maxDuration = 60;
 
+export const metadata = { title: "Upload a timetable" };
+
 export default async function TimetableUpload({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);

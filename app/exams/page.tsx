@@ -16,6 +16,8 @@ import { ExamCalendar } from "../experience/teaching-charts";
 
 const stateLabel = { draft: "Draft", published: "Published", cancelled: "Cancelled" };
 
+export const metadata = { title: "Examinations" };
+
 export default async function Exams({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

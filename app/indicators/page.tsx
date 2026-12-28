@@ -21,6 +21,8 @@ function Indicators({ set, label }: { set: IndicatorSet; label: string }) {
   </>;
 }
 
+export const metadata = { title: "Cohort indicators" };
+
 /** LE-003: the office proposes the cohort indicators and targets; the principal approves or returns them. */
 export default async function CohortIndicators({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

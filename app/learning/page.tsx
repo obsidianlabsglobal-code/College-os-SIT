@@ -22,6 +22,8 @@ const dayName = localeDateFormat({ weekday: "long", day: "numeric", month: "shor
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const count = (n: number, one: string, many: string) => `${n === 1 ? one : many}`;
 
+export const metadata = { title: "My learning" };
+
 export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

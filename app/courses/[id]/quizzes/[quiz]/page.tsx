@@ -19,6 +19,8 @@ const tryDate = localeDateFormat({ dateStyle: "medium", timeStyle: "short", time
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
+export const metadata = { title: "Course quiz" };
+
 // PL-008: take a practice quiz (student), review your own attempt, or read the answer key (teacher on the course).
 export default async function QuizPage({ params, searchParams }: {
   params: Promise<{ id: string; quiz: string }>; searchParams: Promise<{ institution?: string; role?: string; attempt?: string }>;

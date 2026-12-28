@@ -16,6 +16,8 @@ import styles from "./leave.module.css";
 const doneMessages = { requested: "Leave request sent to your department head.", approved: "Leave approved.", declined: "Leave declined. The teacher sees your note.",
   with_principal: "Approved by you and sent to the principal, because it is longer than the college's limit.", policy: "Leave settings saved." };
 
+export const metadata = { title: "Leave" };
+
 export default async function Leave({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);

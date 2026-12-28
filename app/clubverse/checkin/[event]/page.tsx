@@ -8,6 +8,8 @@ import { checkinView } from "../../../../lib/club-checkin";
 import { localeDateFormat } from "../../../../lib/locale-format";
 import { checkinAction } from "../actions";
 
+export const metadata = { title: "Event check-in" };
+
 // Opened from the QR code an officer shows at the event. One tap records the student's own arrival; an officer verifies it.
 export default async function EventCheckin({ params, searchParams }: {
   params: Promise<{ event: string }>; searchParams: Promise<Record<string, string | undefined>>;

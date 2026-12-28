@@ -12,6 +12,8 @@ import { localeDateFormat } from "../../lib/locale-format";
 const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const day = (iso: string) => when.format(new Date(`${iso}T00:00:00+05:30`));
 
+export const metadata = { title: "Who is using the app" };
+
 // ID-013: a staff member's part in the NEXUS rollout: decisions they own, training they were invited to, and help.
 export default async function MyAdoption({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

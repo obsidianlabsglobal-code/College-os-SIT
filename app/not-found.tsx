@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Icon } from "./experience/workspace-icon";
 
+export const metadata = { title: "Page unavailable" };
+
 // Empty state: one line about what is missing, one useful next step.
 export default function NotFound() {
   return <main className="shell state-screen" id="main">

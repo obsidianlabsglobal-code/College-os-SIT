@@ -25,6 +25,8 @@ import { Funnel, KanbanBoard } from "../experience/design-charts";
 
 const stateLabel: Record<string, string> = { saved: "Saved", submitted: "Submitted", shortlisted: "Shortlisted", offered: "Offer recorded", rejected: "Not selected", withdrawn: "Withdrawn" };
 
+export const metadata = { title: "Careers" };
+
 export default async function Careers({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

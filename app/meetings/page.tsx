@@ -9,6 +9,8 @@ import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { busyWeek } from "../../lib/visual-insights";
 import { BusyGrid } from "../experience/design-charts";
 
+export const metadata = { title: "Meetings" };
+
 export default async function Meetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

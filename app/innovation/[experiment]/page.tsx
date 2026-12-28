@@ -17,6 +17,10 @@ const show = (metric: Metric) => metric.value === null ? "Not measurable yet" : 
 const link = (href: string, query: string) => { const [path, hash] = href.split("#"); return `${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`; };
 const decisions = { retain: "Keep the idea", revise: "Revise the idea", stop: "Stop the idea" } as const;
 
+export async function generateMetadata({ params }: { params: Promise<{ experiment: string }> }) {
+  return { title: findExperiment((await params).experiment)?.label ?? "Innovation lab" };
+}
+
 export default async function ExperimentPage({ params, searchParams }: { params: Promise<{ experiment: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ experiment: key }, search, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(search.institution, search.role);

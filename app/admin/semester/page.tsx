@@ -17,6 +17,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const labels = { last: "Last day of the old term", first: "First day of the new semester" };
 const done = { moved: "Moved. The new semester is set up, and the old term’s work stays open.", undone: "The move was undone. The class is back in its old term." };
 
+export const metadata = { title: "Next semester" };
+
 export default async function SemesterPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const one = (name: string) => { const value = params[name]; return Array.isArray(value) ? value[0] : value; };

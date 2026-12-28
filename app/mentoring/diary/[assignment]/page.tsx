@@ -10,6 +10,8 @@ import { snapshotText } from "../snapshot";
 import styles from "../../care.module.css";
 import { ActionPlan } from "../../../experience/teaching-charts";
 
+export const metadata = { title: "Proctor record" };
+
 /** The printable proctor record for one mentor–student pairing: the mentor's own mentee, or a student in the HOD's department. */
 export default async function ProctorRecordPage({ params, searchParams }: { params: Promise<{ assignment: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ assignment }, query, user] = await Promise.all([params, searchParams, account()]);

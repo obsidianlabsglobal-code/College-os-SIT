@@ -4,6 +4,8 @@ import { acceptNoticeAction } from "../actions/onboarding";
 import { account, scope } from "../../lib/scope";
 import { NOTICE } from "../../lib/consent";
 
+export const metadata = { title: "Privacy notice" };
+
 export default async function Consent({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

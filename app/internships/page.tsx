@@ -3,6 +3,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { Chrome } from "../chrome";
 import { DegreeRecords } from "../degree-records/view";
 
+export const metadata = { title: "Internships and projects" };
+
 export default async function Internships({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
   const current = await scope(selection.institution, selection.role);

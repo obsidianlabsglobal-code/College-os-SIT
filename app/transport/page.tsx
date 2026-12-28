@@ -60,6 +60,8 @@ function NoBusesToday({days}:{days:readonly NoBusDay[]}){
 }
 const h=(name:string,value:string|number)=><input type="hidden" name={name} value={value} />;
 
+export const metadata = { title: "Transport" };
+
 export default async function Transport({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const [p,user]=await Promise.all([searchParams,account()]);
   const s=await scope(p.institution,p.role);

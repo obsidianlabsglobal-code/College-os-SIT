@@ -13,6 +13,8 @@ import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
 import { mySessions } from "../../lib/my-sessions";
 
+export const metadata = { title: "Settings" };
+
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

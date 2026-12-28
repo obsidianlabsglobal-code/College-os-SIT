@@ -24,6 +24,8 @@ const nextStep: Partial<Record<LinkState, string>> = {
   active: "When they share something, it appears here.",
 };
 
+export const metadata = { title: "Guardian home" };
+
 // GU-001: a guardian's own home, drawn like every other home: an invitation to answer first, then each student with one tap to what they
 // share. It needs only a signed-in account (email code); it never opens a college workspace. It names what is shared but reads none of it:
 // each record is read, and audited, only when it is opened.

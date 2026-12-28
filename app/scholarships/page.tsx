@@ -19,6 +19,8 @@ function Checks({ a }: { a: Application }) {
   </div>;
 }
 
+export const metadata = { title: "Scholarships" };
+
 /** AD-014: scholarship schemes, applications with a recorded eligibility check, office routing and the principal's decision. */
 export default async function Scholarships({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

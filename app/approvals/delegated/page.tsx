@@ -21,6 +21,8 @@ const lendWords: Record<string, string> = {
   procurement: "purchase requests sent to the principal, except their own or ones they sent",
 };
 
+export const metadata = { title: "Delegated approvals" };
+
 // AD-016 (and AD-005's principal decisions): rules an approver lends, decisions a delegate can make under them, and the
 // name corrections waiting for the principal.
 export default async function DelegatedApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

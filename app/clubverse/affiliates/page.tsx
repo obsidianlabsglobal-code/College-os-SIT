@@ -9,6 +9,8 @@ import { affiliateMemberAction,affiliateOfficeAction } from "../../actions/club-
 const labels={staff:"College staff",alumni:"Alumni"};
 const Kind=()=> <label>Community type<select name="kind"><option value="staff">College staff</option><option value="alumni">Alumni</option></select></label>;
 
+export const metadata = { title: "Staff and alumni communities" };
+
 export default async function Affiliates({searchParams}:{searchParams:Promise<{institution?:string;role?:string}>}) {
   const [user,params]=await Promise.all([account(),searchParams]);
   const current=params.role==="admin" ? await scope(params.institution,params.role) : null;

@@ -16,6 +16,8 @@ const duplicateLabel = { none: "New", holding: "Already held", file: "Repeats an
 const actionLabel = { add: "Add as a new holding", add_copies: "Add copies to the held book", skip: "Skip" };
 const importState = { review: "Waiting for review", applied: "Applied", discarded: "Discarded" };
 
+export const metadata = { title: "Lab and library desk" };
+
 // AD-019 / AD-025 / AD-026: the library desk and lab staff desk. The office sees everything here; a staff member sees the
 // library part while they hold the library-desk duty and only their own labs while they hold a lab-staff duty.
 export default async function Desk({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

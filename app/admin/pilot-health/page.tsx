@@ -13,6 +13,8 @@ import { aiStatus } from "../../../lib/providers/ai";
 import { geminiCallSummary } from "../../../lib/providers/gemini-calls";
 import { AiModelStatus } from "../../aura/ai-model-status";
 
+export const metadata = { title: "Setup progress" };
+
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

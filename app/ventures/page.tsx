@@ -10,6 +10,8 @@ import { CellIdea, Declaration, Founders, FounderIdea } from "./ideas";
 import { InventorDisclosure, ReviewerDisclosure } from "./disclosures";
 import { applicationLabel } from "../../lib/ventures";
 
+export const metadata = { title: "Ideas and inventions" };
+
 // CR-022 startup ideas, CR-023 incubation and CR-035 invention disclosures. Everything here is private by construction:
 // the domain services return only what this workspace may read.
 export default async function Ventures({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

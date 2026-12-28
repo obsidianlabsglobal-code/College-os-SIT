@@ -46,6 +46,8 @@ const sessionKind = (course: string): SessionKind => /\blabs?\b/i.test(course) ?
 const kindLabel: Record<SessionKind, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
 const kindTone: Record<SessionKind, ListTone> = { class: "sky", lab: "lavender", mentoring: "rose", library: "mint", exam: "apricot" };
 
+export const metadata = { title: "Timetable" };
+
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
   const [user,current] = await Promise.all([account(),scope(params.institution,params.role)]);

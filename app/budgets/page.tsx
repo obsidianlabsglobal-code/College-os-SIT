@@ -25,6 +25,8 @@ function HeadFields({ departments, budget }: { departments: { id: string; name: 
   })}</>;
 }
 
+export const metadata = { title: "Budgets and spending" };
+
 /** LE-006: approved budgets with committed and spent amounts per head, each figure traced to the records it adds up. */
 export default async function Budgets({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

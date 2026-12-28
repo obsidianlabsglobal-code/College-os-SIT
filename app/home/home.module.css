@@ -92,3 +92,8 @@
 .held summary { display: flex; align-items: center; min-height: 52px; font-size: var(--text-base); font-weight: 600; cursor: pointer; }
 .held[open] { padding-bottom: 1rem; }
 @media (min-width: 55rem) { .main:only-child { grid-column: 1 / -1; } }
+
+/* College setup's index: an old address with #… stops at the line that now holds that section, and the line lights up. */
+.place { position: relative; }
+.old { position: absolute; inset-block-start: 0; scroll-margin-top: 6rem; }
+.place:has(> .old:target) { background: var(--volt-tint); box-shadow: inset 3px 0 0 var(--ink); }

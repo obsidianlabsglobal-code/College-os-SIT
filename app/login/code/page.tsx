@@ -13,6 +13,8 @@ import { CodeInput } from "../../experience/ui-kit";
 /** "a…@college.edu": enough to recognise the inbox without showing the whole address on screen. */
 const masked = (email: string) => { const at = email.lastIndexOf("@"); return at > 0 ? `${email[0]}…${email.slice(at)}` : `${email[0] ?? ""}…`; };
 
+export const metadata = { title: "Sign in with an email code" };
+
 export default async function CodeSignIn({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; code?: string; google?: string }> }) {
   const params = await searchParams;
   const email = params.email?.slice(0, 254);

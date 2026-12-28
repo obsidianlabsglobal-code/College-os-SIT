@@ -15,6 +15,8 @@ import styles from "./file.module.css";
 
 const planLabel = { none: "Not started", draft: "Draft", submitted: "Waiting for the department head", approved: "Approved", returned: "Returned for changes" } as const;
 
+export const metadata = { title: "Course file" };
+
 // Course file: the offering's lesson plan, delivery, materials, outcomes, CIE plan and marks in one printable record.
 export default async function CourseFilePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ id }, selection, user] = await Promise.all([params, searchParams, account()]);

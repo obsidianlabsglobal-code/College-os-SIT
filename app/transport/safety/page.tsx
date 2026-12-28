@@ -13,6 +13,8 @@ import {FactSheet} from "../../experience/campus-extra-charts";
 import {localeDateFormat} from "../../../lib/locale-format";
 
 const channel={in_app:"Open Transport incidents in NEXUS",transport_desk:"Visit the campus transport desk"};
+export const metadata = { title: "Transport safety" };
+
 export default async function TransportSafety({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const [p,user]=await Promise.all([searchParams,account()]);
   const s=await scope(p.institution,p.role);

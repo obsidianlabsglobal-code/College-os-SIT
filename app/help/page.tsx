@@ -4,6 +4,8 @@ import { PageHeader } from "../page-header";
 import { account, scope, workspaceQuery, type Role } from "../../lib/scope";
 import { help, otherGuides, roleNames } from "../../lib/guide-content";
 
+export const metadata = { title: "Help" };
+
 // ID-017: how to use NEXUS for the viewer's current role, a button to replay the welcome tour, and other roles' guides where they help.
 export default async function Help({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

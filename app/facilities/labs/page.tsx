@@ -44,6 +44,8 @@ function Allocation({ row, admin, view, context }: { row: LabAllocation; admin: 
   </article></li>;
 }
 
+export const metadata = { title: "Department laboratories" };
+
 export default async function Labs({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

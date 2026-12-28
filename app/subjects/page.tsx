@@ -86,6 +86,8 @@ function Manage({ current, data, subject, back }: { current: Scope; data: ClassS
   </section>;
 }
 
+export const metadata = { title: "Class subjects" };
+
 export default async function ClassSubjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

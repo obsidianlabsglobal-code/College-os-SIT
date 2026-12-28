@@ -9,6 +9,8 @@ import { officeClock } from "../../../lib/transport/ops-overview";
 
 const clock = localeDateFormat({dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Kolkata"});
 const statusText = { "no device":"No GPS phone bound", "off duty":"No active live trip", waiting:"Waiting for this trip's first ping", stale:"GPS signal stale", receiving:"GPS reaching College OS" };
+export const metadata = { title: "Fleet GPS check" };
+
 export default async function GpsCheck({searchParams}:{searchParams:Promise<{institution?:string;role?:string}>}) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const s = await scope(params.institution, params.role);

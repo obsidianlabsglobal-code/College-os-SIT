@@ -11,6 +11,8 @@ import { AdminBoard, HodBoard, PrincipalBoard } from "../leadership/boards";
 import { PageHeader } from "../page-header";
 import { StudentHome, StudentHomeLoading } from "../student/home";
 
+export const metadata = { title: "Full overview" };
+
 // Everything the homes used to hold on one page: charts, reports, lists and settings for the person's role. The home links here as "Full
 // overview"; the home itself keeps only what needs them now (app/page.tsx).
 export default async function Overview({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {

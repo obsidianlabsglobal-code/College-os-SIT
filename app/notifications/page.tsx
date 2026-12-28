@@ -32,6 +32,8 @@ function phoneStatus(m: PhoneDelivery, f: Formats): Pick<Entry, "status" | "atte
   return { status: "Waiting for your phone to check in", attention: false };
 }
 
+export const metadata = { title: "Notifications" };
+
 export default async function Notifications({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

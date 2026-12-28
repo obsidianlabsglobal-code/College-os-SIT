@@ -39,6 +39,8 @@ function ChangeMeeting({ current, meeting, today }: { current: Scope; meeting: P
   </details>;
 }
 
+export const metadata = { title: "Parent and teacher meetings" };
+
 export default async function ParentTeacherMeetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

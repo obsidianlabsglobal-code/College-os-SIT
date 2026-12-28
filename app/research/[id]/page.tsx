@@ -109,6 +109,8 @@ function ContributionItem({ actor, space, item, when }: { actor: Scope; space: W
   </article></li>;
 }
 
+export const metadata = { title: "Research space" };
+
 export default async function ResearchProject({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(query.institution, query.role);

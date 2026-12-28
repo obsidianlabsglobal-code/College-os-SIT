@@ -15,6 +15,8 @@ const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZon
 const hidden = (name: string, value: string | undefined) => value ? <input type="hidden" name={name} value={value} /> : null;
 const fields = ["code", "holder", "issuer", "kind", "issued", "text", "requested"] as const;
 
+export const metadata = { title: "Credential checks" };
+
 // CR-025: the office checks a presented credential's issuer, issue record and evidence, then records an outcome.
 export default async function CredentialVerification({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

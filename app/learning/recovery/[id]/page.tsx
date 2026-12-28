@@ -32,6 +32,8 @@ function Answer({ questions, operation, recovery, current, label }: { questions:
   </ActionForm>;
 }
 
+export const metadata = { title: "Recovery practice for one subject" };
+
 // PL-013: one recovery — practise, read explanations, then reassess on different questions.
 export default async function RecoveryDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ id }, selection, user] = await Promise.all([params, searchParams, account()]);

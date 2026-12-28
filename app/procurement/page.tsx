@@ -60,6 +60,8 @@ function OrderLine({ r, current }: { r: PurchaseRequest; current: Scope }) {
   </div>;
 }
 
+export const metadata = { title: "Purchase requests" };
+
 /** AD-015: purchase requests, the office's comparison of vendor proposals, and the principal's authorization. */
 export default async function Procurement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

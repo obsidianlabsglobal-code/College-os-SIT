@@ -7,6 +7,8 @@ import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { DECIDED_SHOWN, sectionRequests, studentApproverRoles } from "../../../lib/student-admission";
 import { viewerLocale } from "../../../lib/locale-format";
 
+export const metadata = { title: "Student approvals" };
+
 export default async function StudentApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

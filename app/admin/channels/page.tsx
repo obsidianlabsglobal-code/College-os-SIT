@@ -32,6 +32,8 @@ const allowanceNotice = {
   reached: (limit: "day" | "month" | null) => `Email reached ${limitWord(limit)} limit. Sign-in codes cannot be sent until it resets; staff emails wait.`,
 } as const;
 
+export const metadata = { title: "Phone, email and text alerts" };
+
 export default async function Channels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

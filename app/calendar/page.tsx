@@ -18,6 +18,8 @@ const kindLabel = { deadline: "Deadline", class: "Class", event: "Campus event",
 const tone: Record<keyof typeof kindLabel, ListTone> = { class: "sky", deadline: "apricot", opportunity: "apricot", exam: "rose", event: "lavender", institution: "mint" };
 const stateLabel: Record<string, string> = { cancelled: "Cancelled", conducted: "Attendance recorded", completed: "Completed", term: "Term dates", holiday: "Holiday" };
 
+export const metadata = { title: "Academic calendar" };
+
 export default async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

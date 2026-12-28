@@ -17,6 +17,8 @@ import styles from "./bus-list.module.css";
 
 const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 
+export const metadata = { title: "Bus list" };
+
 /** Bus list: the college's own sheet of buses, riders and pickup times, for the transport office and admins
  * (the principal reads it). Rider changes made in the app show here until someone marks them seen. */
 export default async function BusList({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

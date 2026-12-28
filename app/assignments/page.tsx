@@ -18,6 +18,8 @@ const hints: Record<DueGroup, string> = {
   done: "Submitted work. Marks appear once your teacher publishes them.",
 };
 
+export const metadata = { title: "To-do" };
+
 // Student To-do (Google Classroom's To-do, Linear's "My issues"): every published assignment on the student's current
 // rosters, grouped by due state with counts. Teachers have the evaluation queue instead.
 export default async function ToDo({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string }> }) {

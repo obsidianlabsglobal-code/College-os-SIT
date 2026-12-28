@@ -11,6 +11,11 @@ const details = {
   staff: { title: "Join NEXUS as staff", description: "An authorized college administrator must verify your duties and grant the correct access. This page cannot grant staff or leadership access." },
 };
 
+export async function generateMetadata({ params }: { params: Promise<{ kind: string }> }) {
+  const { kind } = await params, name = { faculty: "a teacher", hod: "head of department", principal: "principal", admin: "college office staff" }[kind];
+  return { title: name ? `Join as ${name}` : "Join your college" };
+}
+
 export default async function JoinPreview({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<{ institution?: string }> }) {
   // Real staff join links (one QR code per role): faculty, hod, principal, admin.
   const staff = staffJoinRole((await params).kind);

@@ -13,6 +13,8 @@ import { db } from "../../lib/db";
 import { viewerLocale } from "../../lib/locale-format";
 import { MonthGrid } from "../experience/design-charts";
 
+export const metadata = { title: "Opportunities" };
+
 export default async function Directory({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const [params,user]=await Promise.all([searchParams,account()]);
   const current=await scope(params.institution,params.role);

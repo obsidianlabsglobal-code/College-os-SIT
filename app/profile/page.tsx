@@ -13,6 +13,8 @@ import Link from "next/link";
 import { PortfolioLinks } from "./portfolio-links";
 import { EvidenceMosaic } from "../experience/learning-charts";
 
+export const metadata = { title: "Profile" };
+
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

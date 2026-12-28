@@ -14,6 +14,8 @@ import { TeachingBoard, type BoardColumn } from "../experience/teaching-charts";
 type Search = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
 
+export const metadata = { title: "Check work" };
+
 export default async function EvaluationQueue({ searchParams }: { searchParams: Promise<Search> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(first(params.institution), first(params.role));

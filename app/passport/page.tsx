@@ -16,6 +16,8 @@ import { collegeName } from "../../lib/campus-extra";
 const stateLabel = { active: "Active", expired: "Expired", revoked: "Revoked" } as const;
 const validity = { 7: "1 week", 30: "30 days", 90: "90 days", 365: "1 year" } as const;
 
+export const metadata = { title: "My achievement passport" };
+
 // INV-012: the student builds a passport from their own verified records, shares the link and can revoke it.
 export default async function PassportPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

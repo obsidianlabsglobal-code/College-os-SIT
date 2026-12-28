@@ -11,6 +11,8 @@ import { localeDateFormat } from "../../../lib/locale-format";
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
+export const metadata = { title: "Suggestions" };
+
 // PL-012: suggestions with their reasons; the student corrects the inputs behind them.
 export default async function SuggestionsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

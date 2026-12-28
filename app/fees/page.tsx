@@ -13,6 +13,8 @@ import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
 const rupees = localeNumberFormat({style:"currency",currency:"INR",maximumFractionDigits:0});
 const money = (value:number) => rupees.format(value);
 
+export const metadata = { title: "Fees and dues" };
+
 export default async function Fees({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
   if (process.env.NEXUS_FEES_PREVIEW !== "true") notFound();

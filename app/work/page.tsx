@@ -7,6 +7,8 @@ import { myWork } from "../../lib/work";
 import { staffRoles } from "../../lib/adoption";
 import { viewerLocale } from "../../lib/locale-format";
 
+export const metadata = { title: "My work" };
+
 export default async function Work({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
