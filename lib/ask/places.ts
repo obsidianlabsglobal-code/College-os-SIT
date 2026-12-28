@@ -46,7 +46,7 @@ export const pages: Place[] = [
   { key: "page:/cases", path: "/cases", label: "Cases", hint: "Problems reported and their replies", roles: everyone, when: ["CASES", "COMPLAINT MY? STATUS? SHOW? PENDING? WAITING?", "BROKEN COMPLAINT", "BROKEN STATUS", "BUS COMPLAINT", "LOST BELONGING?", "PROBLEM"] },
   { key: "page:/support", path: "/support", label: "Support services", hint: "Counselling and other help", roles: everyone, when: ["SUPPORT HELP? WANT? TELL? SHOW?"] },
   { key: "page:/letters", path: "/letters", label: "Letter drafts", hint: "Write a letter to the office", roles: college, when: ["LETTER ADD?"] },
-  { key: "page:/finance", path: "/finance", label: "Finance", hint: "Payments and receipts", roles: ["student", "admin", "principal"], when: ["FINANCE FEES?", "FEES"] },
+  { key: "page:/finance", path: "/finance", label: "Fees and payments", hint: "Payments and receipts", roles: ["student", "admin", "principal"], when: ["FINANCE FEES?", "FEES"] },
   { key: "page:/guardians", path: "/guardians", label: "Guardian access", hint: "What parents can see", roles: ["student", "faculty", "hod", "admin"], when: ["PARENT ACCESS? SEND? SHOW? ATTENDANCE?"] },
   { key: "page:/profile", path: "/profile", label: "My profile", hint: "Your details and skills", roles: ["student"], when: ["PROFILE MY? ENTER?"] },
   { key: "page:/work", path: "/work", label: "My work", hint: "Things waiting for you to do", roles: staff, when: ["WORK MY? PENDING? TODAY? WHAT?", "PENDING MY?"] },

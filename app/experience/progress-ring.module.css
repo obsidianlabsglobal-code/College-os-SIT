@@ -28,3 +28,8 @@
 .value { stroke: var(--lavender-strong); }
 .ring[data-below] .value { stroke: var(--apricot-strong); }
 .ring[data-met] .value { stroke: var(--mint-strong); }
+.ring[data-hue] .track { stroke: var(--area-tint); }
+.ring[data-hue] .value { stroke: var(--area-strong); }
+.ring[data-hue] { container-type: normal; }
+.ring[data-hue] strong { font: 700 var(--text-lg)/1.2 var(--font-display); }
+.ring[data-hue] span { max-inline-size: none; font-size: var(--text-sm); }

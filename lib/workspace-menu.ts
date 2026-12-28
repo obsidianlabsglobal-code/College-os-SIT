@@ -17,7 +17,7 @@ const main = {
   "/results": { label: "Results and SGPA", icon: "grade", hint: "Your VTU grades, SGPA and CGPA" },
   "/guardians": { label: "Guardian access", icon: "shield", hint: "What parents can see" },
   "/fees": { label: "Fees & dues", icon: "wallet", hint: "What you have paid and still owe" },
-  "/finance": { label: "Finance", icon: "rupee", hint: "Payments and receipts" },
+  "/finance": { label: "Fees and payments", icon: "rupee", hint: "Payments and receipts" },
   "/opportunities": { label: "Opportunities", icon: "compass", hint: "Events, competitions and programmes" },
   "/": { label: "Today", icon: "home", hint: "Your day at a glance" },
   "/timetable": { label: "Timetable", icon: "calendar", hint: "Your classes this week" },

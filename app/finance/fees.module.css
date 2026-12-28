@@ -1,0 +1,21 @@
+/* A student's fees: what is left as the largest thing, how much of the whole is paid, then one line for each fee. */
+.mine { display: grid; gap: 1rem; min-width: 0; }
+.mine p, .mine h2 { margin: 0; }
+.left { display: grid; gap: .25rem; }
+.left h2 { color: var(--area-text); font: 600 var(--text-base)/1.3 var(--font-body); }
+.sum { font: 700 var(--text-hero)/1 var(--font-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; }
+.by { font-size: var(--text-md); font-weight: 580; }
+.paid { display: block; block-size: 12px; margin-block: 1rem .375rem; border-radius: 999px; background: var(--chart-track); overflow: hidden; }
+.paid > span { display: block; block-size: 100%; border-radius: inherit; background: var(--area-strong); }
+.of { color: var(--muted); font-size: var(--text-base); font-variant-numeric: tabular-nums; }
+.fees { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--border); }
+.fees li + li { border-block-start: 1px solid var(--border); }
+.fees li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .875rem; }
+.what, .much { display: grid; gap: .125rem; min-width: 0; }
+.what span { color: var(--muted); font-size: var(--text-sm); }
+.what strong { font-size: var(--text-md); font-weight: 620; }
+.much { flex: none; justify-items: end; gap: .25rem; }
+.much strong { font: 700 var(--text-lg)/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.mine .head { margin-top: 1rem; }
+@media (min-width: 55rem) { .mine { max-width: 46rem; } }
+@media (forced-colors: active) { .paid { border: 1px solid CanvasText; } .paid > span { forced-color-adjust: none; } }

@@ -12,7 +12,7 @@ See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map
 
 ## Text sizes, contrast and titles (28 Dec 2026)
 
-- **Eight text sizes**, all in `app/tokens.css` and nothing else: `--text-xs` 12 px, `sm` 13, `base` 15, `md` 16 (fields), `lg` 18, `xl` 24, `title` 28 to 40 and `hero` 40 to 72 (both follow
+- **Eight text sizes**, all in `app/tokens.css` and nothing else: `--text-xs` 12 px, `sm` 14, `base` 15, `md` 16 (fields), `lg` 18, `xl` 24, `title` 28 to 40 and `hero` 40 to 72 (both follow
   the screen width). Never write a size by hand; `tests/text-sizes.test.ts` fails if one appears. Text inside a chart's `viewBox` uses the same names, so draw charts about 320 to 360 units
   wide for a phone, or let a wider one scroll.
 - **Contrast.** `tests/contrast.test.ts` works out every colour pair from the tokens: 4.5 for text, 3 for controls, focus and chart marks, light and dark. When a pair fails, move the

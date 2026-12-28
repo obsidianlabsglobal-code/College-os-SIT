@@ -237,7 +237,6 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
   const g = (e: { group?: string }) => (e.group ? groups.indexOf(e.group) : -1);
   const kindWords: Record<string, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
   const name = `cal-${days[0]}-${days.length}`;
-  const byColumns = multi && days.length === 1;
   const block = (e: (typeof placed)[number], lane: number, lanes: number, glane: number, glanes: number) =>
     <Link key={e.id} href={e.href} className={styles.block} data-g={multi ? g(e) : undefined}
       data-hue={subjectHue(e.title)} data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
@@ -245,9 +244,8 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
       <small className={styles.blockTime}>{time.format(e.start)}–{time.format(e.finish)}{e.cancelled ? " · cancelled" : ""}</small>
       <strong>{e.title}</strong><small>{[e.kind !== "class" && kindWords[e.kind], e.detail].filter(Boolean).join(" · ")}</small>{e.who && <small>{e.who}</small>}
     </Link>;
-  const columns = byColumns ? groups.map((name, i) => ({ key: `g${i}`, head: name, g: i, list: placed.filter(e => g(e) === i), today: true }))
-    : days.map(d => ({ key: d, head: head.format(new Date(`${d}T00:00:00Z`)), g: undefined, list: placed.filter(e => e.day === d), today: d === today }));
-  return <div className={styles.figure} data-multi={multi || undefined} data-columns={byColumns || undefined}>
+  const columns = days.map(d => ({ key: d, head: head.format(new Date(`${d}T00:00:00Z`)), list: placed.filter(e => e.day === d), today: d === today }));
+  return <div className={styles.figure} data-multi={multi || undefined}>
     {multi && <div className={styles.picker} role="radiogroup" aria-label="Which class to show">
       <label className={styles.chip} data-all=""><input className={styles.pick} type="radio" name={name} value="all" defaultChecked aria-label="All classes side by side" /><span data-name="All classes" aria-hidden="true" /></label>
       {groups.map((group, i) => <label key={group} className={styles.chip} data-g={i}>
@@ -256,14 +254,12 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
     <div className={styles.scroll} role="region" aria-label={label} tabIndex={0}>
       <div className={styles.calendar} data-days={days.length} style={{ "--cols": columns.length, "--hours": hours.length } as CSSProperties}>
         <span className={styles.corner} aria-hidden="true" />
-        {/* One day has its date right above; only a week, or several classes side by side, needs names over the columns. */}
-        {columns.length > 1 && columns.map(c => <span key={c.key} className={styles.calHead} data-g={c.g} data-today={(!byColumns && c.today) || undefined}
-          data-name={byColumns ? c.head : undefined}>{byColumns ? null : c.head}</span>)}
+        {columns.map(c => <span key={c.key} className={styles.calHead} data-today={c.today || undefined}>{c.head}</span>)}
         <div className={styles.hours} aria-hidden="true">{hours.map(h => <span key={h}>{clock(h * 60)}</span>)}</div>
         {columns.map(c => {
           const all = laneFor(c.list);
           const per = new Map(groups.map((_, i) => [i, laneFor(c.list.filter(e => g(e) === i))]));
-          return <div key={c.key} className={styles.calDay} data-g={c.g}>{c.list.map(e => {
+          return <div key={c.key} className={styles.calDay}>{c.list.map(e => {
             const own = per.get(g(e));
             return block(e, all.lane.get(e.id) ?? 0, all.count, own?.lane.get(e.id) ?? 0, own?.count ?? 1);
           })}</div>;

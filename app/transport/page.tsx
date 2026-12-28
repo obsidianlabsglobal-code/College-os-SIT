@@ -170,12 +170,10 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     </section>}
     {catalog && !office && !firstRun && <Part name="transport.my-bus" what="your bus today" load={()=>RiderMyBus({scope:s,live:Boolean(timeline)})}/>}
     {timeline && !firstRun && showLiveMap && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
-    {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
-      <h2>Your bus and stop</h2>
-      {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
-      <p className="meta">The times come from the timetable. On the day the bus can be a little early or late.</p>
-      {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} (scheduled)</p>}
-      {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
+    {/* The bus, the stop and the time stand in the card above; here only what a running trip adds. */}
+    {catalog && !office && !firstRun && active && <section className="panel stack" aria-label="Your trip now">
+      <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} (scheduled)</p>
+      {active.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
     {!office && !firstRun && selected && stop && <Part name="transport.schedule" what="the timetable of your route" load={()=>RiderSchedule({scope:s,noBuses})}/>}
     {catalog && !office && !firstRun && <Part name="transport.route" what="the stops of your route" load={()=>RiderRoute({scope:s})}/>}
