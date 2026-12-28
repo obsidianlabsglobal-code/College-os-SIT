@@ -34,7 +34,7 @@ test("a student asks for medical leave on a phone and the HOD approves it on a l
 
     await page.setViewportSize({ width: 1366, height: 768 });
     await signIn(page, "hod");
-    await page.goto(`/?institution=${f.institution}&role=hod`);
+    await page.goto(`/overview?institution=${f.institution}&role=hod`);
     await page.getByRole("link", { name: /attendance exception/i }).first().click();
     const request = page.getByRole("listitem").filter({ hasText: reason });
     await request.getByLabel("Decision").selectOption("approve");

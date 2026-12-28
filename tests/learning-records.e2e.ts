@@ -1,6 +1,7 @@
 // covers: SA-005, SA-021, SA-010, SA-022, FC-028, SA-002, ID-005
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -116,6 +117,7 @@ test("calendar, catalog, exports and the page finder work for each role", async 
   await signIn(page, "admin");
   expect((await context.request.get(`/records/export?institution=${f.institution}&role=admin`)).status()).toBe(404);
   expect((await context.request.get(`/calendar?institution=${f.institution}&role=admin`)).status()).toBe(200);  // admins manage institution dates
+  await openOverview(page);
   await expect(page.getByRole("heading", { name: "Institution operations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Institution operations" })).toBeVisible();
   await expect(page.getByLabel("Enrollment-letter queue")).toContainText("Without an owner");

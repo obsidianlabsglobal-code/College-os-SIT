@@ -1,6 +1,7 @@
 // covers: DH-002, DH-003, DH-006, LE-002, LE-009
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
 
 async function signIn(page: Page, person: string) {
@@ -15,6 +16,7 @@ async function signIn(page: Page, person: string) {
 test("HOD and principal boards show responsibilities, rosters and department comparison", async ({ page }, testInfo) => {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.201.14" });
   await signIn(page, "hod");
+  await openOverview(page);
   await expect(page.getByText("Department focus", { exact: true })).toBeVisible();
   const faculty = page.getByRole("region", { name: "Faculty responsibilities" });
   const riya = faculty.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Riya Rao" }) });
@@ -32,6 +34,7 @@ test("HOD and principal boards show responsibilities, rosters and department com
   }
 
   await signIn(page, "principal");
+  await openOverview(page);
   await expect(page.getByRole("heading", { name: "Institution activity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Escalated requests and decisions" })).toBeVisible();
   const compare = page.getByRole("region", { name: "Department comparison" });
@@ -43,6 +46,7 @@ test("HOD and principal boards show responsibilities, rosters and department com
   }
 
   await signIn(page, "faculty");
+  await openOverview(page);
   await expect(page.getByLabel("Your workload")).toContainText(/Your week · \d+ subjects? in \d+ class(es)? · /);
   await expect(page.getByRole("heading", { name: "What to do today" })).toHaveCount(1);
 });

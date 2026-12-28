@@ -1,6 +1,7 @@
 // covers: AD-023, SL-011
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview, openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -36,6 +37,7 @@ test("a published assignment reaches the student inbox through the worker, and a
   await drain();
 
   await signIn(page, "student");
+  await openOverview(page);
   const inbox = page.getByRole("region", { name: "For you" });
   const item = inbox.getByRole("listitem").filter({ hasText: title });
   await expect(item.getByRole("link", { name: new RegExp(`^New assignment: ${title}`) })).toHaveAttribute("href", new RegExp(`/assignments/${id}`));
@@ -47,7 +49,7 @@ test("a published assignment reaches the student inbox through the worker, and a
   await page.getByRole("button", { name: "Sign out" }).click();
 
   await signIn(page, "admin");
-  await page.getByRole("link", { name: "Automation" }).first().click();
+  await openWorkflow(page, "Automation");
   await expect(page.getByRole("heading", { name: "Automation Centre" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: /Worker (running|not running)/ })).toBeVisible();
   const rule = page.getByRole("listitem").filter({ hasText: "Tell enrolled students about a newly published assignment" });

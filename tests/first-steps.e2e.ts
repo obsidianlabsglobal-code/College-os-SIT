@@ -3,6 +3,7 @@
 // many students wait for them.
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
+import { menuLink } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -37,8 +38,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(today);
-      if (width === 390) await page.getByRole("button", { name: "More", exact: true }).click();
-      await expect(page.getByRole("link", { name: /Student approvals/ }).filter({ visible: true }).first()).toContainText(/\d+ waiting/);
+      await expect(await menuLink(page, "Student approvals")).toHaveAccessibleDescription(/\d+ waiting/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`first-steps-badge-${width}.png`) });
     }

@@ -1,5 +1,5 @@
 // Layout audit (11 Dec): a report, never a pass/fail gate. For each seeded demo role it opens every page that role's menu
-// offers (dock, menu and "More pages"), plus a few extra views, at 390x844 and 1366x768, and records layout problems:
+// offers (dock and the menu's groups), plus a few extra views, at 390x844 and 1366x768, and records layout problems:
 // sideways overflow, clipped text, words broken in the middle, content hidden under the fixed dock or header, and tap
 // targets under 44 px on phones. Results go to test-results/layout-audit/<role>.json with a full-page picture of every
 // page at both widths. Fictional data only.

@@ -107,12 +107,12 @@ export const executiveBriefing = defineAgent({
     const dated = formatDate(now);
     const sections: PreviewSection[] = [
       { heading: "Teaching and results", items: [
-        { title: `Published assignments: ${institution.assignments}`, detail: "Assignments released to students, all time.", href: `/?${query}` },
-        { title: `Submissions: ${institution.submissions}`, detail: "Student submissions received, all time.", href: `/?${query}` },
-        { title: `Submissions with a published result: ${institution.results}`, detail: "Submissions that have at least one published result, all time.", href: `/?${query}` },
+        { title: `Published assignments: ${institution.assignments}`, detail: "Assignments released to students, all time.", href: `/overview?${query}` },
+        { title: `Submissions: ${institution.submissions}`, detail: "Student submissions received, all time.", href: `/overview?${query}` },
+        { title: `Submissions with a published result: ${institution.results}`, detail: "Submissions that have at least one published result, all time.", href: `/overview?${query}` },
       ] },
       { heading: "Quality indicators", empty: "No indicator could be calculated.", items: indicators.map(indicator => ({
-        title: `${indicator.name}: ${indicator.value}`, detail: clip(`${indicator.definition} Limit: ${indicator.limitation}`, 590), href: `/?${query}`, tone: "info" as const })) },
+        title: `${indicator.name}: ${indicator.value}`, detail: clip(`${indicator.definition} Limit: ${indicator.limitation}`, 590), href: `/overview?${query}`, tone: "info" as const })) },
       { heading: "Service requests", items: [
         { title: `Open now: ${queue.open}`, detail: `${queue.unassigned} with nobody assigned${daysText(queue.oldest_open_hours)}. Open means submitted or in progress.`,
           href: `/requests?${query}`, tone: queue.unassigned ? "attention" : "ok" },
@@ -120,7 +120,7 @@ export const executiveBriefing = defineAgent({
           href: `/requests?${query}` },
         { title: `Corrections in the last 30 days: ${queue.attendance_corrections_30d + queue.grade_corrections_30d}`,
           detail: `${queue.attendance_corrections_30d} attendance corrections and ${queue.grade_corrections_30d} result corrections; ${plural(queue.reopened_30d, "case")} reopened.`,
-          href: `/?${query}`, tone: queue.reopened_30d ? "attention" : "info" },
+          href: `/overview?${query}`, tone: queue.reopened_30d ? "attention" : "info" },
       ] },
       { heading: "Estate repairs", items: [
         { title: `Open repairs: ${repairs.open}`, detail: `${repairs.reopened_open} reopened after a fix${repairs.oldest_open_days !== null ? `, oldest open ${Math.round(repairs.oldest_open_days)} days` : ""}.`,
@@ -137,8 +137,8 @@ export const executiveBriefing = defineAgent({
       ] },
       { heading: "Latest weekly digest", empty: "No weekly digest has been generated yet.", items: digest ? [
         { title: `Week starting ${formatDate(digest.period_start)}`, detail: `${digest.metrics.submitted} requests submitted, ${digest.metrics.resolved} resolved, ${digest.metrics.declined} declined, ${digest.metrics.open_at_end} open at the end of the week; median resolution ${hoursText(digest.metrics.median_resolution_hours)}.`,
-          href: `/?${query}` },
-        { title: "Corrections that week", detail: `${digest.metrics.attendance_corrections} attendance corrections and ${digest.metrics.result_corrections} result corrections.`, href: `/?${query}` },
+          href: `/overview?${query}` },
+        { title: "Corrections that week", detail: `${digest.metrics.attendance_corrections} attendance corrections and ${digest.metrics.result_corrections} result corrections.`, href: `/overview?${query}` },
       ] : [] },
     ];
     const summary = `Briefing for ${dated}: ${plural(queue.open, "open service request")}, ${plural(repairs.open, "open estate repair")} and ${measures.overdue} of ${measures.open} open improvement actions overdue.`;
@@ -234,7 +234,7 @@ export const strategicPlanning = defineAgent({
           detail: row.holds ? `${first.name} stays first both ways.` : `Lower weight: ${row.lower} first. Higher weight: ${row.higher} first.`,
           tone: row.holds ? "ok" as const : "attention" as const })) },
         { heading: "Current indicators for context", empty: "No indicator could be calculated.", items: [
-          ...indicators.map(indicator => ({ title: `${indicator.name}: ${indicator.value}`, detail: indicator.definition, href: `/?${query}`, tone: "info" as const })),
+          ...indicators.map(indicator => ({ title: `${indicator.name}: ${indicator.value}`, detail: indicator.definition, href: `/overview?${query}`, tone: "info" as const })),
           { title: `Improvement actions: ${measures.open} open, ${measures.overdue} overdue`, detail: "Work already committed that a new option would compete with.", href: `/improvement?${query}`, tone: "info" as const },
         ] },
       ],
@@ -307,7 +307,7 @@ export const resourceSimulation = defineAgent({
         : `${plural(result.overloaded.length, "room")} over its usable hours and ${plural(result.tooSmall.length + result.oversized.length, "section")} without a large enough room`}.`,
       sections: [
         { heading: "Before and after", items: [
-          { title: `Now: ${result.baseline.hours} hours in ${plural(result.baseline.rooms, "room")}`, detail: `${pct(result.baseline.utilisation)} of ${result.baseline.rooms * input.openHours} usable hours in the next 7 days.`, href: `/?${query}` },
+          { title: `Now: ${result.baseline.hours} hours in ${plural(result.baseline.rooms, "room")}`, detail: `${pct(result.baseline.utilisation)} of ${result.baseline.rooms * input.openHours} usable hours in the next 7 days.`, href: `/overview?${query}` },
           { title: `Scenario: ${result.projected.hours} hours in ${plural(result.projected.rooms, "room")}`, detail: `${pct(result.projected.utilisation)} of ${result.projected.rooms * input.openHours} usable hours${result.offline ? `, with ${result.offline.name} out of use` : ""}.`,
             tone: (result.projected.utilisation ?? 101) > 100 ? "attention" : "info" },
         ] },
@@ -393,7 +393,7 @@ export const accreditationEvidence = defineAgent({
           title: action.title, detail: clip(`${action.owner} · closed ${formatDate(action.closed_at!)}${collegeDay(new Date(action.closed_at!)) <= action.due_on ? " on time" : " after the due date"} · measure: ${action.measure}`, 590),
           href: `/improvement?${query}` })) },
         { heading: "Quality indicators", empty: "No indicator could be calculated.", items: indicators.map(indicator => ({
-          title: `${indicator.name}: ${indicator.value}`, detail: clip(`${indicator.definition} Limit: ${indicator.limitation}`, 590), href: `/?${query}`, tone: "info" as const })) },
+          title: `${indicator.name}: ${indicator.value}`, detail: clip(`${indicator.definition} Limit: ${indicator.limitation}`, 590), href: `/overview?${query}`, tone: "info" as const })) },
         { heading: "Gaps to close", empty: "No gap found in the records read.", items: gaps },
       ],
       sources: ["Approved policy versions", "Programme outcomes", "Approved course outcomes and their mapping", "Published results on outcome-tagged assessments", "Completed improvement actions", "Quality indicators"],

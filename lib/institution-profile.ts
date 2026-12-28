@@ -82,14 +82,14 @@ export async function collegeLocale(institution: string): Promise<FormatLocale> 
   return formatLocales.find(l => l === value) ?? defaultLocale;
 }
 
+export type Branding = { short_name: string | null; logo_version: string | null };
+/** SQL for `collegeBranding`: $1 institution, $2 account, $3 role. */
+export const brandingSql = `SELECT p.short_name,(SELECT (extract(epoch FROM l.uploaded_at)*1000)::bigint::text FROM institution_logo l WHERE l.institution_id=$1) AS logo_version
+    FROM institution i LEFT JOIN institution_profile p ON p.institution_id=i.id
+    WHERE i.id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=i.id AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)`;
 /** What the app header shows for a member's college: its short name and, when there is one, a version stamp for the logo. */
 export async function collegeBranding(scope: Scope) {
-  const { rows: [row] } = await db.query<{ short_name: string | null; logo_version: string | null }>(`
-    SELECT p.short_name,(SELECT (extract(epoch FROM l.uploaded_at)*1000)::bigint::text FROM institution_logo l WHERE l.institution_id=$1) AS logo_version
-    FROM institution i LEFT JOIN institution_profile p ON p.institution_id=i.id
-    WHERE i.id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=i.id AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)`,
-    [scope.institution, scope.account, scope.role]);
-  return row ?? null;
+  return (await db.query<Branding>(brandingSql, [scope.institution, scope.account, scope.role])).rows[0] ?? null;
 }
 
 // --- Logo -------------------------------------------------------------------------------------------------------------

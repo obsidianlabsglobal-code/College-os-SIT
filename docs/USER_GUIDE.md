@@ -5,12 +5,18 @@ and a button to see the welcome tour again. The college office can also read eve
 department can read the teacher and student guides; the principal the department head, teacher and student guides; the
 transport office the driver guide; a teacher the student guide.
 
+## Today and the menu
+
+Today is the same calm screen for everyone: one card with what to do now, then at most five lines that need the person, then **Everything
+else**: a search box and at most six groups that open every other page. The menu has the same groups (on a phone, under **More**).
+Charts, reports and long lists are on **Full overview** in the menu.
+
 ## The welcome tour
 
 The first time someone opens NEXUS in a role, a short tour opens on their Today page. The screen dims and one real button
 or part of the page is lit at a time, with a small card beside it saying what it is and what it does, and a step count
 (for example "Step 3 of 9"). The tour scrolls to each part, and leaves out any step whose part is not on that person's
-screen. On a phone, a page that sits under **More** lights the More button. Use **Next** and **Back** (or the arrow keys) to
+screen. A page that sits in a closed group of the menu lights that group (on a phone, the **More** button). Use **Next** and **Back** (or the arrow keys) to
 move, **Skip** or Escape to close it, and **Done** on the last step. Tick **Don't show again** to turn it off for every
 role. Finished, skipped and turned-off choices are saved to the person's account, so it does not come back on another phone
 or browser. Help can show it again at any time.
@@ -26,23 +32,23 @@ Bus-phone tour: Welcome to NEXUS Driver · Kannada or English · Today’s duty 
 
 ## Student
 
-Welcome tour: Welcome to NEXUS · Your next class · What needs you · Your attendance · Your bus · Timetable · Notices · Ask AURA · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything else · Your bus · Timetable · Notices · Help is always here.
 
 ### See your classes
 
-1. Open Today. Next class shows the time and the room.
+1. Open Today. The card at the top shows your next class, its time and its room.
 2. Open Timetable in the menu to see the whole week.
 3. Tap a class to see its details and any room change.
 
 ### Send an assignment
 
-1. On Today, tap the assignment under What needs you, or scroll to My assignments.
+1. On Today, tap the assignment under What needs you, or open My assignments in the menu.
 2. Read the instructions and the deadline.
 3. Write your answer and choose Submit assignment before the deadline.
 
 ### Check your attendance
 
-1. Today shows your attendance this semester.
+1. Today tells you when you can't miss a class, or how many classes bring you back.
 2. Open Timetable, then My attendance, to see each subject.
 3. It tells you how many classes you need to reach the target.
 4. My academics in the menu shows attendance, marks, work and exams for every subject together.
@@ -50,7 +56,7 @@ Welcome tour: Welcome to NEXUS · Your next class · What needs you · Your atte
 ### See marks and feedback
 
 1. Marks and feedback show after your teacher publishes them.
-2. Open the assignment from Today, or open Assessment history in the menu.
+2. Open the assignment from Today when it is new, or open Assessment history in the menu.
 
 ### Ask the office for a letter
 
@@ -66,7 +72,7 @@ Welcome tour: Welcome to NEXUS · Your next class · What needs you · Your atte
 
 ## Teacher
 
-Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assignment · Check work · Timetable · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Take attendance · Everything else · Check work · Notices · Full overview · Help is always here.
 
 ### Take attendance
 
@@ -77,7 +83,7 @@ Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assig
 
 ### Make and publish an assignment
 
-1. On Today, fill in Create assignment: course, title, instructions, deadline and marks.
+1. Open Full overview in the menu and fill in Create assignment: course, title, instructions, deadline and marks.
 2. Choose Create draft.
 3. Open the draft and choose Publish assignment. Students see it only then.
 
@@ -102,16 +108,16 @@ Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assig
 ### Notices and AURA
 
 1. Open Notices for college news.
-2. On Today, ask AURA about your schedule or marking queue.
+2. Open AURA in the menu to ask about your schedule or marking queue.
 
 ## Head of department
 
-Welcome tour: Welcome to NEXUS · What needs attention · Department activity · Course plans · Sections and attendance · Timetable · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything else · Full overview · Timetable · Notices · Help is always here.
 
 ### Check your department
 
-1. Open Today. The first box tells you what needs attention.
-2. Read the counts: teachers, classes, work to mark and classes without attendance.
+1. Open Today. The card at the top is the first thing to decide.
+2. Open Full overview in the menu for the counts: teachers, classes, work to mark and classes without attendance.
 
 ### Approve new students
 
@@ -121,12 +127,12 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 
 ### Decide attendance exceptions
 
-1. On Today, choose Attendance exceptions.
+1. Open Attendance exceptions in the menu.
 2. Read each request and record your decision.
 
 ### Approve course plans
 
-1. On Today, go to Course plans and delivery.
+1. Open Full overview in the menu and go to Course plans and delivery.
 2. Open a plan waiting for you and record your decision.
 3. The table shows how much of each plan is taught.
 
@@ -144,16 +150,16 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 
 ### Watch sections
 
-1. On Today, go to Sections and attendance.
+1. Open Full overview in the menu and go to Sections and attendance.
 2. Sections below their target have a tag.
 
 ## College office
 
-Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shortcuts · Weekly summary · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything else · Full overview · College setup · Notices · Help is always here.
 
 ### Handle requests
 
-1. On Today, choose Assign waiting requests or Open my queue.
+1. Open Service requests in the menu, or tap the requests on Today.
 2. Open a request and choose Start review.
 3. Choose Record outcome when it is done.
 
@@ -187,20 +193,20 @@ Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shor
 
 ## Principal
 
-Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · Compare departments · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything else · Full overview · Notices · Help is always here.
 
 ### See the college at a glance
 
-1. Open Today. The first box shows open escalations and key counts.
+1. Open Today for what waits for you, and Full overview in the menu for key counts.
 
 ### Follow escalated requests
 
-1. On Today, read Escalated requests and decisions.
+1. Open Full overview in the menu and read Escalated requests and decisions.
 2. The office still makes each decision. You can follow its progress.
 
 ### Compare departments
 
-1. On Today, go to Departments compared.
+1. Open Full overview in the menu and go to Departments compared.
 2. Pick a start and end date to see each department.
 
 ### Reports and planning
@@ -210,7 +216,7 @@ Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · C
 
 ## Transport office
 
-Welcome tour: Welcome to NEXUS · Transport · Cases · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · What needs you · Transport · Cases · Notices · Help is always here.
 
 ### Run routes and buses
 
@@ -227,7 +233,7 @@ Welcome tour: Welcome to NEXUS · Transport · Cases · Notices · Help is alway
 
 ## Driver
 
-Welcome tour: Welcome to NEXUS · Transport tools · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · What to do now · Transport tools · Notices · Help is always here.
 
 ### Sign in on the bus phone
 

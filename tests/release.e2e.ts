@@ -1,5 +1,5 @@
 // covers: ID-001, ID-002, ID-003, ID-004, ID-005, SA-001, SA-003, SA-004, SA-011, SA-012, SA-013, SA-014, SA-020, SL-001, SL-008, SL-012, FC-002, FC-007, FC-012, FC-013, FC-026, DH-001, DH-010, LE-001, AD-001, AD-003, AD-004, AD-006, AD-007, AD-010, CL-001, CL-017, CL-018, CL-019, CL-021, CL-022, CL-029, CL-030, CL-031, CL-038, CL-041, CL-043, AI-004, AI-006, AI-007, AI-008
-import { openWorkflow } from "./workspace-navigation";
+import { openWorkflow, openOverview } from "./workspace-navigation";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
@@ -29,6 +29,7 @@ async function signOut(page: Page) {
 test("faculty, student and HOD use the persisted assignment workflow", async ({ page }) => {
   const title = `Programming exercise ${randomUUID().slice(0,8)}`;
   await signIn(page,"faculty");
+  await openOverview(page);
   await page.getByRole("textbox",{ name:"Title", exact:true }).fill(title);
   await page.getByLabel("Instructions").fill("Explain why a loop terminates.");
   const tomorrow = new Date(Date.now() + 86_400_000);
@@ -45,12 +46,15 @@ test("faculty, student and HOD use the persisted assignment workflow", async ({ 
 
   await signIn(page,"outsider");
   await expect(page.getByRole("link",{ name:title })).toHaveCount(0);
+  await openOverview(page);
+  await expect(page.getByRole("link",{ name:title })).toHaveCount(0);
   const denied = await page.goto(facultyUrl.replace("role=faculty","role=student"));
   expect(denied?.status()).toBe(404);
   await page.goto("/");
   await signOut(page);
 
   await signIn(page,"student");
+  await openOverview(page);
   const homeAssignment = page.getByRole("listitem").filter({hasText:title});
   await expect(homeAssignment.getByText("Ready to submit",{exact:true})).toBeVisible();
   await page.getByRole("link",{name:"Introduction to Programming · Section A · Term 1"}).click();
@@ -84,6 +88,7 @@ test("faculty, student and HOD use the persisted assignment workflow", async ({ 
   await signOut(page);
 
   await signIn(page,"student");
+  await openOverview(page);
   await page.getByText(/Submitted and past assignments/).click();
   await expect(homeAssignment.getByText("Submitted",{exact:true})).toBeVisible();
   await page.goto(studentUrl);
@@ -104,6 +109,7 @@ test("faculty, student and HOD use the persisted assignment workflow", async ({ 
   await signOut(page);
 
   await signIn(page,"student");
+  await openOverview(page);
   await page.getByText(/Submitted and past assignments/).click();
   await expect(homeAssignment.getByText("Result published",{exact:true})).toBeVisible();
   await page.goto(studentUrl);
@@ -111,6 +117,7 @@ test("faculty, student and HOD use the persisted assignment workflow", async ({ 
   await signOut(page);
 
   await signIn(page,"hod");
+  await openOverview(page);
   const report = page.getByRole("row",{ name:/Electronics and Communication Engineering/ });
   await expect(report).toBeVisible();
   for (let column = 0; column < 3; column++) {
@@ -148,6 +155,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await page.goto("/");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link",{ name:"Skip to content" })).toBeFocused();
+  await openOverview(page);
   await page.getByRole("link",{name:title,exact:true}).click();
   await expect(page).toHaveURL(/#notice-/);
   await expect(page.getByRole("heading",{ name:title })).toBeVisible();
@@ -173,6 +181,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await signOut(page);
 
   await signIn(page,"principal");
+  await openOverview(page);
   await expect(page.getByRole("heading",{ name:"Institution activity" })).toBeVisible();
   await expect(page.getByText("Open service requests",{ exact:true })).toBeVisible();
 });
@@ -180,7 +189,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
 test("administrators configure academic records and manage delegated roles", async ({ page }) => {
   const suffix = randomUUID().slice(0,8);
   await signIn(page,"admin");
-  await page.locator("#main").getByRole("link",{ name:"College setup" }).click();
+  await openWorkflow(page,"College setup");
   await page.getByLabel("Department name").fill(`Engineering ${suffix}`);
   await page.getByRole("button",{ name:"Add department" }).click();
   const department = page.getByRole("combobox",{ name:"Department", exact:true });
@@ -234,9 +243,9 @@ test("administrators configure academic records and manage delegated roles", asy
   await signIn(page, "student");
   await page.getByRole("combobox", { name: "Workspace" }).selectOption({ label: "Northfield Institute · Fictional demo · Department head" });
   await page.getByRole("button", { name: "Switch", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Department head", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/ · Department head$/)).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Department head", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/ · Department head$/)).toBeVisible();
   await signOut(page);
   await signIn(page, "admin");
   await page.goto(adminUrl);
@@ -288,7 +297,8 @@ test("workspace navigation is scoped, keyboard-operable and responsive", async (
   await expect(timetable).toBeVisible();
   expect(await timetable.evaluate(link => getComputedStyle(link).transitionDuration)).toBe("0s");
   await navigation.getByRole("button", { name: "More" }).click();
-  await page.getByRole("navigation", { name: "More workflows" }).getByRole("link", { name: "Service requests" }).click();
+  await page.keyboard.press("Escape");
+  await openWorkflow(page, "Service requests");
   await expect(page).toHaveURL(/\/requests\?/);
   await expect(navigation.getByRole("button", { name: "More" })).toHaveAttribute("data-current", "true");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
@@ -496,6 +506,7 @@ test("course workspaces require the current offering roster", async ({page}) => 
   const {fixtures} = await import("../scripts/fixtures");
   await signIn(page,"outsider");
   await page.setViewportSize({width:390,height:844});
+  await openOverview(page);
   const course = page.getByRole("link",{name:"Introduction to Programming · Section B · Term 1"});
   await course.focus();
   await page.keyboard.press("Enter");
@@ -505,10 +516,11 @@ test("course workspaces require the current offering roster", async ({page}) => 
   expect(forged?.status()).toBe(404);
 });
 
-test("student home uses responsive layout, keyboard navigation and reduced motion",async ({page})=>{
+test("student overview uses responsive layout, keyboard navigation and reduced motion",async ({page})=>{
   await page.emulateMedia({reducedMotion:"reduce",colorScheme:"dark"});
   await signIn(page,"student");
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
+  await openOverview(page);
   const shortcut = page.getByRole("navigation",{name:"Academic summary"}).getByRole("link",{name:/Assignments to do/});
   await shortcut.focus();
   await page.keyboard.press("Enter");
@@ -528,6 +540,7 @@ test("student home uses responsive layout, keyboard navigation and reduced motio
 
 test("an unrelated institution receives the empty priority and a keyboard course shortcut", async ({ page }) => {
   await signIn(page, "tenant");
+  await openOverview(page);
   const priority = page.getByRole("region", { name: "Assignments", exact:true });
   await expect(priority.getByText("No assignments yet")).toBeVisible();
   await priority.getByRole("link", { name: "See my courses" }).focus();
@@ -535,7 +548,7 @@ test("an unrelated institution receives the empty priority and a keyboard course
   await expect(page.getByRole("region", { name: "My courses" })).toBeFocused();
 });
 
-test("Student Today links to the most recently released feedback", async ({ page }) => {
+test("Student overview links to the most recently released feedback", async ({ page }) => {
   const migrationUrl = process.env.MIGRATION_DATABASE_URL;
   if (!migrationUrl || !["127.0.0.1", "localhost"].includes(new URL(migrationUrl).hostname)) {
     throw new Error("Local test database required.");
@@ -561,6 +574,7 @@ test("Student Today links to the most recently released feedback", async ({ page
              ($1,$2,2,9,'Private correction draft',NULL)`, [fixtures.otherInstitution,...submissions]);
 
     await signIn(page, "tenant");
+    await openOverview(page);
     const priority = page.getByRole("region", {name:"Feedback is ready", exact:true});
     await expect(priority).toContainText("Latest released feedback");
     await expect(page.getByRole("link", {name:/Marked and returned/})).toHaveAttribute("href", new RegExp(latest));
@@ -590,7 +604,7 @@ test("student home shows a loading state and recovers after a database timeout",
     await lock.query("BEGIN");
     await lock.query("LOCK TABLE assignment IN ACCESS EXCLUSIVE MODE");
     await page.reload({waitUntil:"commit"});
-    await expect(page.getByRole("status").filter({hasText:"Loading your campus overview"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText:"Loading your day"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"This page didn’t load"})).toBeVisible({timeout:12000});
   } finally {
     await lock.query("ROLLBACK").finally(()=>lock.end());

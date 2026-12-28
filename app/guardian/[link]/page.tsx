@@ -7,9 +7,10 @@ import { auth } from "../../../lib/auth";
 import type { RequestCategory } from "../../../lib/connected";
 import {
   guardianAttendance, guardianMeetings, guardianMessages, guardianNotices, guardianOverview, guardianProgress, guardianRequests, guardianTransport,
-  recordLabel, relationshipLabel, type GuardianActor, type RecordType,
+  relationshipLabel, type GuardianActor, type RecordType,
 } from "../../../lib/guardian";
 import { viewerLocale } from "../../../lib/locale-format";
+import { shared, sharedOrder } from "../shared";
 import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { guardianSelf } from "../../actions/guardian";
@@ -78,12 +79,12 @@ export default async function GuardianStudent({ params, searchParams }: { params
   const user = session.user;
   const actor: GuardianActor = { id: user.id, email: user.email };
   const overview = await guardianOverview(actor, link);
-  const back = <p><Link href="/guardian">Back to guardian home</Link></p>;
+  const back = <p><Link href="/guardian">Back to your home page</Link></p>;
   if (!overview) return <Chrome user={user} current={null}>
     <section className="panel stack" aria-labelledby="not-shared"><h1 id="not-shared">Nothing to show</h1>
       <p>This student is not sharing anything with you right now.</p>{back}</section>
   </Chrome>;
-  const chosen: RecordType = overview.types.includes(view as RecordType) ? view as RecordType : overview.types[0];
+  const chosen: RecordType = overview.types.includes(view as RecordType) ? view as RecordType : sharedOrder.find(t => overview.types.includes(t))!;
   const when = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(d);
   let body: ReactNode;
   try {
@@ -96,11 +97,11 @@ export default async function GuardianStudent({ params, searchParams }: { params
     <section className="panel stack" aria-labelledby="student-name">
       <h1 id="student-name">{overview.student}</h1>
       <p className="meta">{overview.college} · you are their {relationshipLabel[overview.relationship].toLowerCase()} · shared until {when(overview.expires_at)}</p>
-      <nav className="row" aria-label="Shared records">{overview.types.map(t => <Link key={t} href={`/guardian/${overview.link}?view=${t}`}
-        className={t === chosen ? "button" : "button secondary"} aria-current={t === chosen ? "page" : undefined}>{recordLabel[t]}</Link>)}</nav>
+      <nav className="row" aria-label="Shared records">{sharedOrder.filter(t => overview.types.includes(t)).map(t => <Link key={t} href={`/guardian/${overview.link}?view=${t}`}
+        className={t === chosen ? "button" : "button secondary"} aria-current={t === chosen ? "page" : undefined}>{shared[t].what}</Link>)}</nav>
     </section>
-    <section className="panel stack" aria-label={recordLabel[chosen]}>
-      <h2>{recordLabel[chosen]}</h2>
+    <section className="panel stack" aria-label={shared[chosen].what}>
+      <h2>{shared[chosen].what}</h2>
       {body}
     </section>
     {back}

@@ -1,6 +1,7 @@
 // covers: SA-018, FC-020, FC-006, DH-005, DH-011, DH-022, FC-016, LE-019
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { documentAccept, documentHint } from "../lib/files";
 import { Client } from "pg";
@@ -56,6 +57,7 @@ test("teacher publishes material and a plan, the department head approves it, an
     await expect(plan.getByText("Awaiting department approval")).toBeVisible();
 
     await signIn(page, "hod");
+    await openOverview(page);
     const board = page.getByRole("region", { name: "Course plans and delivery" });
     await board.getByLabel("Decision").selectOption("approve");
     await board.getByLabel("Reason").fill("Matches the scheme");

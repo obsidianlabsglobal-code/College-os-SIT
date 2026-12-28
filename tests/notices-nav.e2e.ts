@@ -95,16 +95,19 @@ for (const [person, dock] of Object.entries(docks)) {
     const more = nav.getByRole("button", { name: "More", exact: true });
     await expect(more).toBeVisible();
     expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    // Everything else is one tap away: the More sheet lists the menu and the pages not in daily use yet, and Find a page searches all.
+    // Everything else sits in a few closed groups in the More sheet, and Find a page searches all of it.
     await more.click();
     const sheet = page.getByRole("dialog", { name: /menu/ });
-    await expect(sheet.getByRole("heading", { name: "More pages" })).toBeVisible();
+    const groups = sheet.locator("details.nx-nav-group");
+    expect(await groups.count()).toBeLessThanOrEqual(6);
+    for (const summary of await groups.locator("summary").all()) expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await groups.last().locator("summary").press("Enter");
     await expect(sheet.getByRole("link", { name: "Help", exact: true })).toBeVisible();
     await shots(page, `${person}-more-sheet`);
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 1366, height: 768 });
     expect((await dockLabels(page)).slice(0, dock.length)).toEqual(dock);
-    await expect(nav.getByRole("button", { name: "More pages" })).toBeVisible();
+    expect(await nav.locator("details.nx-nav-group").count()).toBeLessThanOrEqual(6);
     await page.keyboard.press("Control+k");
     await page.getByLabel("Page name").fill("Policies");
     await expect(page.getByRole("navigation", { name: "Matching pages" }).getByRole("link", { name: "Policies" })).toBeVisible();

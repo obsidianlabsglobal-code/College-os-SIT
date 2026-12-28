@@ -33,8 +33,8 @@ test("an HOD requests a department lab for a section and sees the office's appro
     await expect(page.getByRole("status").filter({ hasText: "Laboratory record saved." })).toBeVisible();
 
     await signIn(page, "hod");
-    await page.goto(at("hod", "/"));
-    await page.getByRole("link", { name: "Department laboratories" }).click();
+    await page.goto(at("hod", "/overview"));
+    await page.getByRole("main").getByRole("link", { name: "Department laboratories" }).click();
     await page.getByLabel("From").fill(date(3));
     await page.getByRole("combobox", { name: "Show", exact: true }).selectOption("week");
     await page.getByRole("button", { name: "Show availability" }).click();

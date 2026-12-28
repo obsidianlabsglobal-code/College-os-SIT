@@ -88,7 +88,7 @@ test("the office switches guardian access on, a student invites and grants, the 
 
     // The guardian signs in with their own email code and accepts.
     await guardianSignIn("/guardian");
-    await expect(page.getByRole("heading", { name: "Guardian", exact: true })).toBeVisible();
+    await expect(page.getByText(`Guardian · ${guardianEmail}`)).toBeVisible();
     const invitation = page.getByRole("region", { name: "Invitation from Asha Sen" });
     await invitation.getByLabel("Your full name").fill(`Kiran Sen ${tag}`);
     await invitation.getByRole("button", { name: "Accept" }).click();
@@ -124,13 +124,13 @@ test("the office switches guardian access on, a student invites and grants, the 
 
     // The guardian opens only what was granted.
     await guardianSignIn("/guardian");
-    await page.getByRole("region", { name: "Student Asha Sen" }).getByRole("link", { name: "Open" }).click();
+    await page.getByRole("region", { name: "Student Asha Sen" }).getByRole("link", { name: "Open marks so far" }).click();
     await expect(page.getByRole("heading", { name: "Asha Sen" })).toBeVisible();
     const shared = page.getByRole("navigation", { name: "Shared records" });
     await expect(shared.getByRole("link")).toHaveCount(2);
-    await expect(shared.getByRole("link", { name: "Attendance records" })).toHaveCount(0);
-    await shared.getByRole("link", { name: "Progress summary (published results)" }).click();
-    await expect(page.getByRole("region", { name: "Progress summary (published results)" })).toBeVisible();
+    await expect(shared.getByRole("link", { name: "Attendance" })).toHaveCount(0);
+    await shared.getByRole("link", { name: "Marks so far" }).click();
+    await expect(page.getByRole("region", { name: "Marks so far" })).toBeVisible();
     const studentPage = page.url();
     await fits(page, "guardian-view", info);
     const usedBefore = (await db.query("SELECT count(*)::int AS n FROM audit_event WHERE action LIKE 'guardian.used.%' AND actor_id=(SELECT id FROM \"user\" WHERE email=$1)", [guardianEmail])).rows[0].n;
@@ -180,7 +180,7 @@ test("a guardian writes to a current teacher, asks for a meeting and raises a de
     await page.setExtraHTTPHeaders(browserIdentity());
     await page.setViewportSize({ width: 390, height: 844 });
     await guardianSignIn("/guardian");
-    await expect(page.getByText("Nothing here yet.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
     // Fixture: the switch on, and a verified link with a live grant, as the first journey makes them through the pages.
     const ids = Object.fromEntries((await db.query(`SELECT email,id FROM "user" WHERE email IN ($1,$2,$3)`, [guardianEmail, demoEmail("student"), demoEmail("admin")])).rows.map(r => [r.email, r.id]));
     await db.query(`INSERT INTO guardian_policy_decision (institution_id,state,approved_by,approved_on,policy_version,policy_reference,recorded_by)

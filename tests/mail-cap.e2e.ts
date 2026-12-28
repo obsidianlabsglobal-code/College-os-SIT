@@ -36,7 +36,7 @@ test("the office sees the email limit and its notice when email reaches the limi
 
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "admin");
-    await page.goto(`/?institution=${f.institution}&role=admin`);
+    await page.goto(`/overview?institution=${f.institution}&role=admin`);
     const inbox = page.getByRole("region", { name: "Routed to you" });
     const notice = inbox.getByRole("link", { name: /^Email reached today's limit/ }).first();
     await expect(notice).toHaveAttribute("href", /\/admin\/channels\?/);
@@ -63,7 +63,7 @@ test("the office sees the email limit and its notice when email reaches the limi
 
 test("the notice and the email limit stay with the office", async ({ page }) => {
   await signIn(page, "principal");
-  await page.goto(`/?institution=${f.institution}&role=principal`);
+  await page.goto(`/overview?institution=${f.institution}&role=principal`);
   await expect(page.getByRole("link", { name: /^Email reached today's limit/ })).toHaveCount(0);
   const response = await page.goto(`/admin/channels?institution=${f.institution}&role=principal`);
   expect(response?.status()).toBe(404);

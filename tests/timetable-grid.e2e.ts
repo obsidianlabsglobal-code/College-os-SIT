@@ -108,11 +108,11 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
       count(*) FILTER (WHERE state='draft')::int AS drafts FROM class_session WHERE institution_id=$1 AND section_id=$2`, [f.institution, section]);
     expect(counts).toEqual({ published: 48, drafts: 0 });
 
-    // The student sees today's class on the home page and in My week, at both sizes.
+    // The student sees today's class on the full overview and in My week, at both sizes.
     await signIn(page, "student");
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/?institution=${f.institution}&role=student`);
+      await page.goto(`/overview?institution=${f.institution}&role=student`);
       const todayCard = page.getByRole("region", { name: "Today's classes" });
       await expect(todayCard).toContainText("Introduction to Programming");
       await expect(todayCard).toContainText(room);

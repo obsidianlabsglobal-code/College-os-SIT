@@ -1,6 +1,7 @@
 // covers: FC-025, DH-016, DH-017, LE-012, LE-015, LE-005, AD-008
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -53,6 +54,7 @@ test("a teacher's development record and research proposal are decided by the HO
     await expect(project).toContainText("Approved");
 
     await signIn(page, "principal");
+    await openOverview(page);
     await expect(page.getByRole("region", { name: "Campus operations" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Room use · next 7 days" })).toBeVisible();
     await page.goto(at("principal", "/growth"));

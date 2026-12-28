@@ -2,6 +2,7 @@
 // with one button; attendance sits right under the focus slab; nothing overflows at 390, 1366 or 1920 px.
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
 
 async function signIn(page: Page, person: string) {
@@ -21,8 +22,9 @@ async function noOverflow(page: Page, name: string, testInfo: import("@playwrigh
   }
 }
 
-test("HOD Today starts with what needs them and keeps attendance under the focus slab", async ({ page }, testInfo) => {
+test("HOD overview starts with what needs them and keeps attendance under the focus slab", async ({ page }, testInfo) => {
   await signIn(page, "hod");
+  await openOverview(page);
   const needs = page.getByRole("region", { name: "Needs you today" });
   await expect(needs.getByRole("link", { name: /Review students|Student approvals/ })).toBeVisible();
   await expect(needs.getByRole("link", { name: "See attendance" })).toBeVisible();
@@ -44,8 +46,9 @@ test("HOD Today starts with what needs them and keeps attendance under the focus
   await noOverflow(page, "hod-today", testInfo);
 });
 
-test("office Today counts students and staff waiting and links pilot health", async ({ page }, testInfo) => {
+test("office overview counts students and staff waiting and links pilot health", async ({ page }, testInfo) => {
   await signIn(page, "admin");
+  await openOverview(page);
   const needs = page.getByRole("region", { name: "Needs you today" });
   await expect(needs.getByRole("link", { name: /Review staff|Staff approvals/ })).toHaveAttribute("href", /\/approvals\/staff\?/);
   await expect(needs.getByRole("link", { name: "Check pilot health" })).toHaveAttribute("href", /\/admin\/pilot-health\?/);
@@ -55,8 +58,9 @@ test("office Today counts students and staff waiting and links pilot health", as
   await noOverflow(page, "admin-today", testInfo);
 });
 
-test("principal Today shows attendance across departments right after the focus slab", async ({ page }, testInfo) => {
+test("principal overview shows attendance across departments right after the focus slab", async ({ page }, testInfo) => {
   await signIn(page, "principal");
+  await openOverview(page);
   const [focus, attendance, compare] = await page.evaluate(() => ["principal-focus", "principal-attendance-title", "compare-title"]
     .map(id => document.getElementById(id)?.getBoundingClientRect().top ?? -1));
   expect(attendance).toBeGreaterThan(focus);

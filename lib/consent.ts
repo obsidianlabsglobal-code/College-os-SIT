@@ -18,12 +18,13 @@ export const NOTICE = {
   ],
 } as const;
 
+/** SQL: $1 is the institution and $2 the account; `version` is the parameter that holds NOTICE.version. */
+export const consentNeededSql = (version: string) => `(SELECT i.consent_required AND NOT EXISTS (SELECT 1 FROM consent_record c
+      WHERE c.institution_id=i.id AND c.account_id=$2 AND c.notice_version=${version}) FROM institution i WHERE i.id=$1)`;
 /** True when the member's institution requires consent and they have not accepted the current notice. */
 export async function consentNeeded(scope: Scope) {
-  const { rows: [row] } = await db.query<{ needed: boolean }>(`SELECT i.consent_required AND NOT EXISTS (SELECT 1 FROM consent_record c
-      WHERE c.institution_id=i.id AND c.account_id=$2 AND c.notice_version=$3) AS needed FROM institution i WHERE i.id=$1`,
-  [scope.institution, scope.account, NOTICE.version]);
-  return !!row?.needed;
+  const { rows: [row] } = await db.query<{ needed: boolean | null }>(`SELECT ${consentNeededSql("$3")} AS needed`, [scope.institution, scope.account, NOTICE.version]);
+  return !!row.needed;
 }
 
 export function acceptNotice(scope: Scope, version: unknown) {

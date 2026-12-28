@@ -45,7 +45,8 @@ function duePriority(deadline: Date, submitted: boolean, accepting: boolean) {
     : hours <= 168 ? { tone: "week", label: "This week" } : { tone: "later", label: "Later" };
 }
 
-export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
+/** The student part of the full overview. */
+export async function StudentHome({current, timezone}:{current:Scope;timezone:string}) {
   const [assignments, courses, updates, next, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled, materials, subjects,
     changes, sittings, plans, followUps] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClasses(current),
@@ -80,7 +81,6 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const lead = needs.shown[0], leadWork = lead?.key.startsWith("work:") ? assignments.find(item=>`work:${item.id}`===lead.key) : undefined;
   const classHref = (id:string,start:Date) =>
     `/timetable?${query}&day=${new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone}).format(start)}&view=day&session=${id}#class-details`;
-  const firstName = name.trim().split(/\s+/)[0];
   // Bible p6 bento provenance: each home card says where its numbers come from, and when they last changed (a record's own
   // time) or when they were read (this page's time).
   const readAt = fmt.time(now);
@@ -117,13 +117,10 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     </> : courses.length && scheduled ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Open My timetable to check the rest of the week.</p></>
       : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your classes appear when your HOD or the office publishes the timetable.</p></>}
   </section>;
-  return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
-      <h1>{firstName ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : "Welcome back."}</h1>
-      <p className={styles.date}>{fmt.weekday(now)} · Student workspace</p>
-    </>}>
+  return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<p className={styles.date}>{fmt.weekday(now)}</p>}>
 
     {!courses.length && !assignments.length && !recorded && <section className={styles.panel} aria-labelledby="student-welcome">
-      <div className={styles.sectionHead}><h2 id="student-welcome"><Icon name="spark" />Welcome to NEXUS{firstName ? `, ${firstName}` : ""}</h2>
+      <div className={styles.sectionHead}><h2 id="student-welcome"><Icon name="spark" />Welcome to NEXUS</h2>
         <p>You are signed in as a student. Here is what happens next.</p></div>
       <ol className="first-steps-list">
         <li><span className="first-steps-n" aria-hidden="true">1</span><div><strong>Your HOD or the college office will publish your timetable</strong>

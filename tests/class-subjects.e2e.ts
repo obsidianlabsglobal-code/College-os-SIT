@@ -99,10 +99,10 @@ test("the HOD adds two subjects to a class, a student approved earlier sees both
       await page.screenshot({ path: `${evidence}/hod-class-subjects-${width}.png`, fullPage: true });
     }
 
-    // The student was on the class before the subjects existed; both subjects are on their home now.
+    // The student was on the class before the subjects existed; both subjects are on their full overview now.
     await signIn(page, "student");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/?institution=${f.institution}&role=student`);
+    await page.goto(`/overview?institution=${f.institution}&role=student`);
     const courses = page.getByRole("region", { name: "My courses" });
     await expect(courses.getByRole("link", { name: new RegExp(first) })).toBeVisible();
     await expect(courses.getByRole("link", { name: new RegExp(second) })).toBeVisible();

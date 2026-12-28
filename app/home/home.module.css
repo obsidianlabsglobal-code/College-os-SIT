@@ -1,0 +1,94 @@
+/* Every role's home (28 Dec): one main card, a short list, then closed groups. Phone first: the greeting, the card and the list fit the
+   first 390 x 844 screen; laptops put the card and the list side by side. The lime signal is used once, on the main card's button. */
+.home { display: grid; gap: 1.5rem; padding-block: 1.125rem 0; overflow-wrap: anywhere; }
+.head { display: grid; gap: .25rem; }
+.head h1 { margin: 0; font-size: clamp(1.75rem, 4.4vw, 2.75rem); line-height: 1.05; letter-spacing: -.035em; }
+.head h1 :global(.nx-serif) { color: var(--muted); font-weight: 400; letter-spacing: -.015em; }
+.head p { margin: 0; color: var(--muted); font-size: .875rem; }
+.top { display: grid; gap: 1.5rem; min-width: 0; }
+
+.main { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: 1.25rem; }
+.eyebrow { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--slab-muted) !important; font: 600 .875rem/1.3 var(--font-body); }
+.main h2 { display: block; margin: 0; color: var(--slab-text); font: 700 clamp(1.5rem, 3.4vw, 2.25rem)/1.1 var(--font-display); letter-spacing: -.03em; }
+.detail { margin: 0; color: var(--slab-text) !important; font-size: .9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--slab-muted) !important; font-size: .875rem; line-height: 1.45; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .625rem 0 0; }
+.main .actions :global(.button) { min-height: 46px; }
+
+.needs { min-width: 0; }
+.needs h2, .rest h2 { display: block; margin: 0 0 .5rem; font: 650 1.125rem/1.3 var(--font-body); letter-spacing: -.015em; }
+.list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); overflow: hidden; }
+.list li + li { border-top: 1px solid var(--border); }
+.list li > a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .125rem .75rem; min-height: 60px; padding: .75rem .75rem .75rem .875rem; color: var(--ink); text-decoration: none; }
+.mark { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 12px; background: var(--sunken); color: var(--ink); }
+.mark[data-family="sky"] { background: var(--sky-tint); color: var(--sky-text); }
+.mark[data-family="lavender"] { background: var(--lavender-tint); color: var(--lavender-text); }
+.mark[data-family="mint"] { background: var(--mint-tint); color: var(--mint-text); }
+.mark[data-family="apricot"] { background: var(--apricot-tint); color: var(--apricot-text); }
+.mark[data-family="rose"] { background: var(--rose-tint); color: var(--rose-text); }
+.list li > a:hover { background: var(--control-hover); }
+.list li > a:focus-visible { outline-offset: -3px; }
+.list li > a > svg { grid-column: 3; grid-row: 1; color: var(--faint); }
+.text { grid-column: 2; display: grid; gap: .125rem; min-width: 0; }
+.text strong { font-size: .9375rem; font-weight: 620; line-height: 1.35; }
+.why { color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+.when { grid-column: 2; justify-self: start; margin-top: .25rem; font-family: var(--font-body); letter-spacing: 0; text-transform: none; }
+.calm { display: flex; align-items: center; gap: .75rem; margin: 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); color: var(--muted); line-height: 1.45; }
+.calm svg { flex: none; color: var(--success); }
+.more { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; font-size: .875rem; font-weight: 600; }
+
+/* A guardian's home: a panel in place of the slab for a second student, and the rare "stop" folded away. */
+:global(.panel).main .eyebrow, :global(.panel).main .note { color: var(--muted) !important; }
+:global(.panel).main .detail { color: var(--ink) !important; }
+:global(.panel).main h2 { color: var(--ink); }
+.fold { margin-top: .5rem; }
+.fold summary { display: flex; align-items: center; min-height: 44px; padding-inline: .25rem; color: var(--muted); font-size: .875rem; cursor: pointer; }
+.invitation h2 { margin: 0; font: 700 clamp(1.5rem, 3.4vw, 2.25rem)/1.1 var(--font-display); letter-spacing: -.03em; }
+
+.rest { min-width: 0; }
+.find { display: flex; gap: .5rem; margin: 0 0 .75rem; }
+.find input[type="search"] { flex: 1 1 auto; min-width: 0; width: 100%; }
+.find button { flex: none; }
+.groups { display: grid; gap: .5rem; align-items: start; }
+.group { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
+.group summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 60px; padding: .625rem .875rem .625rem 1rem; list-style: none; cursor: pointer; border-radius: inherit; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary:hover { background: var(--control-hover); }
+.group summary > span { display: grid; gap: .125rem; min-width: 0; }
+.group summary > span > span { color: var(--muted); font-size: .8125rem; line-height: 1.35; }
+.group summary svg { flex: none; color: var(--faint); }
+.group[open] summary svg { rotate: 90deg; }
+.group strong { font-size: .9375rem; font-weight: 620; }
+.group ul { display: grid; margin: 0; padding: 0 .5rem .5rem; list-style: none; }
+.group li a { display: flex; align-items: center; gap: .75rem; min-height: 52px; padding: .375rem .5rem; border-radius: 12px; color: var(--ink); text-decoration: none; }
+.group li a:hover { background: var(--sunken); }
+.group li a svg { flex: none; color: var(--muted); }
+.group li a span { display: grid; min-width: 0; }
+.group li a span span { color: var(--muted); font-size: .75rem; line-height: 1.35; }
+
+@media (min-width: 55rem) {
+  .home { gap: 2rem; padding-top: 1.75rem; }
+  .top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem; align-items: start; }
+  .main { padding: 2rem; gap: .625rem; }
+  .needs h2 { margin-top: .25rem; }
+  .groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+  .list li > a { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .mark { grid-row: 1; align-self: center; }
+  .when { grid-column: 3; grid-row: 1; margin: 0; }
+  .list li > a > svg { grid-column: 4; }
+}
+@media (prefers-reduced-motion: no-preference) { .group summary svg { transition: rotate var(--motion-toggle) var(--motion-easing); } }
+
+/* A teacher's attendance, right under the list. */
+.block { min-width: 0; scroll-margin-top: 5rem; }
+.block h2 { margin: 0 0 .5rem; font: 650 1.125rem/1.3 var(--font-body); letter-spacing: -.015em; }
+.rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; background: var(--surface); }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; }
+.rows li + li { border-top: 1px solid var(--border); }
+.rows h3 { margin: 0; font-size: .9375rem; }
+.rows p { margin: 0; }
+.held { border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); padding: 0 1rem; }
+.rows + .held { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+.held summary { display: flex; align-items: center; min-height: 52px; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.held[open] { padding-bottom: 1rem; }
+@media (min-width: 55rem) { .main:only-child { grid-column: 1 / -1; } }

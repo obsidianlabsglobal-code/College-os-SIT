@@ -1,4 +1,5 @@
 import {expect,test,type Page} from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import {Client} from "pg";
 import {randomUUID} from "node:crypto";
 import {demoEmail,demoPassword,fixtures as f} from "../scripts/fixtures";
@@ -65,7 +66,7 @@ test("Campus Change Brief offers only eligible rooms, confirms one move and show
 
     const c=await browser.newContext({baseURL:new URL(page.url()).origin});
     try{
-      const student=await c.newPage();await signIn(student,"student");
+      const student=await c.newPage();await signIn(student,"student");await openOverview(student);
       const updates=student.getByRole("region",{name:"Confirmed room changes"});
       await expect(updates.getByRole("link",{name:new RegExp(good)})).toBeVisible();
       await student.getByRole("button",{name:"Focus mode"}).press("Enter");

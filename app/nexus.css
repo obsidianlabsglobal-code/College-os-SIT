@@ -85,7 +85,6 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .nx-rail .app-sidebar[data-collapsed="true"] #workspace-navigation { display: none; }
   .nx-rail .sidebar-role { display: block; margin: .5rem .75rem .375rem; color: var(--slab-muted); font: 600 .625rem/1.2 var(--font-mono);
     letter-spacing: .16em; text-transform: uppercase; }
-  .nx-rail .nx-group { margin: 1.1rem .75rem .25rem; color: #7C7C84; font: 600 .625rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
   .nx-rail #workspace-navigation a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .75rem; min-height: 44px;
     padding: 0 .75rem; border-radius: 12px; color: #C9C9CE; font: 500 .875rem/1.2 var(--font-body); text-decoration: none; text-align: start; background: none; }
   .nx-rail #workspace-navigation a .nx-icon { width: 19px; height: 19px; color: #8C8C94; }
@@ -134,7 +133,7 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .nx-rail .brand { position: fixed; z-index: 31; top: 0; left: .75rem; display: flex; align-items: center; height: 3.5rem; min-height: 0; color: var(--ink); text-decoration: none; }
   .nx-rail .brand .brand-mark { width: 26px; height: auto; color: var(--ink); }
   .nx-rail .brand-lockup > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .nx-rail-tools, .nx-account, .sign-out-rail, .sidebar-role, .nx-group, #workspace-navigation .nav-secondary { display: none !important; }
+  .nx-rail-tools, .nx-account, .sign-out-rail, .sidebar-role, #workspace-navigation .nx-nav-group { display: none !important; }
   .app-shell-single .nx-account { display: none !important; }
   .app-top { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; height: 3.5rem; min-height: 0;
     padding: 0 .5rem 0 3.25rem; box-sizing: border-box; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--canvas) 88%, transparent);
@@ -195,8 +194,7 @@ dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(4px);
 .workspace-sheet h2 { margin: 0; font: 700 1.5rem/1.1 var(--font-display); letter-spacing: -.03em; }
 .workspace-sheet .nx-sheet-head { margin-bottom: .75rem; }
 .workspace-sheet .nx-sheet-find { width: 100%; justify-content: flex-start; gap: .625rem; margin-bottom: .5rem; border-radius: 999px; background: var(--surface); color: var(--muted); }
-.workspace-sheet .nx-sheet-nav { display: grid; grid-auto-flow: row; gap: 1rem; padding: 0; }
-.nx-sheet-group h3 { margin: .25rem .25rem .5rem; color: var(--muted); font: 600 .625rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+.workspace-sheet .nx-sheet-nav { display: grid; grid-auto-flow: row; gap: 0; padding: 0; margin-top: .75rem; }
 .nx-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .375rem; }
 .workspace-sheet nav a, .workspace-sheet .nx-sheet-grid a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .625rem;
   min-height: 48px; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink);
@@ -567,21 +565,34 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .join-qr-grid img { width: 132px; height: 132px; display: block; }
 .join-qr-grid code { font-size: 12px; word-break: break-all; }
 
-/* Live pilot navigation: unread badge on Notices, and the laptop rail's way into "More pages". */
+/* The menu's groups (28 Dec): closed rows with a chevron, in the laptop rail and in the phone's More sheet. */
+.nx-nav-group { min-width: 0; }
+.nx-nav-group > summary { display: flex; align-items: center; gap: .625rem; min-height: 44px; list-style: none; cursor: pointer; }
+.nx-nav-group > summary::-webkit-details-marker { display: none; }
+.nx-nav-group > summary > .nx-icon { flex: none; margin-inline-start: auto; }
+.nx-nav-group > summary > .nx-badge + .nx-icon { margin-inline-start: .25rem; }
+.nx-nav-group[open] > summary > .nx-icon { rotate: 90deg; }
+@media (prefers-reduced-motion: no-preference) { .nx-nav-group > summary > .nx-icon { transition: rotate var(--motion-toggle) var(--motion-easing); } }
+.nx-sheet-nav .nx-nav-group { border-top: 1px solid var(--border); }
+.nx-sheet-nav .nx-nav-group > summary { min-height: 52px; padding: 0 .25rem; font: 600 1rem/1.25 var(--font-body); }
+.nx-sheet-nav .nx-nav-group > summary > .nx-icon { color: var(--muted); }
+.nx-sheet-nav .nx-nav-group > .nx-sheet-grid { padding-bottom: 1rem; }
+@media (min-width: 55rem) {
+  .nx-rail .nx-nav-group > summary { padding: 0 .75rem; border-radius: 12px; color: #C9C9CE; font: 550 .875rem/1.2 var(--font-body); }
+  .nx-rail .nx-nav-group > summary > .nx-icon { width: 16px; height: 16px; color: #8C8C94; }
+  .nx-rail .nx-nav-group > summary:hover { background: #FFFFFF12; color: #FFFFFF; }
+  .nx-rail .nx-nav-links { display: grid; gap: 2px; margin: 0 0 .5rem .875rem; padding-inline-start: .5rem; border-inline-start: 1px solid var(--slab-line); }
+  .nx-rail #workspace-navigation > a + .nx-nav-group { margin-top: .75rem; padding-top: .5rem; border-top: 1px solid var(--slab-line); }
+}
+
+/* Counts waiting on a page. */
 .nx-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; margin-inline-start: auto; padding: 0 .375rem;
   border-radius: 999px; background: var(--volt); color: var(--volt-ink); font: 700 .6875rem/1 var(--font-body); }
 .workspace-sheet nav a[aria-current] .nx-badge { background: var(--volt-ink); color: var(--volt); }
-.nx-sheet-later .meta { margin: 0 .25rem .5rem; }
 @media (min-width: 55rem) {
-  .nx-rail #workspace-navigation .nx-all-pages { display: flex; align-items: center; gap: .75rem; min-height: 44px; margin-top: .75rem; padding: 0 .75rem; border: 0;
-    border-radius: 12px; background: none; color: #C9C9CE; font: 500 .875rem/1.2 var(--font-body); text-align: start; cursor: pointer; }
-  .nx-rail #workspace-navigation .nx-all-pages:hover { background: #FFFFFF12; color: #FFFFFF; }
-  .nx-rail .nx-all-pages .nx-more-dots { display: flex; gap: 3px; align-items: center; justify-content: center; width: 19px; }
-  .nx-rail .nx-all-pages .nx-more-dots i { width: 4.5px; height: 5px; background: currentColor; clip-path: var(--nx-hex-shape); }
   .nx-rail #workspace-navigation a[aria-current] .nx-badge { background: var(--volt-ink); color: var(--volt); }
 }
 @media (max-width: 54.99rem) {
-  .nx-rail #workspace-navigation .nx-all-pages { display: none; }
   .nx-rail #workspace-navigation a .nx-badge { position: absolute; top: 2px; left: calc(50% + 4px); margin: 0; min-width: 1.125rem; height: 1.125rem; font-size: .625rem;
     box-shadow: 0 0 0 2px var(--slab); }
 }

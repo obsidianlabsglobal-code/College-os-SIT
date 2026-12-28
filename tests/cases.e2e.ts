@@ -1,6 +1,7 @@
 // covers: AD-017, AD-020, DH-014, FC-015, AD-024, LE-003
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -41,7 +42,7 @@ test("a student grievance is assigned, resolved by its owner, and the student se
     await record.getByRole("button", { name: "Record outcome" }).click();
     await expect(record).toContainText("Outcome: Library hours restored");
     await expect(page.getByRole("region", { name: "Weekly operations digest" })).toHaveCount(0);
-    await page.goto(`/?institution=${f.institution}&role=admin`);
+    await page.goto(`/overview?institution=${f.institution}&role=admin`);
     await expect(page.getByRole("region", { name: "Weekly operations digest" })).toBeVisible();
 
     await signIn(page, "student");
@@ -82,6 +83,7 @@ test("the department head opens a support case for a teacher, and the principal 
     await expect(page.getByRole("article", { name: title })).toBeVisible();
 
     await signIn(page, "principal");
+    await openOverview(page);
     await expect(page.getByRole("region", { name: "Cohort progress" })).toContainText("Section A");
     await page.screenshot({ path: testInfo.outputPath("principal-cohorts-1280.png"), fullPage: true });
   } finally {

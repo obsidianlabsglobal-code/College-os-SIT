@@ -7,10 +7,12 @@ import { resolveDriverPhone } from "./transport/driver-phone";
 // ID-017: whether the member still gets the first sign-in walkthrough for this role, saved per member in the database.
 const member = "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL";
 
+/** SQL for `walkthroughDue`: $1 institution, $2 account, $3 role. */
+export const walkthroughDueSql = `(EXISTS (${member}) AND NOT EXISTS (SELECT 1 FROM guide_walkthrough
+    WHERE institution_id=$1 AND account_id=$2 AND (role=$3 OR outcome='turned_off')))`;
 /** True while the member has an active membership in this role and has not finished, skipped or turned off the walkthrough. */
 export async function walkthroughDue(scope: Scope) {
-  const { rows: [row] } = await db.query<{ due: boolean }>(`SELECT EXISTS (${member}) AND NOT EXISTS (SELECT 1 FROM guide_walkthrough
-    WHERE institution_id=$1 AND account_id=$2 AND (role=$3 OR outcome='turned_off')) AS due`, [scope.institution, scope.account, scope.role]);
+  const { rows: [row] } = await db.query<{ due: boolean }>(`SELECT ${walkthroughDueSql} AS due`, [scope.institution, scope.account, scope.role]);
   return row.due;
 }
 

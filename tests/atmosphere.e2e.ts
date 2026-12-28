@@ -1,5 +1,6 @@
 // covers: ID-005, SA-001, SA-005
 import { expect, test } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
 
 test("mobile themes, scoped More menu and a confirmed direct academic lookup", async ({page}) => {
@@ -23,6 +24,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await more.focus();
   await page.keyboard.press("Enter");
   const menu=page.getByRole("dialog",{name:"Student menu"});
+  await menu.locator("details").filter({has:page.getByRole("link",{name:"Opportunities",includeHidden:true})}).locator("summary").press("Enter");
   await expect(menu.getByRole("link",{name:"Opportunities"})).toBeVisible();
   expect(await menu.evaluate(node=>getComputedStyle(node).animationName)).toBe("none");
   await page.keyboard.press("Escape");
@@ -50,7 +52,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
 
-test("Student Today focus mode preserves real tasks and restores campus context", async ({page},testInfo) => {
+test("Student overview focus mode preserves real tasks and restores campus context", async ({page},testInfo) => {
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/login");
@@ -58,6 +60,7 @@ test("Student Today focus mode preserves real tasks and restores campus context"
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
+  await openOverview(page);
   const focus=page.getByRole("button",{name:"Focus mode"});
   const summary=page.getByRole("navigation",{name:"Academic summary"});
   const work=page.getByRole("region",{name:"My assignments"});

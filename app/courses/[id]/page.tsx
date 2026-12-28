@@ -74,7 +74,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const date = localeDateFormat({timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
   return <Chrome user={user} current={actor} title="Courses">
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
-      parent={{href:`/?${query}#${teacher ? "my-courses" : "student-courses"}`,label:"My courses"}} />
+      parent={{href:`/overview?${query}#${teacher ? "my-courses" : "student-courses"}`,label:"My courses"}} />
     {/* Google Classroom splits a class into Stream, Classwork and People; here one page keeps every section and this bar jumps to each. */}
     <nav className={styles.sections} aria-label="Course sections">
       <a href="#classwork">Classwork <span>{work.length}</span></a>
