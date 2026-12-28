@@ -8,7 +8,8 @@ import { parseDocument } from "../../lib/files";
 import { parseCriteria, scoreByRubric, setRubric } from "../../lib/rubrics";
 import { scope, workspaceQuery } from "../../lib/scope";
 
-export type ActionState = { error?: string; message?: string };
+/** `fields`: what is wrong with each box, by its name. `next`: where to follow up after it worked. */
+export type ActionState = { error?: string; message?: string; fields?: Record<string, string>; next?: { href: string; label: string } };
 
 const id = z.uuid();
 const required = (label: string, length: number) => z.string().trim().min(1, `Enter ${label}.`).max(length);

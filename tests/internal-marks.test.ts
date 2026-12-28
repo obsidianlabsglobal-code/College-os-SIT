@@ -83,9 +83,9 @@ test("draft marks: validated against the maximum and the roster, private until p
   await ended("student", () => rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10" }] }), /currently on this course/));
   await ended("faculty", () => rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10" }] })));
 
-  assert.equal(await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "AB" }] }), 1);
-  assert.equal(await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10.5" }] }), 1);
-  assert.equal(await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10.5" }] }), 0, "unchanged cells are not rewritten");
+  assert.equal((await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "AB", was: "" }] })).saved, 1);
+  assert.equal((await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10.5", was: "AB" }] })).saved, 1);
+  assert.equal((await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "10.5", was: "10.5" }] })).saved, 0, "unchanged cells are not rewritten");
   const draft = (await teacherGrid(faculty, fixtures.offering))!.students.find(s => s.id === student())!.entries[ia1];
   assert.deepEqual([draft.marks, draft.absent, draft.revisions.length], [10.5, false, 1], "draft edits stay on revision 1");
   assert.deepEqual((await ownMarks(as.get("student")!)).find(c => c.offering_id === fixtures.offering)?.items, [], "drafts are not shown to students");
@@ -93,7 +93,7 @@ test("draft marks: validated against the maximum and the roster, private until p
   await rejects(() => publishAssessment(faculty, { assessment: ia1 }), /confirm/);
   await rejects(() => publishAssessment(as.get("replacement")!, { assessment: ia1, confirm: "yes" }));
   await publishAssessment(faculty, { assessment: ia1, confirm: "yes" });
-  await rejects(() => publishAssessment(faculty, { assessment: ia1, confirm: "yes" }), /already published/);
+  await publishAssessment(faculty, { assessment: ia1, confirm: "yes" });  // the same person's second press changes nothing
   await rejects(() => deleteAssessment(faculty, { assessment: ia1 }), /cannot be deleted/);
   const mine = (await ownMarks(as.get("student")!)).find(c => c.offering_id === fixtures.offering)!;
   assert.deepEqual(mine.items.map(m => [m.name, m.marks, m.max_marks, m.corrected]), [["IA-1", 10.5, 30, null]]);
@@ -103,9 +103,9 @@ test("draft marks: validated against the maximum and the roster, private until p
 
 test("published marks change only with a reason; the old value stays in the correction trail", async () => {
   const faculty = as.get("faculty")!;
-  await rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "12" }] }), /reason/);
-  await rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "" }], reason: "Remove" }), /not removed/);
-  assert.equal(await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "12" }], reason: "Re-totalled answer script" }), 1);
+  await rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "12", was: "10.5" }] }), /reason/);
+  await rejects(() => saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "", was: "10.5", remove: true }], reason: "Remove" }), /not removed/);
+  assert.equal((await saveMarks(faculty, { assessment: ia1, entries: [{ student: student(), value: "12", was: "10.5" }], reason: "Re-totalled answer script" })).saved, 1);
   const entry = (await teacherGrid(faculty, fixtures.offering))!.students.find(s => s.id === student())!.entries[ia1];
   assert.deepEqual(entry.revisions.map(r => [r.revision, r.marks, r.reason]), [[2, 12, "Re-totalled answer script"], [1, 10.5, null]]);
   const mine = (await ownMarks(as.get("student")!)).find(c => c.offering_id === fixtures.offering)!.items[0];

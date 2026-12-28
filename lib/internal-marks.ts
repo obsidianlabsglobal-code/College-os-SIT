@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -6,6 +7,8 @@ import { csv } from "./exports";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
+import { once } from "./send-once";
+import { onlyFor, stale } from "./workflow-error";
 
 // SA-015 (marks): per-student internal (CIE) marks. lib/cie.ts holds the department-approved scheme (weights); this module
 // records the marks themselves. A current teacher of an offering defines an assessment (IA-1, out of 30, optional weight and
@@ -16,7 +19,6 @@ import { studentName } from "./student-name";
 
 /** A published score below this share of the maximum is flagged to the mentor. */
 export const LOW_MARKS_PERCENT = 40;
-const unavailable = () => new WorkflowError("This action is unavailable.");
 
 export type Entry = { marks: number | null; absent: boolean };
 /** Parses one grid cell: blank is "not entered", AB (any case) is absent, otherwise a mark in steps of 0.5 from 0 to max. */
@@ -56,112 +58,165 @@ const rostered = (offering: string, student: string) => `EXISTS (SELECT 1 FROM r
 const latest = `(SELECT DISTINCT ON (m.student_id) m.* FROM internal_mark m WHERE m.institution_id=$1 AND m.assessment_id=a.id ORDER BY m.student_id,m.revision DESC)`;
 
 async function lockTeacher(client: PoolClient, scope: Scope, offering: string) {
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const { rowCount } = await client.query(`SELECT 1 FROM roster t JOIN membership tm USING (institution_id,account_id,role)
     WHERE t.institution_id=$1 AND t.offering_id=$3 AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL AND tm.ended_at IS NULL
       AND ${teaching("$3")} FOR SHARE OF t,tm`, [scope.institution, scope.account, offering]);
-  if (!rowCount) throw unavailable();
+  if (!rowCount) throw new WorkflowError("Only a teacher who takes this class now can do this. If you do, refresh and try again.");
 }
 async function lockAssessment(client: PoolClient, scope: Scope, assessment: string) {
-  const { rows: [row] } = await client.query<{ offering_id: string; max_marks: number; published: boolean }>(
-    "SELECT offering_id,max_marks,published_at IS NOT NULL AS published FROM internal_assessment WHERE institution_id=$1 AND id=$2 FOR UPDATE",
+  const { rows: [row] } = await client.query<{ offering_id: string; max_marks: number; published: boolean; published_by: string | null }>(
+    "SELECT offering_id,max_marks,published_at IS NOT NULL AS published,published_by FROM internal_assessment WHERE institution_id=$1 AND id=$2 FOR UPDATE",
     [scope.institution, assessment]);
-  if (!row) throw unavailable();
+  if (!row) throw stale();
   await lockTeacher(client, scope, row.offering_id);
   return row;
 }
 
-const day = z.iso.date();
 const createInput = z.object({
-  offering: z.uuid(), name: z.string().trim().min(1, "Give the assessment a name, for example IA-1.").max(60),
-  max_marks: z.coerce.number().int().min(1, "Maximum marks must be from 1 to 200.").max(200, "Maximum marks must be from 1 to 200."),
-  weight: z.coerce.number().int().min(1).max(100).optional(), held_on: day.optional(),
+  offering: z.uuid(), name: z.string("Give the test a name, for example IA-1.").trim().min(1, "Give the test a name, for example IA-1.").max(60, "Use at most 60 letters."),
+  max_marks: z.coerce.number("Say how many marks the test is out of, from 1 to 200.").int("Use a whole number.").min(1, "Maximum marks must be from 1 to 200.").max(200, "Maximum marks must be from 1 to 200."),
+  weight: z.coerce.number("Use a number from 1 to 100.").int("Use a whole number.").min(1, "Use a number from 1 to 100.").max(100, "Use a number from 1 to 100.").optional(),
+  held_on: z.iso.date("Choose the date it was held.").optional(),
 });
 
+async function insertAssessment(client: PoolClient, scope: Scope, input: z.infer<typeof createInput>) {
+  await lockTeacher(client, scope, input.offering);
+  const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO internal_assessment (institution_id,offering_id,name,max_marks,weight,held_on,created_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id`, [scope.institution, input.offering, input.name, input.max_marks, input.weight ?? null, input.held_on ?? null, scope.account]);
+  if (!row) throw new WorkflowError("This course already has an assessment with that name.", { name: "This class already has a test with that name. Open it from the list, or use another name." });
+  await audit(client, scope, row.id, "internal_marks.assessment_created", 1);
+  return row.id;
+}
+
 /** A current teacher of the offering defines an assessment. Names are unique per offering, ignoring case. */
-export function createAssessment(scope: Scope, raw: unknown) {
+export function createAssessment(scope: Scope, raw: unknown, key?: string) {
   const input = createInput.parse(raw);
-  return transaction(async client => {
-    await lockTeacher(client, scope, input.offering);
-    try {
-      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO internal_assessment (institution_id,offering_id,name,max_marks,weight,held_on,created_by)
-        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [scope.institution, input.offering, input.name, input.max_marks, input.weight ?? null, input.held_on ?? null, scope.account]);
-      await audit(client, scope, row.id, "internal_marks.assessment_created", 1);
-      return row.id;
-    } catch (error) {
-      if ((error as { code?: string }).code !== "23505") throw error;
-      throw new WorkflowError("This course already has an assessment with that name.");
-    }
-  });
+  return transaction(client => once(client, scope, "marks-create", key, input, () => insertAssessment(client, scope, input)));
 }
 
 /** A teacher deletes an unpublished assessment and its draft marks. Published assessments are kept. */
 export function deleteAssessment(scope: Scope, raw: unknown) {
-  const { assessment } = z.object({ assessment: z.uuid() }).parse(raw);
+  const { assessment, seen } = z.object({ assessment: z.uuid(), seen: z.string().max(64).optional() }).parse(raw);
   return transaction(async client => {
     const row = await lockAssessment(client, scope, assessment);
     if (row.published) throw new WorkflowError("A published assessment cannot be deleted.");
+    if (seen !== undefined && seen !== await savedFingerprint(client, scope, assessment, row.offering_id))
+      throw new WorkflowError("Not deleted. Somebody changed these marks after you opened this page. Refresh and look at them first.");
     await client.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2", [scope.institution, assessment]);
     await client.query("DELETE FROM internal_assessment WHERE institution_id=$1 AND id=$2", [scope.institution, assessment]);
     await audit(client, scope, assessment, "internal_marks.assessment_deleted");
   });
 }
 
-const saveInput = z.object({
-  assessment: z.uuid(), reason: z.string().trim().max(300).optional(),
-  entries: z.array(z.object({ student: z.string().min(1).max(100), value: z.string().max(10) })).max(400),
-});
+const entriesInput = z.array(z.object({ student: z.string().min(1).max(100), value: z.string().max(10),
+  /** What the box held when the person opened the page. */ was: z.string().max(10).optional(),
+  /** The person asked to take a saved draft mark away. An empty box alone never does. */ remove: z.boolean().optional() })).max(400);
+const saveInput = z.object({ assessment: z.uuid(), reason: z.string().trim().max(300, "Use at most 300 letters.").optional(), entries: entriesInput });
+
+/** A mark the person changed that somebody else changed first. Neither is lost: the saved one stays and the person chooses. */
+export type MarkConflict = { student: string; name: string; mine: string; theirs: string; by: string | null };
+export type SavedMarks = { /** Marks written now. */ saved: number; /** Marks the person typed that were already saved. */ same: number;
+  /** Boxes the person emptied; the saved mark stayed. */ kept: number; conflicts: MarkConflict[] };
 
 /**
- * Saves the grid for one assessment. Before publication: entries are drafts (a blank cell clears a draft). After publication:
- * only changed cells are written, each as a new revision carrying the reason; a published mark cannot be blanked.
- * Every student must be on the offering's roster now; every mark is checked against the maximum. Returns the number changed.
+ * Saves the marks a person changed on one assessment. Each box comes with what it held when the page was opened (`was`), so an old page
+ * changes nothing the person did not touch, and a mark somebody else changed since is not overwritten but returned with both values.
+ * An empty box never takes a mark away; `remove` does, on a draft. After publication each change is a new revision carrying the reason, and
+ * a published mark cannot be removed. Every student must be on the course now and every mark is checked against the maximum: with one
+ * wrong box nothing is saved. `replace`: the caller worked out the marks itself (lab totals), so a different saved mark is replaced.
  */
-export function saveMarks(scope: Scope, raw: unknown) {
+async function writeMarks(client: PoolClient, scope: Scope, input: z.infer<typeof saveInput>, replace: boolean): Promise<SavedMarks> {
+  const row = await lockAssessment(client, scope, input.assessment);
+  const students = [...new Set(input.entries.map(e => e.student))];
+  if (students.length !== input.entries.length) throw new WorkflowError("Each student can appear only once.");
+  const { rows: allowed } = await client.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE u.id=ANY($3) AND ${rostered("$2", "u.id")}`,
+    [scope.institution, row.offering_id, students]);
+  if (allowed.length !== students.length) throw new WorkflowError("Marks can be entered only for students currently on this course.");
+  const { rows: current } = await client.query<{ student_id: string; revision: number; marks: string | null; absent: boolean; by: string }>(
+    `SELECT DISTINCT ON (m.student_id) m.student_id,m.revision,m.marks,m.absent,u.name AS by FROM internal_mark m JOIN "user" u ON u.id=m.recorded_by
+     WHERE m.institution_id=$1 AND m.assessment_id=$2 AND m.student_id=ANY($3) ORDER BY m.student_id,m.revision DESC`, [scope.institution, input.assessment, students]);
+  const now = new Map(current.map(c => [c.student_id, { revision: c.revision, by: c.by, text: cellText({ marks: c.marks === null ? null : Number(c.marks), absent: c.absent }) }]));
+  const changes: { student: string; entry: Entry | null; revision: number }[] = [], wrong: Record<string, string> = {};
+  const clashes: Omit<MarkConflict, "name">[] = [];
+  let same = 0, kept = 0;
+  for (const e of input.entries) {
+    const before = now.get(e.student), saved = before?.text ?? "", was = e.was?.trim();
+    const clash = (mine: string) => clashes.push({ student: e.student, mine, theirs: saved, by: before?.by ?? null });
+    if (e.remove) {
+      if (!saved) same++;
+      else if (row.published) wrong[`m:${e.student}`] = "A published mark can be corrected but not removed.";
+      else if (was !== undefined && was !== saved) clash("");
+      else changes.push({ student: e.student, entry: null, revision: before!.revision });
+      continue;
+    }
+    const entry = parseCell(e.value, row.max_marks);
+    if (entry === "invalid") { wrong[`m:${e.student}`] = `Enter marks from 0 to ${row.max_marks} (halves allowed), or AB for absent.`; continue; }
+    const mine = cellText(entry);
+    if (was !== undefined && mine === was) continue;  // not touched on that page, whatever is saved now
+    if (!entry) { if (saved) kept++; }
+    else if (mine === saved) { if (was !== undefined) same++; }
+    else if (saved && !replace && (was === undefined || was !== saved)) clash(mine);
+    else if (!saved && was) clash(mine);  // somebody took the mark away since
+    else changes.push({ student: e.student, entry, revision: before?.revision ?? 0 });
+  }
+  const bad = Object.keys(wrong).length;
+  if (bad) throw new WorkflowError(bad === 1 ? `Nothing was saved. ${Object.values(wrong)[0]}` : `Nothing was saved. Fix the ${bad} marks shown in red. ${Object.values(wrong)[0]}`, wrong);
+  if (row.published && changes.some(c => c.revision) && !input.reason) throw new WorkflowError("Give a reason for correcting published marks.",
+    { reason: "Say why you are changing a published mark. Students see this." });
+  for (const c of changes) {
+    if (!c.entry) await client.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3", [scope.institution, input.assessment, c.student]);
+    else if (!row.published && c.revision === 1) await client.query(`UPDATE internal_mark SET marks=$4,absent=$5,recorded_by=$6,recorded_at=clock_timestamp()
+      WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3 AND revision=1`, [scope.institution, input.assessment, c.student, c.entry.marks, c.entry.absent, scope.account]);
+    else await client.query(`INSERT INTO internal_mark (institution_id,assessment_id,student_id,revision,marks,absent,reason,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [scope.institution, input.assessment, c.student, c.revision + 1, c.entry.marks, c.entry.absent, c.revision ? input.reason : null, scope.account]);
+  }
+  if (changes.length) await audit(client, scope, input.assessment, row.published && changes.some(c => c.revision) ? "internal_marks.corrected" : "internal_marks.saved");
+  const names = clashes.length ? new Map((await client.query<{ id: string; name: string }>(`SELECT u.id,${studentName("$1", "u.id")} AS name FROM "user" u WHERE u.id=ANY($2)`,
+    [scope.institution, clashes.map(c => c.student)])).rows.map(r => [r.id, r.name])) : null;
+  return { saved: changes.length, same, kept, conflicts: clashes.map(c => ({ ...c, name: names!.get(c.student) ?? "" })) };
+}
+
+export function saveMarks(scope: Scope, raw: unknown, { replace = false }: { replace?: boolean } = {}): Promise<SavedMarks> {
   const input = saveInput.parse(raw);
+  return transaction(client => writeMarks(client, scope, input, replace));
+}
+
+/** A new test and its first marks in one step: both are stored, or neither. The same send twice makes one test. */
+export function startAssessment(scope: Scope, raw: unknown, key?: string): Promise<SavedMarks & { assessment: string }> {
+  const input = createInput.extend({ entries: entriesInput }).parse(raw), { entries, ...test } = input;
   return transaction(async client => {
-    const row = await lockAssessment(client, scope, input.assessment);
-    const students = [...new Set(input.entries.map(e => e.student))];
-    if (students.length !== input.entries.length) throw new WorkflowError("Each student can appear only once.");
-    const { rows: allowed } = await client.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE u.id=ANY($3) AND ${rostered("$2", "u.id")}`,
-      [scope.institution, row.offering_id, students]);
-    if (allowed.length !== students.length) throw new WorkflowError("Marks can be entered only for students currently on this course.");
-    const { rows: current } = await client.query<{ student_id: string; revision: number; marks: string | null; absent: boolean }>(
-      `SELECT DISTINCT ON (student_id) student_id,revision,marks,absent FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 AND student_id=ANY($3)
-       ORDER BY student_id,revision DESC`, [scope.institution, input.assessment, students]);
-    const now = new Map(current.map(c => [c.student_id, { revision: c.revision, entry: { marks: c.marks === null ? null : Number(c.marks), absent: c.absent } }]));
-    const changes: { student: string; entry: Entry | null; revision: number }[] = [];
-    for (const e of input.entries) {
-      const entry = parseCell(e.value, row.max_marks);
-      if (entry === "invalid") throw new WorkflowError(`Enter marks from 0 to ${row.max_marks} (halves allowed), AB for absent, or leave the cell blank.`);
-      const before = now.get(e.student);
-      if (cellText(entry) === cellText(before?.entry)) continue;
-      if (row.published && !entry) throw new WorkflowError("A published mark can be corrected but not removed.");
-      changes.push({ student: e.student, entry, revision: before?.revision ?? 0 });
-    }
-    if (!changes.length) return 0;
-    if (row.published && changes.some(c => c.revision) && !input.reason) throw new WorkflowError("Give a reason for correcting published marks.");
-    for (const c of changes) {
-      if (!c.entry) await client.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3", [scope.institution, input.assessment, c.student]);
-      else if (!row.published && c.revision === 1) await client.query(`UPDATE internal_mark SET marks=$4,absent=$5,recorded_by=$6,recorded_at=clock_timestamp()
-        WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3 AND revision=1`, [scope.institution, input.assessment, c.student, c.entry.marks, c.entry.absent, scope.account]);
-      else await client.query(`INSERT INTO internal_mark (institution_id,assessment_id,student_id,revision,marks,absent,reason,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-        [scope.institution, input.assessment, c.student, c.revision + 1, c.entry.marks, c.entry.absent, c.revision ? input.reason : null, scope.account]);
-    }
-    const corrected = row.published && changes.some(c => c.revision);
-    await audit(client, scope, input.assessment, corrected ? "internal_marks.corrected" : "internal_marks.saved");
-    return changes.length;
+    const assessment = await once(client, scope, "marks-start", key, input, () => insertAssessment(client, scope, test));
+    return { assessment, ...await writeMarks(client, scope, { assessment, entries }, false) };
   });
+}
+
+/** What a teacher saw before publishing: one short fingerprint of every mark on the test. */
+export const marksFingerprint = (cells: { student: string; text: string }[]) =>
+  createHash("sha256").update(cells.filter(c => c.text).map(c => `${c.student}=${c.text}`).sort().join("|")).digest("hex").slice(0, 16);
+
+/** The same fingerprint of what is saved now, for the students the teacher's page lists. */
+async function savedFingerprint(client: PoolClient, scope: Scope, assessment: string, offering: string) {
+  const { rows } = await client.query<{ student_id: string; marks: string | null; absent: boolean }>(`SELECT DISTINCT ON (m.student_id) m.student_id,m.marks,m.absent FROM internal_mark m
+    WHERE m.institution_id=$1 AND m.assessment_id=$2 AND ${rostered("$3", "m.student_id")} ORDER BY m.student_id,m.revision DESC`, [scope.institution, assessment, offering]);
+  return marksFingerprint(rows.map(m => ({ student: m.student_id, text: cellText({ marks: m.marks === null ? null : Number(m.marks), absent: m.absent }) })));
 }
 
 /** Publishes an assessment to the students on the course. Needs at least one entered mark and an explicit confirmation. */
 export function publishAssessment(scope: Scope, raw: unknown) {
-  const { assessment } = z.object({ assessment: z.uuid(), confirm: z.literal("yes", "Tick the box to confirm the marks are checked.") }).parse(raw);
+  const { assessment, seen } = z.object({ assessment: z.uuid(), confirm: z.literal("yes", "Tick the box to confirm the marks are checked."),
+    seen: z.string().max(64).optional() }).parse(raw);
   return transaction(async client => {
     const row = await lockAssessment(client, scope, assessment);
-    if (row.published) throw new WorkflowError("These marks are already published.");
-    const { rowCount } = await client.query("SELECT 1 FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 LIMIT 1", [scope.institution, assessment]);
-    if (!rowCount) throw new WorkflowError("Enter at least one student's marks before publishing.");
+    if (row.published) {
+      // The same person's second press, or the same send again: it is published, as they asked.
+      if (row.published_by === scope.account) return;
+      throw new WorkflowError("These marks are already published.");
+    }
+    if (!(await client.query("SELECT 1 FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 LIMIT 1", [scope.institution, assessment])).rowCount)
+      throw new WorkflowError("Enter at least one student's marks before publishing.");
+    if (seen !== undefined && seen !== await savedFingerprint(client, scope, assessment, row.offering_id))
+      throw new WorkflowError("Not published. Somebody changed these marks after you opened this page. Refresh, check them, then publish.");
     await client.query("UPDATE internal_assessment SET published_by=$3,published_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, assessment, scope.account]);
     await audit(client, scope, assessment, "internal_marks.published");
   });

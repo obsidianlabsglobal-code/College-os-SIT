@@ -5,15 +5,16 @@ import { PageHeader } from "../page-header";
 import { ActionForm } from "../forms";
 import { internalMarksAction } from "../actions/internal-marks";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { cellText, departmentMarks, internalScore, menteeMarks, ownMarks, teacherGrid, teachingCourses } from "../../lib/internal-marks";
+import { cellText, departmentMarks, marksFingerprint, internalScore, menteeMarks, ownMarks, teacherGrid, teachingCourses } from "../../lib/internal-marks";
+import { marks } from "../../lib/marks-words";
 import { viewerLocale } from "../../lib/locale-format";
 import { courseFileOfferings } from "../../lib/course-file";
-import { GridKeys } from "./grid-keys";
+import { MarksForm } from "./marks-form";
 import { DepartmentView, MenteeView, StudentView } from "./views";
 import styles from "./marks.module.css";
 import { AttendanceMarksScatter } from "../experience/design-charts";
 import { SubjectChooser, assessmentTags, bySubject, ownFirst, type ClassChip } from "../experience/marks-kit";
-import { classStatuses, type ClassStatus } from "../../lib/marks-chooser";
+import { classStatuses, likelyClass, suggestedTest, type ClassStatus } from "../../lib/marks-chooser";
 import { SubjectSearch } from "./subject-search";
 import { attendanceVsMarks } from "../../lib/visual-insights";
 import { attendanceMinimum } from "../../lib/attendance-insights";
@@ -23,22 +24,25 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const query = workspaceQuery(current);
-  const context = { faculty: "Add a test or assignment for your course, enter each student's marks, then publish them. Drafts are visible only to you and your co-teachers.",
+  const context = { faculty: "Type each student's marks and save. Students see them only when you publish.",
     student: "Your internal marks as your teachers publish them, for each subject you take now.",
     hod: "Published internal marks across your department: class averages and how marks are spread. Teachers enter and correct marks." }[current.role as string]
     ?? "Internal marks are shown to course teachers, students, their mentors and department heads.";
+  const added = /^\d{1,3}$/.test(params.n ?? "") ? Number(params.n) : 0;
+  const links = <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
+      {current.role === "student" && <> <Link className="button secondary" href={`/marks/lab?${query}`}>My lab record</Link> <Link className="button secondary" href={`/results?${query}`}>My results and SGPA</Link></>}</p>;
   return <Chrome user={user} current={current} section="/marks">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
-    <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
-    <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
-      {current.role === "student" && <> <Link className="button secondary" href={`/marks/lab?${query}`}>My lab record</Link> <Link className="button secondary" href={`/results?${query}`}>My results and SGPA</Link></>}</p>
+    <DoneNotice done={params.done} messages={{ started: added ? `Test added and ${marks(added)} saved. Students see nothing until you publish.` : "Test added. No marks typed yet.", published: "Published. Students on this course can now see their marks.", deleted: "Draft test deleted." }} />
+    {current.role !== "faculty" && links}
+    {current.role === "faculty" && <>
+      <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} fresh={params.new === "1"} />
+      {links}
+      <MenteeView mentees={await menteeMarks(current)} />
+    </>}
     {(current.role === "faculty" || current.role === "hod") && <section className="panel" aria-label="Attendance and marks">
       <AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={await attendanceVsMarks(current)}
         minimum={(await attendanceMinimum(current)).percent} /></section>}
-    {current.role === "faculty" && <>
-      <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
-      <MenteeView mentees={await menteeMarks(current)} />
-    </>}
     {current.role === "student" && <StudentView courses={await ownMarks(current)} />}
     {current.role === "hod" && <>
       <CourseFiles current={current} query={query} />
@@ -47,89 +51,72 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   </Chrome>;
 }
 
-async function TeacherView({ current, query, offering, assessment }: { current: Parameters<typeof teacherGrid>[0]; query: string; offering?: string; assessment?: string }) {
+async function TeacherView({ current, query, offering, assessment, fresh }: { current: Parameters<typeof teacherGrid>[0]; query: string; offering?: string; assessment?: string; fresh: boolean }) {
   const [courses, statuses] = await Promise.all([teachingCourses(current), classStatuses(current)]);
   if (!courses.length) return <section className="panel"><p className="empty-state">You are not teaching a course this term, so there are no marks to enter.</p></section>;
-  const chosen = courses.find(c => c.offering_id === offering) ?? courses.find(c => statuses.get(c.offering_id)?.own) ?? courses[0];
+  const chosen = courses.find(c => c.offering_id === offering) ?? likelyClass(courses, statuses) ?? courses[0];
   const grid = (await teacherGrid(current, chosen.offering_id))!;
-  const selected = grid.assessments.find(a => a.id === assessment) ?? grid.assessments.find(a => !a.published_at) ?? grid.assessments[0];
+  // The page opens on the test still being marked, otherwise on a new one that already has a name.
+  const selected = fresh ? undefined : grid.assessments.find(a => a.id === assessment) ?? grid.assessments.find(a => !a.published_at);
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const link = (extra: Record<string, string>) => `/marks?${query}&${new URLSearchParams(extra)}`;
   const label = `${chosen.course} · ${chosen.section}`;
   const entered = (id: string) => grid.students.filter(s => s.entries[id]).length;
   return <>
-    {courses.length > 1 && <ClassPicker courses={courses} statuses={statuses} chosen={chosen.offering_id} href={id => link({ offering: id })} />}
+    {courses.length > 1 && <p className="row"><span>Class: <strong>{label}</strong></span> <a className="button secondary" href="#teacher-classes">Change class</a></p>}
+    <MarksEntry key={`${chosen.offering_id}|${assessment ?? ""}|${fresh}`} current={current} grid={grid} selected={selected} label={label} day={day}
+      start={suggestedTest(chosen.offering_id, courses.filter(c => !c.retired && c.phase === "current"), statuses)} />
 
     <section className="panel stack" aria-labelledby="assessments-title">
-      <div className="row spread"><h2 id="assessments-title">Assessments · {label}</h2>
-        <div className="row">{grid.assessments.length > 0 && <a className="button secondary" href={`/marks/export?${query}&offering=${chosen.offering_id}`} download>Download marks sheet (CSV)</a>}
+      <div className="row spread"><h2 id="assessments-title">Tests in {label}</h2>
+        <div className="row">{selected && <Link className="button secondary" href={link({ offering: chosen.offering_id, new: "1" })}>Add another test</Link>}
+          {grid.assessments.length > 0 && <a className="button secondary" href={`/marks/export?${query}&offering=${chosen.offering_id}`} download>Download marks sheet (CSV)</a>}
           <Link className="button secondary" href={`/marks/lab?${query}&offering=${chosen.offering_id}`}>Lab records</Link>
           <Link className="button secondary" href={`/courses/${chosen.offering_id}/file?${query}`}>Course file</Link></div></div>
       {grid.assessments.length ? <table className={styles.sheet} aria-label={`Assessments for ${label}`}>
-        <thead><tr><th scope="col">Assessment</th><th scope="col">Out of</th><th scope="col">Weight</th><th scope="col">Date</th><th scope="col">Entered</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+        <thead><tr><th scope="col">Test</th><th scope="col">Out of</th><th scope="col">Weight</th><th scope="col">Date</th><th scope="col">Entered</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
         <tbody>{grid.assessments.map(a => <tr key={a.id}>
           <th scope="row">{a.name}</th>
           <td data-label="Out of" className={styles.num}>{a.max_marks}</td>
-          <td data-label="Weight" className={styles.num}>{a.weight ? `${a.weight}%` : "—"}</td>
-          <td data-label="Date">{a.held_on ? day.format(new Date(`${a.held_on}T12:00:00+05:30`)) : "—"}</td>
+          <td data-label="Weight" className={styles.num}>{a.weight ? `${a.weight}%` : "Not set"}</td>
+          <td data-label="Date">{a.held_on ? day.format(new Date(`${a.held_on}T12:00:00+05:30`)) : "Not set"}</td>
           <td data-label="Entered" className={styles.num}>{entered(a.id)} of {grid.students.length}</td>
           <td data-label="Status"><span className={a.published_at ? "tag" : "tag tag-attention"}>{a.published_at ? `Published ${day.format(a.published_at)}` : "Draft · only teachers see it"}</span></td>
-          <td className={styles.entry}>{a.id === selected?.id ? <span className="meta">Open below</span> : <Link href={link({ offering: chosen.offering_id, assessment: a.id })}>Enter marks<span className="sr-only"> for {a.name}</span></Link>}</td>
+          <td className={styles.entry}>{a.id === selected?.id ? <span className="meta">Open above</span> : <Link href={link({ offering: chosen.offering_id, assessment: a.id })}>{a.published_at ? "See or correct" : "Enter marks"}<span className="sr-only"> for {a.name}</span></Link>}</td>
         </tr>)}</tbody>
-      </table> : <p className="empty-state">No assessments yet. Add the first one, for example IA-1 out of 30.</p>}
-      <h3>Add an assessment</h3>
-        <ActionForm action={internalMarksAction} context={current} operation="marks-create" label="Add assessment">
-          <input type="hidden" name="offering" value={chosen.offering_id} />
-          <label>Name<input name="name" required maxLength={60} placeholder="IA-1" /></label>
-          <label>Out of (maximum marks)<input name="max_marks" type="number" inputMode="numeric" min={1} max={200} required /></label>
-          <label>Weight in internal marks, % (optional)<input name="weight" type="number" inputMode="numeric" min={1} max={100} /></label>
-          <label>Date held (optional)<input name="held_on" type="date" /></label>
-        </ActionForm>
+      </table> : <p className="empty-state">No tests yet. The first one is added when you save the marks above.</p>}
     </section>
-
-    {selected && <MarksEntry current={current} grid={grid} selected={selected} label={label} day={day} />}
+    {courses.length > 1 && <ClassPicker courses={courses} statuses={statuses} chosen={chosen.offering_id} href={id => link({ offering: id })} />}
   </>;
 }
 
-function MarksEntry({ current, grid, selected, label, day }: { current: Parameters<typeof teacherGrid>[0]; grid: NonNullable<Awaited<ReturnType<typeof teacherGrid>>>;
-  selected: NonNullable<Awaited<ReturnType<typeof teacherGrid>>>["assessments"][number]; label: string; day: Intl.DateTimeFormat }) {
-  const values = grid.students.flatMap(s => s.entries[selected.id] ? [s.entries[selected.id]] : []);
+/** The marks of one test, or a new test when none is open. */
+function MarksEntry({ current, grid, selected, label, day, start }: { current: Parameters<typeof teacherGrid>[0]; grid: NonNullable<Awaited<ReturnType<typeof teacherGrid>>>;
+  selected: NonNullable<Awaited<ReturnType<typeof teacherGrid>>>["assessments"][number] | undefined; label: string; day: Intl.DateTimeFormat; start: ReturnType<typeof suggestedTest> }) {
+  const offering = grid.course.offering_id, values = selected ? grid.students.flatMap(s => s.entries[selected.id] ? [s.entries[selected.id]] : []) : [];
   const scored = values.filter(v => !v.absent).map(v => v.marks!);
   const average = scored.length ? Math.round(10 * scored.reduce((a, b) => a + b, 0) / scored.length) / 10 : null;
-  const published = !!selected.published_at;
+  const published = !!selected?.published_at;
+  const rows = grid.students.map(s => { const entry = selected && s.entries[selected.id]; return { id: s.id, name: s.name, usn: s.usn, saved: cellText(entry),
+    trail: published && entry ? entry.revisions.slice(0, -1).map(r => `${day.format(r.recorded_at)}: changed from ${cellText(entry.revisions.find(p => p.revision === r.revision - 1))} to ${cellText(r)} by ${r.by}: ${r.reason}`) : [] }; });
+  const seen = marksFingerprint(rows.map(r => ({ student: r.id, text: r.saved })));
   return <section className="panel stack" aria-labelledby="entry-title">
-    <div className="row spread"><h2 id="entry-title">{selected.name} marks · out of {selected.max_marks}</h2>
+    <div className="row spread"><h2 id="entry-title">{selected ? `${selected.name} marks · out of ${selected.max_marks}` : "New test"}</h2>
       <span className={published ? "tag" : "tag tag-attention"}>{published ? "Published to students" : "Draft"}</span></div>
-    <p className="meta">Entered {values.length} of {grid.students.length} · {values.length - scored.length} absent{average !== null ? ` · class average ${average} of ${selected.max_marks}` : ""}</p>
-    {grid.students.length ? <ActionForm action={internalMarksAction} context={current} operation="marks-save" label={published ? "Save corrections" : "Save marks"}>
-      <input type="hidden" name="assessment" value={selected.id} />
-      <p className="meta" id="entry-hint">Type marks out of {selected.max_marks} (halves allowed, like 12.5) or AB for absent. Enter moves to the next student. Leave blank if not yet marked.
-        {published && " Changing a published mark needs a reason; the earlier mark is kept in the record."}</p>
-      <GridKeys>
-        <table className={styles.sheet} aria-label={`${selected.name} marks for ${label}`}>
-          <thead><tr><th scope="col">USN</th><th scope="col">Student</th><th scope="col">Marks</th>{published && <th scope="col">Changes</th>}</tr></thead>
-          <tbody>{grid.students.map(s => { const entry = s.entries[selected.id]; return <tr key={s.id}>
-            <td data-label="USN" className={styles.num}>{s.usn ?? "—"}</td>
-            <th scope="row">{s.name}</th>
-            <td className={styles.entry}><label><span className={styles.cellLabel}>Marks out of {selected.max_marks}</span>
-              <input className={styles.cell} name={`m:${s.id}`} data-cell defaultValue={cellText(entry)} inputMode="decimal" autoComplete="off" maxLength={6}
-                pattern="\s*(\d{1,3}(\.\d{1,2})?|[Aa][Bb]|[Aa][Bb][Ss][Ee][Nn][Tt])?\s*" aria-label={`Marks for ${s.name}`} aria-describedby="entry-hint" /></label></td>
-            {published && <td data-label="Changes">{entry && entry.revisions.length > 1 ? <ul className={styles.trail}>{entry.revisions.slice(0, -1).map(r =>
-              <li key={r.revision}>{day.format(r.recorded_at)}: changed from {cellText(entry.revisions.find(p => p.revision === r.revision - 1))} to {cellText(r)} by {r.by}: {r.reason}</li>)}</ul>
-              : <span className="meta">None</span>}</td>}
-          </tr>; })}</tbody>
-        </table>
-      </GridKeys>
-      {published && <label>Reason for correction (needed when changing a published mark)<input name="reason" maxLength={300} /></label>}
-    </ActionForm> : <p className="empty-state">No students are on this course yet.</p>}
-    {!published && values.length > 0 && <ActionForm action={internalMarksAction} context={current} operation="marks-publish" label="Publish to students"
-      confirmationTitle={`Publish ${selected.name} marks?`} confirmationLabel="Publish" confirmation={`Students on ${label} will see their ${selected.name} marks (${values.length} of ${grid.students.length} entered). After publishing, a change needs a reason and the earlier mark is kept.`}>
-      <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={grid.course.offering_id} /><input type="hidden" name="confirm" value="yes" />
-    </ActionForm>}
-    {!published && <details><summary>Delete this draft assessment</summary>
+    {selected && <p className="meta">Entered {values.length} of {grid.students.length} · {values.length - scored.length} absent{average !== null ? ` · class average ${average} of ${selected.max_marks}` : ""}</p>}
+    {grid.students.length ? <MarksForm context={{ institution: current.institution, role: current.role }} offering={offering} assessment={selected?.id ?? null} max={selected?.max_marks ?? null}
+      start={start} published={published} rows={rows} caption={`${selected?.name ?? "New test"} marks for ${label}`}
+      hint={`Type a mark, then Enter for the next student. Half marks like 12.5 are fine. Leave a box empty if it is not marked yet.${published ? " Changing a published mark needs a reason; the earlier mark is kept in the record." : ""}`}
+      publish={selected && !published && values.length > 0 ? <ActionForm action={internalMarksAction} context={current} operation="marks-publish" label="Publish to students" secondary
+        confirmationTitle={`Publish ${selected.name} marks?`} confirmationLabel="Publish" confirmation={`Students on ${label} will see their ${selected.name} marks, out of ${selected.max_marks} (${values.length} of ${grid.students.length} entered). After publishing, a change needs a reason and the earlier mark is kept.`}>
+        <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={offering} /><input type="hidden" name="confirm" value="yes" />
+        <input type="hidden" name="seen" value={seen} />
+      </ActionForm> : undefined} />
+      : <p className="empty-state">No students are on this course yet.</p>}
+    {selected && !published && <details><summary>Delete this draft test</summary>
       <ActionForm action={internalMarksAction} context={current} operation="marks-delete" label={`Delete ${selected.name}`} secondary
-        confirmationTitle={`Delete ${selected.name}?`} confirmationLabel="Delete" confirmation="The draft and any marks entered in it will be removed. This cannot be undone.">
-        <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={grid.course.offering_id} />
+        confirmationTitle={`Delete ${selected.name}?`} confirmationLabel="Delete" confirmation={`The draft and the ${values.length} ${values.length === 1 ? "mark" : "marks"} in it will be removed. This cannot be undone.`}>
+        <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={offering} /><input type="hidden" name="seen" value={seen} />
       </ActionForm></details>}
     <TeacherTotals grid={grid} />
   </section>;

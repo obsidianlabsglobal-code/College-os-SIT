@@ -260,7 +260,7 @@ test("the old term keeps working for the student, the teacher, the HOD and the o
   assert.ok((await assignments(me)).some(a => a.id === old.assignment));
   // Internal marks: the draft from before the move is published after it, then corrected with a reason.
   await publishAssessment(t, { assessment: old.assessment, confirm: "yes" });
-  await saveMarks(t, { assessment: old.assessment, entries: [{ student: me.account, value: "24" }], reason: "Re-totalled" });
+  await saveMarks(t, { assessment: old.assessment, entries: [{ student: me.account, value: "24", was: "20" }], reason: "Re-totalled" });
   assert.equal((await ownMarks(me)).find(c => c.offering_id === x.offerings[0])?.items[0].marks, 24);
   assert.equal((await teacherGrid(t, x.offerings[0]))?.students.length, 6);
   assert.equal((await teachingCourses(t))[0].offering_id, x.offerings[0], "the running term is offered first");
@@ -385,7 +385,7 @@ test("after the first day: the new semester is what every page shows first, old 
   assert.equal((await teachingCourses(t)).at(-1)!.offering_id, x.offerings[0]);
   assert.ok((await ownEligibility(me)).some(c => c.offering_id === x.offerings[0] && c.phase === "earlier"));
   assert.ok((await ownMarks(me)).some(c => c.offering_id === x.offerings[0] && c.items.length === 1));
-  await saveMarks(t, { assessment: old.assessment, entries: [{ student: me.account, value: "25" }], reason: "Moderation" });
+  await saveMarks(t, { assessment: old.assessment, entries: [{ student: me.account, value: "25", was: "24" }], reason: "Moderation" });
   assert.equal((await mySeats(me)).filter(s => s.sitting_id === old.exam).length, 1);
   assert.deepEqual((await departmentFaculty(hod)).find(w => w.account === t.account)!.offerings, [`Power Systems ${x.tag} · Fictional section ${x.tag} 1`], "the teaching load is this semester's");
   assert.deepEqual(await semesterNotes(me), { notes: [], unplaced: false });

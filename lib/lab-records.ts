@@ -209,5 +209,5 @@ export async function copyLabTotals(scope: Scope, raw: unknown) {
   const existing = (await teacherGrid(scope, offering))?.assessments.find(a => a.name.trim().toLowerCase() === component.name.trim().toLowerCase());
   if (existing && existing.max_marks !== component.max_marks) throw new WorkflowError(`The internal assessment "${existing.name}" is out of ${existing.max_marks}, not ${component.max_marks}. Rename or delete it first.`);
   const assessment = existing?.id ?? await createAssessment(scope, { offering, name: component.name, max_marks: component.max_marks, weight: component.weight });
-  return { assessment, changed: await saveMarks(scope, { assessment, entries, reason: existing?.published_at ? "Lab record total updated" : undefined }) };
+  return { assessment, changed: (await saveMarks(scope, { assessment, entries, reason: existing?.published_at ? "Lab record total updated" : undefined }, { replace: true })).saved };
 }
