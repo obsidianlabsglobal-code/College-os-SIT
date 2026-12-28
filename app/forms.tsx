@@ -4,6 +4,7 @@ import { useClientReady } from "./experience/use-client-ready";
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { orLost } from "../lib/lost-answer";
 import type { Scope } from "../lib/scope";
 import type { ActionState } from "./actions/workflow";
 import { FormProblems, focusFirstProblem } from "./field";
@@ -36,7 +37,7 @@ export function ActionForm({
   onSettled?: (state: ActionState) => void;
 }) {
   const ready = useClientReady();
-  const [state, invoke, pending] = useActionState(action, {});
+  const [state, invoke, pending] = useActionState(orLost(action, once), {});
   const review = useRef<HTMLDialogElement>(null);
   const authorizedSubmit = useRef(false);
   const [values,setValues] = useState<string[]>([]);
