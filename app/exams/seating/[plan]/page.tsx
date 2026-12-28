@@ -16,6 +16,8 @@ const letter = (n: number) => String.fromCharCode(65 + n % 26) + (n >= 26 ? Math
 const seatText = (perRow: number, seats: number[]) => seats.map(n => seatAt(perRow, n)).map(s => `${s.row}-${s.seat}`).join(", ");
 type Room = SeatingPlan["rooms"][number];
 
+export const metadata = { title: "Seating plan" };
+
 export default async function SeatingPlanPage({ params, searchParams }: { params: Promise<{ plan: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ plan: id }, search, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(search.institution, search.role);

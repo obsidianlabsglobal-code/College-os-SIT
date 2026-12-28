@@ -16,6 +16,8 @@ const criterionState: Record<Criterion["state"], string> = { proposed: "Awaiting
 const applies: Record<Criterion["applicability"], string> = { institution: "Whole institution", department: "Each department" };
 const label = (c: Pick<Criterion, "framework" | "code" | "title">) => `${c.framework} ${c.code} · ${c.title}`;
 
+export const metadata = { title: "Accreditation evidence" };
+
 /** DH-024 / LE-017: evidence for approved accreditation criteria, each item traced to one record re-read on every visit. */
 export default async function Accreditation({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

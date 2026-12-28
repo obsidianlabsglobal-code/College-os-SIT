@@ -15,6 +15,8 @@ const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" })
 const stateLabel = { practising: "Practising", reassessing: "Ready to reassess", completed: "Completed", stopped: "Stopped" } as const;
 const sourceLabel = { assessment: "published marks", quiz: "practice quizzes" } as const;
 
+export const metadata = { title: "Recovery practice" };
+
 // PL-013: pick a gap from your own evidence, practise, reassess; your before and after stay private.
 export default async function RecoveryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

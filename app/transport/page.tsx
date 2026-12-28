@@ -1,3 +1,4 @@
+import { Framed, PageFrame } from "../skeleton";
 import { wallTime } from "../../lib/time-format";
 import {RouteGeometry} from "./route-geometry";
 import {SetupProgress} from "./setup/progress";
@@ -34,7 +35,7 @@ import { WeekTrips } from "./week-trips";
 import { noBusDays, noBusToday, weekPlan, type NoBusDay } from "../../lib/transport/week-trips";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery , type Scope } from "../../lib/scope";
 import { transportCatalog, type TransportRoute } from "../../lib/transport/catalog";
 import { transportAction } from "../actions/transport";
 import { Chrome } from "../chrome";
@@ -60,6 +61,8 @@ function NoBusesToday({days}:{days:readonly NoBusDay[]}){
 }
 const h=(name:string,value:string|number)=><input type="hidden" name={name} value={value} />;
 
+export const metadata = { title: "Transport" };
+
 export default async function Transport({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const [p,user]=await Promise.all([searchParams,account()]);
   const s=await scope(p.institution,p.role);
@@ -67,7 +70,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <PageHeader title="Driver transport tools" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}}
       context="Only use the boarding controls when the vehicle is parked." />
     <section className="panel stack"><h2>Bus boarding screen</h2>
-      <p>Ask the transport office for the credential assigned to this bus. No personal phone number or rider roster is shown on the screen.</p>
+      <p>Ask the transport office for the code for this bus. No personal phone number or list of riders is shown on the screen.</p>
       <p><Link href="/transport/board" className="button">Open boarding screen</Link></p>
       <p><Link href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
     </section>
@@ -84,6 +87,11 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       base={`/transport?${workspaceQuery(s)}`} publicKey={await pushPublicKey()}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();
+  return <Chrome user={user} current={s} section="/transport"><Framed fallback={<><PageHeader title={s.role==="transport"?"Transport office":"My bus"} parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}} />
+    <PageFrame label="Loading buses" shape="bus" /></>}><Shown p={p} s={s} /></Framed></Chrome>;
+}
+
+async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
   const office=s.role==="transport";
   const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList,removed,noBuses,plan]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s),office?false:myStopRemoved(s),noBusDays(s.institution),weekPlan(s)]);
   // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
@@ -98,16 +106,16 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const tiles=process.env.NEXUS_TRANSPORT_TILES_ENABLED==="true" && /^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9/e_.{}-]+$/.test(configuredTiles) &&
     ["{z}","{x}","{y}"].every(x=>configuredTiles.includes(x)) ? configuredTiles : null;
   // Students before the college publishes a bus route: say so plainly instead of an empty route picker.
-  if(!office && catalog && catalog.routes.length===0) return <Chrome user={user} current={s} section="/transport">
+  if(!office && catalog && catalog.routes.length===0) return <>
     <PageHeader title="My bus" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}} context="Bus routes, stops and live bus tracking for your college." />
     {yourBus(null)}
     <section className="panel stack" aria-label="Bus routes not published yet">
       <h2>Bus routes aren’t published yet</h2>
-      <p>Your college’s transport office hasn’t added its bus routes to NEXUS yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
+      <p>Your college’s transport office hasn’t added its bus routes yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
       <p className="meta">Nothing to do for now. Questions about the college bus go to the transport office.</p>
     </section>
     <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
-  </Chrome>;
+  </>;
   const choice=catalog?.choice;
   const selected=catalog?.routes.find(r=>r.id===choice?.route_id);
   const stop=selected?.stops.find(t=>t.id===choice?.stop_id);
@@ -117,9 +125,9 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   // Transport office setup: the "Get buses running" checklist counts and any route drafts waiting to be published.
   const [setup,drafts]=office&&catalog?await Promise.all([routeSetupStatus(s),routeDrafts(s)]):[null,null];
   const noticeExpiries=notices.flatMap(n=>!n.expired&&n.expires_at?[n.expires_at.getTime()]:[]);
-  return <Chrome user={user} current={s} section="/transport">
+  return <>
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Today"}}
-      context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
+      context={office?"Set up routes, their stops in order, buses and the weekly timetable.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!office && <NoBusesToday days={noBuses}/>}
@@ -260,5 +268,5 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {office && <SosDesk alerts={sos}/>}
     {catalog && office && <OfficeOperations current={s} catalog={catalog} ops={ops} devices={devices} />}
     {catalog && catalog.routes.length===0 && <p className="panel">No routes are available yet.</p>}
-  </Chrome>;
+  </>;
 }

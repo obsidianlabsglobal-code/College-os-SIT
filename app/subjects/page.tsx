@@ -30,7 +30,7 @@ function ClassList({ current, query, classes }: { current: Scope; query: string;
     <h2 id="no-classes">No classes yet</h2>
     <p>{current.role === "hod" ? "No class has a course of your department yet. Ask the college office to add your department’s classes in College setup." :
       "Add a section and its first course offering in College setup. The class then appears here for subjects."}</p>
-    {current.role === "admin" && <p><Link className="button" href={`/admin?${query}#admin-catalog`}>Open College setup</Link></p>}
+    {current.role === "admin" && <p><Link className="button" href={`/admin?${query}&view=subjects#admin-catalog`}>Open College setup</Link></p>}
   </section>;
   const open = (id: string) => `/subjects?${query}&section=${id}`;
   return <section className="panel stack" aria-labelledby="classes-title">
@@ -85,6 +85,8 @@ function Manage({ current, data, subject, back }: { current: Scope; data: ClassS
     </>}
   </section>;
 }
+
+export const metadata = { title: "Class subjects" };
 
 export default async function ClassSubjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

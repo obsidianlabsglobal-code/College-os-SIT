@@ -79,7 +79,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     console.log("[launch-day] step 3");
     // 3. The office sees the QR codes and approves the teacher on Staff approvals.
     await adminSignIn();
-    await page.goto(at("admin", "/admin"));
+    await page.goto(at("admin", "/admin") + "&view=joining");
     await expect(page.getByRole("img", { name: "QR code to join as Faculty" })).toBeVisible();
     await page.goto(at("admin", "/approvals/staff"));
     await page.getByRole("checkbox", { name: new RegExp(`Kavya Rao ${tag}`) }).first().check();

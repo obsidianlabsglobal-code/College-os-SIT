@@ -222,6 +222,8 @@ function RequestCard({ request, current, query, task, moments, timezone }: { req
   </li>;
 }
 
+export const metadata = { title: "AURA" };
+
 export default async function Aura({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

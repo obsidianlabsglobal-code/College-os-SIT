@@ -9,6 +9,8 @@ import { account, scope, workspaceQuery } from "../../../lib/scope";
 const areas = { student: "For your studies", faculty: "For your teaching", department: "For your department",
   leadership: "For leadership", office: "For the office", community: "For communities", campus: "For campus services" } as const;
 
+export const metadata = { title: "AURA agents" };
+
 export default async function Agents({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

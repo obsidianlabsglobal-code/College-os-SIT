@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 
-export const metadata: Metadata = { title: "Get the app · NEXUS College OS" };
+export const metadata: Metadata = { title: "Get the app" };
 
 // ID-016: public install guide. The device's own steps come first; everything else stays below.
 type Device = "android" | "iphone" | "laptop";

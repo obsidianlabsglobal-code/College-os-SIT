@@ -9,6 +9,8 @@ import { localeDateFormat } from "../../../lib/locale-format";
 import { pendingSubjectChoices } from "../../../lib/class-subjects";
 import Link from "next/link";
 
+export const metadata = { title: "Staff approvals" };
+
 export default async function StaffApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

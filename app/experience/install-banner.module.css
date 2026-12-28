@@ -1,5 +1,5 @@
 /* The banner's look lives in nexus.css (.install-banner); an invitation to install never belongs on paper. */
 @media print { .banner { display: none; } }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .75rem .75rem .75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.inline > span { flex: 1 1 14rem; color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.inline > span { flex: 1 1 14rem; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 @media print { .inline { display: none; } }

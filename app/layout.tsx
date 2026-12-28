@@ -16,7 +16,8 @@ const kannada = Noto_Sans_Kannada({ subsets: ["kannada"], weight: ["400", "500",
 const mono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--font-geist-mono", preload: false });
 
 export const metadata: Metadata = {
-  title: "NEXUS · College OS", description: "Assignments and feedback for higher education.",
+  // Each page names itself; tabs, history and screen readers then read "Notices · College OS" (tests/page-titles.test.ts).
+  title: { template: "%s · College OS", default: "College OS" }, description: "Classes, attendance, marks, buses and notices of your college.",
   icons: { icon: [{ url: "/icons/ink/icon.svg", type: "image/svg+xml" }, { url: "/icons/ink/favicon-32.png", sizes: "32x32", type: "image/png" }], apple: "/icons/ink/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "NEXUS", statusBarStyle: "default" },
 };

@@ -9,6 +9,8 @@ import { serviceCategories, supportServices } from "../../lib/support-services";
 const categoryLabel: Record<(typeof serviceCategories)[number], string> = { accessibility: "Accessibility", counselling: "Counselling", health: "Health",
   financial: "Financial aid", academic: "Academic help", safety: "Safety" };
 
+export const metadata = { title: "Support services" };
+
 export default async function Support({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

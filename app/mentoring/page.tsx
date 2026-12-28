@@ -17,6 +17,8 @@ import { internalScore, isLow, menteeMarks } from "../../lib/internal-marks";
 import { mentorInsights } from "../../lib/attendance-insights";
 import { EvidenceCard } from "../experience/campus3-charts";
 
+export const metadata = { title: "Mentoring" };
+
 export default async function Mentoring({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

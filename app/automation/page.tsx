@@ -19,6 +19,8 @@ const stateLabel: Record<string, string> = { active: "Active", paused: "Paused Â
 // Row 355: the checks each stored rule passes before its action, in words (never the exact status tag text above).
 const stateCheck: Record<string, string> = { active: "Rule switched on", paused: "Rule paused, so work waits", disabled: "Rule switched off, so events are ignored" };
 
+export const metadata = { title: "Automation Centre" };
+
 export default async function AutomationCentre({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
   const current = await scope(selection.institution, selection.role);

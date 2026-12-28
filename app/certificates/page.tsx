@@ -10,6 +10,8 @@ import { certificateStudents, certificates, kindLabel } from "../../lib/certific
 import { myCredentialStatus, outcomeLabel } from "../../lib/credential-verification";
 import { viewerLocale } from "../../lib/locale-format";
 
+export const metadata = { title: "Certificates" };
+
 export default async function Certificates({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

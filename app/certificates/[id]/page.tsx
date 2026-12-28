@@ -7,6 +7,8 @@ import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { kindLabel, printableCertificate } from "../../../lib/certificates";
 import styles from "./print.module.css";
 
+export const metadata = { title: "Certificate" };
+
 /** A printable copy of one issued certificate: its own student or the office. The browser's print makes the paper or PDF copy. */
 export default async function PrintableCertificatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, account()]);

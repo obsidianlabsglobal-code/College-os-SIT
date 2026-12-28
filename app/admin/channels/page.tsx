@@ -32,6 +32,8 @@ const allowanceNotice = {
   reached: (limit: "day" | "month" | null) => `Email reached ${limitWord(limit)} limit. Sign-in codes cannot be sent until it resets; staff emails wait.`,
 } as const;
 
+export const metadata = { title: "Phone, email and text alerts" };
+
 export default async function Channels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
@@ -47,7 +49,7 @@ export default async function Channels({ searchParams }: { searchParams: Promise
   ];
   const subscribed = push.subscribed.filter(r => r.members > 0);
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Phone, email and text alerts" parent={{ href: `/admin/pilot-health?${query}`, label: "Pilot health" }}
+    <PageHeader title="Phone, email and text alerts" parent={{ href: `/admin/pilot-health?${query}`, label: "Setup progress" }}
       context="Wake members' phones for bus and safety alerts for free, email staff work updates, and text the office and principal when a safety report has no owner. The in-app inbox stays as it is." />
     <section className="panel stack" aria-labelledby="channels-status-title">
       <h2 id="channels-status-title">Status</h2>
@@ -136,6 +138,6 @@ export default async function Channels({ searchParams }: { searchParams: Promise
       <ul className="items">{problems.map(p => <li key={`${p.channel}-${p.error_category}`}>
         {channelName[p.channel]}: {problemLabel[p.error_category] ?? "Other"} · {p.n}</li>)}</ul>
     </section>}
-    <p><Link href={`/admin/pilot-health?${query}`}>Back to pilot health</Link></p>
+    <p><Link href={`/admin/pilot-health?${query}`}>Back to Setup progress</Link></p>
   </Chrome>;
 }

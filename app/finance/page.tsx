@@ -5,6 +5,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { OfficeFees, PrincipalFees, StudentFees } from "./fees";
 import { FinanceInvoices } from "./invoices";
 
+export const metadata = { title: "Fees and invoices" };
+
 // AD-013 fee reconciliation and AD-030 finance office invoices. Fictional records only; no money moves and nothing is sent.
 export default async function Finance({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

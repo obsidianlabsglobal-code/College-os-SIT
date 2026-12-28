@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { statusLabel, verifyPassport } from "../../../lib/passport";
 
-export const metadata: Metadata = { title: "Check an achievement passport · NEXUS College OS", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Check an achievement passport", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
 
 // INV-012: public check of a passport link. No sign-in; shows only the records the student chose, who issued each,

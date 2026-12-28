@@ -52,7 +52,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     await signOut(page);
 
     await signIn(page, "student");
-    await page.goto(`/overview?${workspace("student")}`);
+    await page.goto(`/overview?${workspace("student")}&all=1`);
     await page.getByRole("region", { name: "My assignments" }).getByRole("link", { name: /Open To-do/ }).click();
     await expect(page.getByRole("heading", { name: "To-do", level: 1 })).toBeVisible();
     await noOverflow(page);

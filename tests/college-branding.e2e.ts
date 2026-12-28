@@ -48,7 +48,7 @@ test("the office uploads the college logo and picks the date format; members see
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
+    await page.goto(at("admin", "/admin") + "&view=college");
     const college = page.getByRole("region", { name: "College details" });
     await expect(college.getByText("No logo yet.")).toBeVisible();
     await expect(headerLogo(page)).toHaveCount(0);
@@ -116,7 +116,7 @@ test("the office uploads the college logo and picks the date format; members see
     // The office removes the logo; the header goes back to the name alone.
     await page.setViewportSize({ width: 1366, height: 768 });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
+    await page.goto(at("admin", "/admin") + "&view=college");
     const details = page.getByRole("region", { name: "College details" });
     await details.getByRole("button", { name: "Remove logo" }).click();
     await details.getByRole("dialog").getByRole("button", { name: "Yes, remove it" }).click();

@@ -3,6 +3,7 @@ import { DepartmentReplies } from "../../department-clubs/replies";
 import { departmentClubAction } from "../../actions/department-oversight";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { z } from "zod";
 import { Chrome } from "../../chrome";
 import { PreparedMessage } from "../../experience/prepared-message";
@@ -45,18 +46,26 @@ const eventLabels: Record<string,string> = {
   completed:"Complete event", cancelled:"Cancel event",
 };
 
+// cache(): the title and the page share one read of the club, with the same access check.
+const open = cache(async (id: string, institution?: string, role?: string, event?: string, page?: string) => {
+  if (!z.uuid().safeParse(id).success) notFound();
+  const current = await scope(institution, role);
+  if (!["student","faculty","admin"].includes(current.role)) notFound();
+  const selectedEvent = z.uuid().safeParse(event), selectedPage = z.coerce.number().int().min(0).max(200).safeParse(page ?? 0);
+  const view = await clubView(current,id,selectedEvent.success ? { event:selectedEvent.data,page:selectedPage.success ? selectedPage.data : 0 } : undefined);
+  return view ? { current,view } : notFound();
+});
+export async function generateMetadata({ params,searchParams }: { params: Promise<{ id:string }>; searchParams: Promise<Record<string,string | undefined>> }) {
+  const [{ id },s] = await Promise.all([params,searchParams]);
+  return { title: (await open(id,s.institution,s.role,s.participants,s.page).catch(() => null))?.view.club.name ?? "Club" };
+}
+
 export default async function ClubHome({ params,searchParams }: {
   params: Promise<{ id:string }>; searchParams: Promise<Record<string,string | undefined>>;
 }) {
   const [{ id },selection,user] = await Promise.all([params,searchParams,account()]);
-  if (!z.uuid().safeParse(id).success) notFound();
-  const current = await scope(selection.institution,selection.role);
+  const { current,view } = await open(id,selection.institution,selection.role,selection.participants,selection.page);
   const replyPage=departmentReplyPage.safeParse({note:selection.note,replyPage:selection.replyPage??1});
-  if (!["student","faculty","admin"].includes(current.role)) notFound();
-  const selectedEvent = z.uuid().safeParse(selection.participants);
-  const selectedPage = z.coerce.number().int().min(0).max(200).safeParse(selection.page ?? 0);
-  const view = await clubView(current,id,selectedEvent.success ? { event:selectedEvent.data,page:selectedPage.success ? selectedPage.data : 0 } : undefined);
-  if (!view) notFound();
   const { club,member,lead,officer,events,people,grants,candidates,registrations,handovers,advisors } = view;
   const key = { club:id };
   const admin = current.role === "admin";

@@ -10,8 +10,8 @@ import type { ActionState } from "./workflow";
 
 // ID-013: adoption decisions, owner confirmation, staff training and staff help requests.
 const messages: Record<string, string> = { decide: "Decision recorded. It waits for the owner to confirm it.", confirm: "Thank you. You confirmed this decision.",
-  session: "Training session recorded. The people invited see it on their NEXUS rollout page.", attendance: "Attendance saved.",
-  request: "Request sent. The office will reply here.", answer: "Reply saved. The person sees it on their NEXUS rollout page." };
+  session: "Training session recorded. The people invited see it on their App use in the college page.", attendance: "Attendance saved.",
+  request: "Request sent. The office will reply here.", answer: "Reply saved. The person sees it on their App use in the college page." };
 
 export async function adoptionAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));

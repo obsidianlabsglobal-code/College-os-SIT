@@ -7,6 +7,8 @@ import { signIn } from "../actions/session";
 import { GoogleSignIn } from "../experience/google-sign-in";
 import { JoinLinks } from "./join-links";
 
+export const metadata = { title: "Sign in" };
+
 export default function LoginPage() {
   return <div className="shell nx-auth">
     <AuthArt />

@@ -34,6 +34,8 @@ function ConceptChoices({ concepts, chosen = [] }: { concepts: Concept[]; chosen
   </fieldset>;
 }
 
+export const metadata = { title: "Question bank" };
+
 export default async function Questions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

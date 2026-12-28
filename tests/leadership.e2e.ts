@@ -23,10 +23,11 @@ test("HOD and principal boards show responsibilities, rosters and department com
   await expect(riya.getByText(/Introduction to Programming/)).toBeVisible();
   await expect(riya.getByText("Awaiting evaluation")).toBeVisible();
   const sections = page.getByRole("region", { name: "Sections and attendance" });
-  // Other tests can leave sections that sort first, so open the roster of the section Asha Sen is enrolled in.
-  const section = sections.getByRole("listitem").filter({ has: page.getByText("Asha Sen", { exact: true }) }).filter({ has: page.getByText(/^Class list · \d+ students?$/) }).first();
-  await section.getByText(/^Class list · \d+ students?$/).click();
-  await expect(section.getByText("Asha Sen", { exact: true }).first()).toBeVisible();
+  // One closed entry per class. Other tests can leave classes that sort first, so open the one Asha Sen is enrolled in.
+  const oneClass = sections.locator("details").filter({ has: page.locator("summary", { hasText: /subjects? · \d+ students?$/ }) }).filter({ hasText: "Asha Sen" }).first();
+  await oneClass.locator("summary").first().click();
+  await oneClass.getByText("Class list", { exact: true }).click();
+  await expect(oneClass.getByText("Asha Sen", { exact: true }).first()).toBeVisible();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -35,7 +36,7 @@ test("HOD and principal boards show responsibilities, rosters and department com
 
   await signIn(page, "principal");
   await openOverview(page);
-  await expect(page.getByRole("heading", { name: "Institution activity" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "College activity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Escalated requests and decisions" })).toBeVisible();
   const compare = page.getByRole("region", { name: "Department comparison" });
   await expect(compare.getByRole("row", { name: /Electronics and Communication Engineering/ })).toBeVisible();

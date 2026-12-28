@@ -2,7 +2,7 @@ import type {Metadata} from "next";
 import type {ReactNode} from "react";
 import s from "./get-app.module.css";
 
-export const metadata:Metadata={title:"Driver app download and guide · NEXUS Driver"};
+export const metadata:Metadata={title: "Get the driver app"};
 
 // Public install guide for the NEXUS Driver Android app (android/). No sign-in: the transport office sends drivers here.
 // The APK is published at /downloads/nexus-driver.apk separately; the link is shown even before the file is there.

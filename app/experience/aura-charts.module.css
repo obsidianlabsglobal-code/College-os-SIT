@@ -1,12 +1,12 @@
 /* AURA plan graph (Design Bible rows 56 and 287). Status colour edges each box and its arrow; the word inside says the same. */
-.figure { display: grid; gap: .5rem; margin: 0; min-width: 0; }
+.figure { display: grid; gap: .5rem; margin: 0; min-width: 0; overflow-x: auto; }
 .svg { display: block; inline-size: 100%; block-size: auto; }
-.note { margin: 0; color: var(--muted); font-size: .8125rem; }
+.note { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
 .box { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
 .stripe { fill: var(--border-strong); }
-.name { fill: var(--ink); font: 600 11px var(--font-body); }
-.state { fill: var(--muted); font: 500 9.5px var(--font-body); }
+.name { fill: var(--ink); font: 600 var(--text-xs) var(--font-body); }
+.state { fill: var(--muted); font: 500 var(--text-xs) var(--font-body); }
 
 .node[data-status="succeeded"] .box { stroke: var(--mint-strong); }
 .node[data-status="succeeded"] .stripe { fill: var(--mint-strong); }

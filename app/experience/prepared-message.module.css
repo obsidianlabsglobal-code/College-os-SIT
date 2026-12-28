@@ -2,6 +2,6 @@
   padding:var(--space-3); margin-block:var(--space-3); color:var(--ink); min-width:0; overflow-wrap:anywhere; }
 .card h3 { font-weight:700; margin-block-end:.28rem; }
 .card summary { color: var(--accent-text); cursor:pointer; min-height:44px; align-content:center; }
-.card textarea { font:inherit; font-size:var(--text-meta); }
-.status { font-size:var(--text-meta); color: var(--accent-text); }
+.card textarea { font:inherit; font-size:var(--text-sm); }
+.status { font-size:var(--text-sm); color: var(--accent-text); }
 .status:empty { margin-block:-.35rem; }

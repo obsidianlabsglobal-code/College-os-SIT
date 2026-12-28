@@ -9,6 +9,8 @@ import { localeDateFormat } from "../../../../../../lib/locale-format";
 import { account, scope, workspaceQuery, workspaces } from "../../../../../../lib/scope";
 import styles from "../../../seating.module.css";
 
+export const metadata = { title: "Exam room sheet" };
+
 export default async function RoomSheetPage({ params, searchParams }: { params: Promise<{ plan: string; room: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [ids, search, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(search.institution, search.role);

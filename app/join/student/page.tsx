@@ -10,6 +10,8 @@ import { defaultInstitution } from "../../../lib/staff-join";
 
 const stateText: Record<string, string> = { pending: "Waiting for your class mentor or a teacher of your section", approved: "Approved", rejected: "Not approved" };
 
+export const metadata = { title: "Join as a student" };
+
 export default async function JoinStudent({ searchParams }: { searchParams: Promise<{ institution?: string; class?: string }> }) {
   const params = await searchParams;
   const session = await auth.api.getSession({ headers: await headers() });

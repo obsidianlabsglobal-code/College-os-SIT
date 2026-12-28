@@ -4,7 +4,7 @@
 .slab { min-width: 0; overflow-wrap: break-word; }
 /* Clip instead of hidden so the bus status bar can stick to the bottom of the screen (hidden makes a scroll box). */
 @supports (overflow: clip) { .slab:not(#none) { overflow: clip; } }
-.code { font-size: 1.125rem; }
+.code { font-size: var(--text-lg); }
 .contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
 .contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; }
 .contactText { min-width: 0; color: var(--slab-muted); overflow-wrap: break-word; }

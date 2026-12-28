@@ -35,6 +35,8 @@ function lensSpokes(t: TimetableScenario): LensSpoke[] {
   ];
 }
 
+export const metadata = { title: "Decision simulation" };
+
 export default async function Decisions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

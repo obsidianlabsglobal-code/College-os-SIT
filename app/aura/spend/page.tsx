@@ -15,6 +15,8 @@ import { Meter } from "../../experience/design-charts";
 const time = (value: Date) => localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const money = (value: string | number | null) => value === null ? "Not recorded" : usd(value);
 
+export const metadata = { title: "AI spending" };
+
 export default async function Spend({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

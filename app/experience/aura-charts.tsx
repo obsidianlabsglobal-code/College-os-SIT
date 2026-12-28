@@ -39,7 +39,7 @@ export function PlanGraph({ id, title, steps }: { id: string; title: string; ste
   // Wider boxes when there are few columns; the viewBox scales the whole drawing down to the card on a phone.
   const colW = columns <= 2 ? 132 : columns === 3 ? 108 : 88;
   const hGap = columns <= 2 ? 36 : 26, nodeH = 42, vGap = 12, pad = 4;
-  const maxChars = Math.floor((colW - 18) / 6.3);
+  const maxChars = Math.floor((colW - 18) / 6.7);
 
   // Rows: a step sits level with the first free row at or below the step it needs, so single chains run straight across.
   const row = new Map<string, number>();
@@ -75,7 +75,7 @@ export function PlanGraph({ id, title, steps }: { id: string; title: string; ste
   }).join("; ") + ".";
 
   return <figure className={styles.figure}>
-    <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} style={{ maxInlineSize: `${W}px` }} role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} style={{ maxInlineSize: `${W}px`, minInlineSize: `${W}px` }} role="img" aria-label={label}>
       <defs>
         <marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0L8 4L0 8Z" className={styles.arrowHead} />
@@ -93,7 +93,7 @@ export function PlanGraph({ id, title, steps }: { id: string; title: string; ste
         <rect width={colW} height={nodeH} rx={8} className={styles.box} />
         <rect x={3} y={8} width={3} height={nodeH - 16} rx={1.5} className={styles.stripe} />
         <text x={12} y={17} className={styles.name}>{clip(step.label, maxChars)}</text>
-        <text x={12} y={32} className={styles.state}>{clip(word(step.status), maxChars + 2)}</text>
+        <text x={12} y={32} className={styles.state}>{clip(word(step.status), maxChars)}</text>
       </g>)}
     </svg>
     <figcaption className={styles.note}>{waits.length ? `${waits.join(". ")}. ` : "No step waits for another. "}{tally[0].toUpperCase() + tally.slice(1)}.</figcaption>

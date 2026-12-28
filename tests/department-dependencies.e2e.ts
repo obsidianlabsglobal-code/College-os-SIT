@@ -28,7 +28,7 @@ test("an HOD sees where department requests wait and opens the waiting purchase"
     await signIn(page, "hod");
     for (const [width, height] of [[390, 844], [1366, 768]]) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/overview?institution=${f.institution}&role=hod`);
+      await page.goto(`/overview?institution=${f.institution}&role=hod&all=1`);
       await page.getByRole("main").getByRole("link", { name: "Waiting on other offices" }).click();
       await expect(page.getByRole("heading", { name: "Department dependencies" })).toBeVisible();
       await expect(page.getByRole("region", { name: "Waiting on other offices" }).first()).toContainText("Office → Principal");

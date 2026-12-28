@@ -12,7 +12,9 @@ import { localeDateFormat } from "../../lib/locale-format";
 const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const day = (iso: string) => when.format(new Date(`${iso}T00:00:00+05:30`));
 
-// ID-013: a staff member's part in the NEXUS rollout: decisions they own, training they were invited to, and help.
+export const metadata = { title: "Who is using the app" };
+
+// ID-013: a staff member's part in the App use in the college: decisions they own, training they were invited to, and help.
 export default async function MyAdoption({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
@@ -20,7 +22,7 @@ export default async function MyAdoption({ searchParams }: { searchParams: Promi
   if (!data) notFound();
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/work">
-    <PageHeader title="NEXUS rollout" parent={{ href: `/work?${query}`, label: "My work" }}
+    <PageHeader title="App use in the college" parent={{ href: `/work?${query}`, label: "My work" }}
       context="Decisions about NEXUS that name you as the owner, the training you were invited to, and help from the office." />
     <DoneNotice done={params.done} messages={{ confirm: "Thank you. You confirmed this decision." }} />
     {current.role === "admin" && <p className="meta"><Link href={`/admin/adoption?${query}`}>Open the office rollout page</Link> to record decisions and training.</p>}

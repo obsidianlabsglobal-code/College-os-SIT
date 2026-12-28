@@ -10,6 +10,8 @@ import { RouteMapEditor, type EditorStart } from "../../../experience/route-setu
 import { ActionForm } from "../../../forms";
 import { PageHeader } from "../../../page-header";
 
+export const metadata = { title: "Route map editor" };
+
 /** Row 228: route map editor for the transport office. Stops are saved as a draft and published as a separate step. */
 export default async function RouteMap({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [p, user] = await Promise.all([searchParams, account()]);

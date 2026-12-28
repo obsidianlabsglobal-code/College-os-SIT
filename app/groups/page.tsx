@@ -9,6 +9,8 @@ import { studyGroups } from "../../lib/student-life";
 import { offerings } from "../../lib/assignments";
 import { AcademicSocieties } from "./societies";
 
+export const metadata = { title: "Study groups" };
+
 export default async function Groups({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

@@ -1,3 +1,5 @@
+import { Framed, PageFrame } from "../skeleton";
+import { OpenAtHash } from "../experience/open-at-hash";
 import { HeatGrid } from "../experience/design-charts";
 import { weekDensity } from "../../lib/visual-insights";
 import { recordTransition } from "../experience/record-transition";
@@ -5,7 +7,7 @@ import Link from "next/link";
 import { studentAttendancePlans } from "../../lib/attendance-insights";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { account,scope,workspaceQuery,workspaces } from "../../lib/scope";
+import { account,scope,workspaceQuery,workspaces , type Scope } from "../../lib/scope";
 import { attendancePercentage } from "../../lib/attendance-math";
 import { attendanceSummary,campusChangeAlternatives,nextClass,sessionDetail,timetable,timetableOptions,upcomingRoomChanges } from "../../lib/academic-day";
 import { ActionForm } from "../forms";
@@ -46,6 +48,8 @@ const sessionKind = (course: string): SessionKind => /\blabs?\b/i.test(course) ?
 const kindLabel: Record<SessionKind, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
 const kindTone: Record<SessionKind, ListTone> = { class: "sky", lab: "lavender", mentoring: "rose", library: "mint", exam: "apricot" };
 
+export const metadata = { title: "Timetable" };
+
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
   const [user,current] = await Promise.all([account(),scope(params.institution,params.role)]);
@@ -55,15 +59,23 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   const mine = await workspaces(user.id);
   const workspace = mine.find(option=>option.id===current.institution && option.role===current.role);
   if (!workspace) notFound();
-  const editor = current.role==="faculty" ? ["admin","hod","principal"].map(role=>mine.find(o=>o.id===current.institution && o.role===role)).find(Boolean) : undefined;
   const timezone = workspace.timezone;
+  const selectedID = z.uuid().safeParse(params.session);
+  if (params.session && !selectedID.success) notFound();
+  const shown = <Shown params={params} user={user} current={current} mine={mine} timezone={timezone} />;
+  // One class (?session=) is checked before anything is sent, so a class that is not theirs still answers "not found".
+  return <Chrome user={user} current={current} section="/timetable">{params.session ? <>{shown}<OpenAtHash /></>
+    : <Framed fallback={<PageFrame label="Loading your timetable" shape="week" />}>{shown}</Framed>}</Chrome>;
+}
+
+async function Shown({ params, user, current, mine, timezone }: { params: Record<string,string|undefined>; user: Awaited<ReturnType<typeof account>>; current: Scope; mine: Awaited<ReturnType<typeof workspaces>>; timezone: string }) {
+  const editor = current.role==="faculty" ? ["admin","hod","principal"].map(role=>mine.find(o=>o.id===current.institution && o.role===role)).find(Boolean) : undefined;
   const date = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"});
   const time = localeDateFormat({timeZone:timezone,hour:"numeric",minute:"2-digit"});
   const today = date.format(new Date());
   const day = z.iso.date().safeParse(params.day).data ?? today;
   const days = params.view==="week" ? 7 : 1;
   const selectedID = z.uuid().safeParse(params.session);
-  if (params.session && !selectedID.success) notFound();
   const [sessions,upcoming,summary,options,detail,targets,requests] = await Promise.all([
     timetable(current,day,days),current.role==="faculty" || current.role==="student" ? nextClass(current) : null,
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
@@ -148,7 +160,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         {replaces && <RowNote>Replaces a cancelled class</RowNote>}</>} />;
   };
   const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
-  return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
+  return <div className={styles.page}>
     <header className={styles.hero}>
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance</p></div>
       <Link className={styles.shortcut} href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
@@ -258,7 +270,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
         <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>
         <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
-          : "Accepting writes a new attendance revision that marks the student present. Both decisions are recorded with your reason and sent to the student."}</p>
+          : "Accepting saves the attendance again with the student present. Both decisions are recorded with your reason and sent to the student."}</p>
         {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id}>
           <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
             <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
@@ -315,9 +327,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         {changes[0]&&<aside aria-label="Verified room change">
           <h3>Verified room change</h3>
           <p>Moved from {changes[0].from_room_name} to {changes[0].to_room_name}. Go to {changes[0].current_room} at the displayed time.</p>
-          <p className="meta">Timetable revision {changes[0].revision} · Published {date.format(changes[0].published_at)} at {time.format(changes[0].published_at)} · {changes[0].reason}</p>
+          <p className="meta">Timetable version {changes[0].revision} · Published {date.format(changes[0].published_at)} at {time.format(changes[0].published_at)} · {changes[0].reason}</p>
           {current.role==="admin"&&<PreparedMessage title="Room-change announcement" buttonLabel="Copy room-change update"
-            description="The published timetable is the source. Paste this only to the affected class or authorized staff channel."
+            description="The published timetable is the source. Paste this only to the affected class or the staff group of this college."
             message={roomChangeMessage({course:detail.row.course,section:detail.row.section,
               date:periodLabel.format(new Date(date.format(detail.row.start))),time:`${time.format(detail.row.start)} (${timezone})`,
               oldRoom:changes[0].from_room_name,newRoom:changes[0].to_room_name})}/>}
@@ -400,5 +412,5 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           </details>)}
       </section>}
     </div>
-  </div></Chrome>;
+  </div>;
 }

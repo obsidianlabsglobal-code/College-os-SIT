@@ -9,6 +9,8 @@ import { coverPlan } from "../../../lib/staff-leave";
 import { formatters, stateLabel } from "../leave-card";
 import styles from "../leave.module.css";
 
+export const metadata = { title: "Cover for a teacher on leave" };
+
 // HOD: choose who takes each class of one approved leave or absence. Only teachers of the department who are free at that time
 // (no class of their own, no other cover, not on leave) are offered; the choice is checked again when it is saved.
 export default async function Cover({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

@@ -28,6 +28,7 @@ export async function menuLink(page:Page, name:string | RegExp) {
 /** The charts, lists and reports of the person's role: from the menu's own link, in the same workspace. */
 export async function openOverview(page:Page) {
   // The menu's own link: right after signing in the address of Today names no workspace yet, and every other page needs one.
-  await page.goto((await page.locator("#workspace-navigation a[href^='/overview?']").first().getAttribute("href"))!);
+  // Its parts are closed until one is opened; ?all=1 opens them all.
+  await page.goto(`${(await page.locator("#workspace-navigation a[href^='/overview?']").first().getAttribute("href"))!}&all=1`);
   await expect(page.getByRole("heading",{name:"Full overview",level:1})).toBeVisible();
 }

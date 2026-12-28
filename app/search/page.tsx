@@ -11,6 +11,8 @@ import { AskField } from "./ask-field";
 import { Results } from "./results";
 import styles from "./ask.module.css";
 
+export const metadata = { title: "Search" };
+
 export default async function Search({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

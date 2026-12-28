@@ -29,6 +29,8 @@ function Measures({ m, label }: { m: PlanMeasures; label: string }) {
   </dl>;
 }
 
+export const metadata = { title: "Improvement plans" };
+
 /** LE-011: improvement plans the principal approves, measured through the actions that deliver each goal. */
 export default async function ImprovementPlans({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

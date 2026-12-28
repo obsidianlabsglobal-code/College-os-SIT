@@ -13,6 +13,8 @@ import { SubjectChooser, ownFirst } from "../../experience/marks-kit";
 import { classStatuses, type ClassStatus } from "../../../lib/marks-chooser";
 import { SubjectSearch } from "../subject-search";
 
+export const metadata = { title: "Lab records" };
+
 // Lab records: teachers keep experiments and mark conduct, record and viva per lab batch; students see their own record.
 export default async function LabRecords({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

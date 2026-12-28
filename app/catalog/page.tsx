@@ -7,6 +7,8 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { courseDetailsAction, offeringSeatsAction } from "../actions/course-details";
 
+export const metadata = { title: "Course catalog" };
+
 export default async function Catalog({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

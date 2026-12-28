@@ -182,7 +182,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
 
   await signIn(page,"principal");
   await openOverview(page);
-  await expect(page.getByRole("heading",{ name:"Institution activity" })).toBeVisible();
+  await expect(page.getByRole("heading",{ name:"College activity" })).toBeVisible();
   await expect(page.getByText("Open service requests",{ exact:true })).toBeVisible();
 });
 
@@ -190,6 +190,9 @@ test("administrators configure academic records and manage delegated roles", asy
   const suffix = randomUUID().slice(0,8);
   await signIn(page,"admin");
   await openWorkflow(page,"College setup");
+  const setup = page.getByRole("list",{ name:"Parts of College setup" }), part = async (name: string) => { await openWorkflow(page,"College setup"); await setup.getByRole("link",{ name }).click(); };
+  await expect(setup.getByRole("link")).toHaveCount(6);
+  await setup.getByRole("link",{ name:"Subjects and terms" }).click();
   await page.getByLabel("Department name").fill(`Engineering ${suffix}`);
   await page.getByRole("button",{ name:"Add department" }).click();
   const department = page.getByRole("combobox",{ name:"Department", exact:true });
@@ -210,34 +213,43 @@ test("administrators configure academic records and manage delegated roles", asy
   await page.getByRole("combobox",{ name:"Course", exact:true }).selectOption({ label:`Course ${suffix}` });
   await page.getByRole("combobox",{ name:"Section", exact:true }).selectOption({ label:`Section ${suffix}` });
   await page.getByRole("combobox",{ name:"Term", exact:true }).selectOption({ label:`Term ${suffix}` });
-  await page.getByRole("button",{ name:"Add offering" }).click();
+  await page.getByRole("button",{ name:"Add subject to class" }).click();
 
-  const offering = page.getByRole("combobox",{ name:"Offering", exact:true });
+  // One class at a time: put a student in it, see the name, take the student out again.
   const label = `Course ${suffix} · Section ${suffix} · Term ${suffix}`;
-  const [rosterPerson, rolePerson] = await page.getByRole("combobox",{ name:"Person", exact:true }).all();
-  await offering.selectOption({ label });
-  await rosterPerson.selectOption({ label:"Asha Sen" });
-  await page.getByRole("combobox",{ name:"Roster role", exact:true }).selectOption("student");
-  await page.getByRole("button",{ name:"Add to roster" }).click();
-  const row = page.getByRole("listitem").filter({ hasText:label });
-  await expect(row.getByText("Asha Sen",{ exact:true })).toBeVisible();
-  await row.getByRole("button",{ name:"End access" }).click();
+  await part("Classes");
+  const add = page.getByRole("region",{ name:"Add a person to a class" });
+  await add.getByLabel("Class and subject").selectOption({ label });
+  await add.getByLabel("Person").selectOption({ label:"Asha Sen" });
+  await add.getByLabel("Joins as").selectOption("student");
+  await add.getByRole("button",{ name:"Add to class" }).click();
+  await expect(add.getByRole("status")).toHaveText("Saved.");
+  await page.getByRole("main").getByLabel("Class and subject").first().selectOption({ label });
+  await page.getByRole("button",{ name:"Show people" }).click();
+  await expect(page.getByRole("heading",{ name:label })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText:"Asha Sen" })).toBeVisible();
+  await page.getByText("Take a student out of this class").click();
+  await page.getByLabel("Student", { exact:true }).selectOption({ label:"Asha Sen" });
+  await page.getByRole("button",{ name:"End access" }).click();
   await page.getByRole("dialog",{name:"Review access change"}).getByRole("button",{name:"Confirm change"}).click();
-  await expect(row.getByText("Ended",{ exact:true })).toBeVisible();
+  await page.getByText("Taken out earlier (1)").click();
+  await expect(page.getByRole("listitem").filter({ hasText:"Asha Sen" }).getByText("Ended",{ exact:true })).toBeVisible();
 
+  await part("People and roles");
+  const rolePerson = page.getByRole("combobox",{ name:"Person", exact:true });
   await rolePerson.selectOption({ label:"Asha Sen" });
-  await page.getByRole("combobox",{ name:"Role", exact:true }).selectOption("hod");
-  await page.getByRole("combobox",{ name:"Department (HOD only)", exact:true }).selectOption({ label:`Engineering ${suffix}` });
+  await page.getByRole("combobox",{ name:"Role", exact:true }).first().selectOption("hod");
+  await page.getByRole("combobox",{ name:"Department (department head only)", exact:true }).selectOption({ label:`Engineering ${suffix}` });
   await page.getByRole("button",{ name:"Assign role" }).click();
   const review = page.getByRole("dialog",{name:"Review access change"});
   await expect(review).toContainText("Asha Sen");
   await review.getByRole("button",{name:"Cancel"}).click();
   await expect(rolePerson.locator("option:checked")).toHaveText("Asha Sen");
-  await expect(page.getByRole("listitem").filter({hasText:`hod · Engineering ${suffix}`})).toHaveCount(0);
+  const grant = page.getByRole("listitem").filter({ hasText:`Asha Sen · Department head · Engineering ${suffix}` });
+  await expect(grant).toHaveCount(0);
   await page.getByRole("button",{ name:"Assign role" }).click();
   await page.getByRole("dialog",{name:"Review access change"}).getByRole("button",{name:"Confirm change"}).click();
-  const grant = page.getByRole("listitem").filter({ hasText:`hod · Engineering ${suffix}` });
-  await expect(grant.getByText("Asha Sen",{ exact:true })).toBeVisible();
+  await expect(grant).toBeVisible();
   const adminUrl = page.url();
   await signOut(page);
   await signIn(page, "student");
@@ -249,8 +261,11 @@ test("administrators configure academic records and manage delegated roles", asy
   await signOut(page);
   await signIn(page, "admin");
   await page.goto(adminUrl);
-  await grant.getByRole("button",{ name:"End role" }).click();
+  await page.getByText("End one role").click();
+  await page.getByLabel("Person and role").selectOption({ label:`Asha Sen · Department head · Engineering ${suffix}` });
+  await page.getByRole("button",{ name:"End role" }).click();
   await page.getByRole("dialog",{name:"Review access change"}).getByRole("button",{name:"Confirm change"}).click();
+  await page.getByText(/^Roles that have ended/).click();
   await expect(grant.getByText("Ended",{ exact:true })).toBeVisible();
   await signOut(page);
   await signIn(page, "student");

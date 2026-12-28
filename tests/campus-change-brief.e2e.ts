@@ -77,7 +77,7 @@ test("Campus Change Brief offers only eligible rooms, confirms one move and show
       await expect(student).toHaveURL(/day=\d{4}-\d{2}-\d{2}&view=day.*#class-details$/);
       await expect(student.getByRole("heading",{name:"Verified room change"})).toBeVisible();
       await expect(student.getByRole("button",{name:"Copy room-change update"})).toHaveCount(0);
-      await expect(student.getByText(/Timetable revision 2.*Fictional maintenance change/)).toBeVisible();
+      await expect(student.getByText(/Timetable version 2.*Fictional maintenance change/)).toBeVisible();
       await student.reload();
       await expect(student.getByText(new RegExp("Moved from "+old+" to "+good))).toBeVisible();
       const outsider=await browser.newContext({baseURL:new URL(page.url()).origin});

@@ -11,6 +11,8 @@ import { localeDateFormat } from "../../../lib/locale-format";
 const fieldLabel: Record<string, string> = { usn: "USN", semester: "Semester", phone: "Phone" };
 const nameState: Record<string, string> = { requested: "Waiting for a decision", approved: "Approved", rejected: "Rejected" };
 
+export const metadata = { title: "Student records" };
+
 export default async function StudentRecords({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

@@ -2,8 +2,8 @@
 .pin .dot { fill: var(--apricot-strong); stroke: var(--surface); stroke-width: 3; }
 .unchecked .dot { fill: var(--surface); stroke: var(--apricot-strong); stroke-width: 3; stroke-dasharray: 4 3; }
 .pending .dot { fill: var(--volt, var(--sky-strong)); stroke: var(--ink); stroke-width: 3; }
-.num { fill: var(--ink); font-size: 11px; font-weight: 700; pointer-events: none; }
-.pin .num { fill: var(--on-accent); }
+.num { fill: var(--ink); font-size: var(--text-xs); font-weight: 700; pointer-events: none; }
+.pin .num { fill: var(--volt-ink); }
 .actions { display: grid; gap: var(--space-2); min-width: 0; }
 .actions button { min-height: 44px; }
 .found { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -11,3 +11,5 @@
 .warn { color: var(--danger); font-weight: 600; }
 
 .join { grid-column: 1 / -1; margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-card); display: grid; gap: 0.5rem; }
+/* The picture is 640 units wide and shrinks to about half on a phone, so the pins and their numbers are drawn twice as big there. */
+@media (max-width: 40rem) { .pin .dot, .unchecked .dot { r: 20px; } .pending .dot { r: 24px; } .num { font-size: var(--text-xl); } }

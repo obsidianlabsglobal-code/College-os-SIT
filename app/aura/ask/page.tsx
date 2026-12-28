@@ -9,6 +9,8 @@ import { localeDateFormat } from "../../../lib/locale-format";
 import { SourceDrawer } from "../../experience/services-charts";
 import { askQuestion } from "./actions";
 
+export const metadata = { title: "Ask AURA" };
+
 export default async function Ask({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

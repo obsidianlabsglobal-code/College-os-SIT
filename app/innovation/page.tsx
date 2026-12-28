@@ -9,6 +9,8 @@ import { EcosystemNetwork, ResultMini } from "../experience/campus3-charts";
 const decisionLabel: Record<string, string> = { retain: "Decision: keep the idea", revise: "Decision: revise the idea", stop: "Decision: stop the idea" };
 import { account, scope, workspaceQuery } from "../../lib/scope";
 
+export const metadata = { title: "Innovation lab" };
+
 export default async function Innovation({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

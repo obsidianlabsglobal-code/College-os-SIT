@@ -22,6 +22,8 @@ function SourceFields({ prior }: { prior?: ResourceEntry["versions"][number] }) 
   </>;
 }
 
+export const metadata = { title: "Resource use" };
+
 /** OP-017: resource use per building and month, with the source of every figure. The office records; the principal reads. */
 export default async function Sustainability({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

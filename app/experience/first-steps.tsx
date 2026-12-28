@@ -15,7 +15,7 @@ export async function FirstSteps({ current }: { current: Scope }) {
   if (!["faculty", "hod", "principal", "admin"].includes(current.role)) return null;
   if ((await Promise.all([hasPublishedNotice(current), firstStepsHidden(current)])).some(Boolean)) return null;
   const query = workspaceQuery(current);
-  const phone: Step = { title: "Turn on phone alerts", detail: "So approvals and replies reach you even when NEXUS is closed.", href: `/settings?${query}#phone-alerts`, action: "Phone alerts" };
+  const phone: Step = { title: "Turn on phone alerts", detail: "So approvals and replies reach you even when the app is closed.", href: `/settings?${query}#phone-alerts`, action: "Phone alerts" };
   const courses = current.role === "faculty" ? (await offerings(current)).length : 0;
   const steps: Step[] = current.role === "faculty" ? [
     { title: "Take attendance", detail: courses ? `You teach ${courses} ${courses === 1 ? "subject" : "subjects"} here. Tap Take attendance after any class you held.`

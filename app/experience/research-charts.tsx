@@ -73,17 +73,17 @@ export function ResearchNetwork({ people, title }: { people: readonly Collaborat
         ].filter(line => line.n > 0);
         return <g key={p.id}>{lines.map(line => {
           const ox = round(nx * 3 * line.side), oy = round(ny * 3 * line.side);
-          const lx = round(cx + (x - cx) * 0.55 + nx * 8 * line.side), ly = round(cy + (y - cy) * 0.55 + ny * 8 * line.side);
+          const lx = round(cx + (x - cx) * 0.55 + nx * 10 * line.side), ly = round(cy + (y - cy) * 0.55 + ny * 10 * line.side);
           return <g key={line.kind} data-kind={line.kind}>
             <line x1={cx + ox} y1={cy + oy} x2={x + ox} y2={y + oy} className={styles.link} style={{ strokeWidth: width(line.n) }}><title>{line.text}</title></line>
-            <circle cx={lx} cy={ly} r={7.5} className={styles.badge} />
+            <circle cx={lx} cy={ly} r={9} className={styles.badge} />
             <text x={lx} y={ly} className={styles.count}>{line.n}</text>
           </g>;
         })}</g>;
       })}
       {drawn.map((p, i) => {
         const { x, y } = place(i);
-        return <g key={p.id}><circle cx={x} cy={y} r={10} className={styles.person}><title>{`${i + 1}. ${p.name}: ${sharing(p)}`}</title></circle>
+        return <g key={p.id}><circle cx={x} cy={y} r={11} className={styles.person}><title>{`${i + 1}. ${p.name}: ${sharing(p)}`}</title></circle>
           <text x={x} y={y} className={styles.number}>{i + 1}</text></g>;
       })}
       <circle cx={cx} cy={cy} r={16} className={styles.you} />

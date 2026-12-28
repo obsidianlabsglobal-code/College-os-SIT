@@ -43,7 +43,7 @@ export function TrendLine({ points, target, title }: { points: readonly TrendPoi
           className={v < target ? styles.dotLow : styles.dot}><title>{`${shown[i].label}: ${fmt(v)} (${shown[i].present} of ${shown[i].recorded} marks present)`}</title></circle>)}
         {reached >= 0 && <g className={styles.milestone}>
           <line x1={x(reached)} x2={x(reached)} y1={y(values[reached])} y2={top + 2} />
-          <text x={x(reached) > right - 80 ? x(reached) - 8 : x(reached) + 8} y={top + 8} textAnchor={x(reached) > right - 80 ? "end" : "start"}>Reached {target}%</text>
+          <text x={x(reached) > right - 92 ? x(reached) - 8 : x(reached) + 8} y={top + 8} textAnchor={x(reached) > right - 92 ? "end" : "start"}>Reached {target}%</text>
         </g>}
       </svg>
       <ol className={styles.xLabels} style={{ "--n": shown.length } as CSSProperties}>{shown.map(p => <li key={p.key}>{p.label}</li>)}</ol>
@@ -405,13 +405,13 @@ export function RequestAgeing({ data, title }: { data: { open: { under_day: numb
  * minimum and half marks, so the lower-left corner holds the students who need help on both. */
 export function AttendanceMarksScatter({ points, minimum, title }: { points: readonly { student: string; name: string; attendance: number; marks: number }[]; minimum: number; title: string }) {
   if (!points.length) return <Empty title={title} text="Shows once internal marks are published for students who also have attendance." />;
-  const W = 320, H = 200, L = 30, B = 24, T = 8, R = 8;
+  const W = 320, H = 200, L = 30, B = 26, T = 8, R = 8;
   const x = (v: number) => L + (W - L - R) * v / 100, y = (v: number) => T + (H - T - B) * (1 - v / 100);
   const both = points.filter(p => p.attendance < minimum && p.marks < 50).length;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${points.length} students; ${both} below ${minimum}% attendance and below half marks`}>
-      {[0, 50, 100].map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={styles.grid} /><text x={L - 4} y={y(v) + 3} textAnchor="end" className={styles.axis}>{v}</text></g>)}
+      {[0, 50, 100].map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={styles.grid} /><text x={L - 4} y={y(v) + 4} textAnchor="end" className={styles.axis}>{v}</text></g>)}
       <rect x={L} y={y(50)} width={x(minimum) - L} height={y(0) - y(50)} className={styles.zone} />
       <line x1={x(minimum)} x2={x(minimum)} y1={T} y2={y(0)} className={styles.target} />
       <line x1={L} x2={W - R} y1={y(50)} y2={y(50)} className={styles.target} />
@@ -447,11 +447,11 @@ export function Radar({ axes, title }: { axes: readonly { label: string; value: 
   const poly = (v: (i: number) => number) => axes.map((_, i) => pt(i, v(i)).map(z => z.toFixed(1)).join(",")).join(" ");
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
-    <svg viewBox="0 0 220 220" className={styles.radar} role="img" aria-label={`${title}: ${axes.map(a => `${a.label} ${a.value}%`).join(", ")}`}>
+    <svg viewBox="-62 0 344 220" className={styles.radar} role="img" aria-label={`${title}: ${axes.map(a => `${a.label} ${a.value}%`).join(", ")}`}>
       {[50, 100].map(r => <polygon key={r} points={poly(() => r)} className={styles.radarRing} />)}
       {axes.map((a, i) => { const [x, y] = pt(i, 100), [lx, ly] = pt(i, 118);
         return <g key={a.label}><line x1={C} y1={C} x2={x} y2={y} className={styles.radarRing} />
-          <text x={lx} y={ly} textAnchor={Math.abs(lx - C) < 8 ? "middle" : lx > C ? "start" : "end"} dominantBaseline="middle" className={styles.radarLabel}>{a.label.length > 14 ? `${a.label.slice(0, 13)}…` : a.label}</text></g>; })}
+          <text x={lx} y={ly} textAnchor={Math.abs(lx - C) < 8 ? "middle" : lx > C ? "start" : "end"} dominantBaseline="middle" className={styles.radarLabel}>{a.label.length > 12 ? `${a.label.slice(0, 11)}…` : a.label}</text></g>; })}
       <polygon points={poly(i => axes[i].value)} className={styles.radarArea} />
       {axes.map((a, i) => { const [x, y] = pt(i, a.value); return <circle key={a.label} cx={x} cy={y} r={3} className={styles.radarDot}><title>{`${a.label}: ${a.value}%`}</title></circle>; })}
     </svg>
@@ -511,7 +511,7 @@ export function RequestFlow({ counts, title }: { counts: { submitted: number; in
     const r = { p, l0: yL, l1: yL + hl, r0: yR, r1: yR + h }; yL += hl; yR += h + gap; return r; });
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
-    <svg viewBox={`0 0 320 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${total} received; ${parts.map(p => `${p[1]} ${p[0].toLowerCase()}`).join(", ")}`}>
+    <svg viewBox={`0 0 350 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${total} received; ${parts.map(p => `${p[1]} ${p[0].toLowerCase()}`).join(", ")}`}>
       <rect x={0} y={0} width={10} height={H} rx={3} className={styles.flowSource} />
       {ribbons.map(r => <g key={r.p[0]} className={styles.flow} data-family={r.p[2]}>
         <path d={`M10 ${r.l0} C120 ${r.l0} 120 ${r.r0} 200 ${r.r0} L200 ${r.r1} C120 ${r.r1} 120 ${r.l1} 10 ${r.l1} Z`} />
@@ -638,6 +638,7 @@ export function Waterfall({ total, steps, title, money }: { total: number; steps
 
 /** Bible p18 impact network: who waits on whom. A line from the office that sent requests to the office they wait on,
  * thicker for more records; the number on the right is how many are still waiting. */
+const cut = (text: string, most: number) => text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text;
 export function WaitNetwork({ links, title }: { links: readonly { from: string; to: string; records: number; waiting: number; what: string }[]; title: string }) {
   if (!links.length) return null;
   const left = [...new Set(links.map(l => l.from))], right = [...new Set(links.map(l => l.to))];
@@ -645,13 +646,13 @@ export function WaitNetwork({ links, title }: { links: readonly { from: string; 
   const most = Math.max(1, ...links.map(l => l.records));
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
-    <svg viewBox={`0 0 380 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${links.map(l => `${l.what}, ${l.from} waits on ${l.to}: ${l.records} ${l.records === 1 ? "record" : "records"}, ${l.waiting} still waiting`).join("; ")}`}>
+    <svg viewBox={`-20 0 420 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${links.map(l => `${l.what}, ${l.from} waits on ${l.to}: ${l.records} ${l.records === 1 ? "record" : "records"}, ${l.waiting} still waiting`).join("; ")}`}>
       {links.map(l => { const a = y(left, l.from), b = y(right, l.to);
         return <path key={`${l.what}|${l.from}|${l.to}`} d={`M130 ${a} C190 ${a} 190 ${b} 250 ${b}`} className={styles.waitLink} data-waiting={l.waiting ? "" : undefined}
           style={{ strokeWidth: 2 + 8 * l.records / most }}><title>{`${l.what}: ${l.from} → ${l.to}, ${l.records} ${l.records === 1 ? "record" : "records"}, ${l.waiting} still waiting`}</title></path>; })}
-      {left.map(n => <text key={n} x={124} y={y(left, n)} textAnchor="end" dominantBaseline="middle" className={styles.axis}>{n}</text>)}
+      {left.map(n => <text key={n} x={124} y={y(left, n)} textAnchor="end" dominantBaseline="middle" className={styles.name}>{cut(n, 22)}</text>)}
       {right.map(n => { const waiting = links.filter(l => l.to === n).reduce((s, l) => s + l.waiting, 0);
-        return <text key={n} x={256} y={y(right, n)} dominantBaseline="middle" className={styles.axis}>{n}{waiting ? ` · ${waiting} waiting` : ""}</text>; })}
+        return <text key={n} x={256} y={y(right, n)} dominantBaseline="middle" className={styles.name}>{cut(n, waiting ? 11 : 22)}{waiting ? ` · ${waiting} waiting` : ""}</text>; })}
     </svg>
     <p className={styles.note}>Left: who sent the requests. Right: who they wait on. A thicker line means more records; amber lines still have requests waiting.</p>
   </figure>;

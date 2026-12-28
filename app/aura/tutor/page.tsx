@@ -40,6 +40,8 @@ function ModelNote({ text }: { text: string | null }) {
   return text ? <p><span className="tag tag-attention">No AI model approved</span> <span className="meta">{text}</span></p> : null;
 }
 
+export const metadata = { title: "Course tutor" };
+
 // PL-001..003: ask about course materials, read teachers' concept explanations, and work through guided questions.
 export default async function CourseTutor({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

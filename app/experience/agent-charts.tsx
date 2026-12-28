@@ -121,7 +121,7 @@ function Graph({ title, start, finals, edges }: { title: string; start: string |
   const label = (name: string) => name.length > 18 ? `${name.slice(0, 17)}…` : name;
   const words = edges.map(edge => `${edge.from} to ${edge.to}`).join("; ");
   return <Figure title={title} note={`${names.length} states and ${edges.length} moves. Moves that go back are drawn below the states.`}>
-    <svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}. Moves: ${words}.`}>
+    <div className={styles.scroll}><svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} style={{ minInlineSize: `${width}px` }} role="img" aria-label={`${title}. Moves: ${words}.`}>
       <defs><marker id="agent-graph-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path d="M0 0L8 4L0 8z" className={styles.arrowHead} /></marker></defs>
       {edges.map((edge, index) => {
@@ -134,7 +134,7 @@ function Graph({ title, start, finals, edges }: { title: string; start: string |
       {names.map(name => { const p = pos(name);
         return <g key={name} className={styles.node} data-kind={name === start ? "start" : finals.includes(name) ? "final" : undefined}>
           <rect x={p.x} y={p.y} width={W} height={H} rx="10" /><text x={p.x + W / 2} y={p.y + H / 2 + 4} textAnchor="middle">{label(name)}</text></g>; })}
-    </svg>
+    </svg></div>
     <p className={styles.key}><span data-tone="start">First state</span><span data-tone="final">Final state</span></p>
   </Figure>;
 }
@@ -157,7 +157,7 @@ function Network({ title, hubLabel, nodes }: { title: string; hubLabel: string; 
   const cut = (text: string, size: number) => text.length > size ? `${text.slice(0, size - 1)}…` : text;
   const groups = [...new Set(left.map(node => node.group))];
   return <Figure title={title} note={`${left.length} on the left, linked to ${hubs.length} ${hubLabel.toLowerCase()} on the right.`}>
-    <svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} role="img"
+    <div className={styles.scroll}><svg className={styles.svg} viewBox={`0 0 ${width} ${height}`} style={{ minInlineSize: `${width}px` }} role="img"
       aria-label={`${title}. ${left.map(node => `${node.label}: ${node.links.join(", ")}`).join("; ")}.`}>
       {left.flatMap((node, index) => node.links.filter(link => hubs.includes(link)).map(link =>
         <path key={`${index}-${link}`} className={styles.link} d={`M196 ${ly(index)}C280 ${ly(index)} 280 ${ry(hubs.indexOf(link))} 364 ${ry(hubs.indexOf(link))}`} />))}
@@ -165,7 +165,7 @@ function Network({ title, hubLabel, nodes }: { title: string; hubLabel: string; 
         <circle cx="196" cy={ly(index)} r="5" /><text x="186" y={ly(index) + 4} textAnchor="end">{cut(node.label, 26)}</text></g>)}
       {hubs.map((hub, index) => <g key={hub} className={styles.netHub}>
         <circle cx="364" cy={ry(index)} r="6" /><text x="376" y={ry(index) + 4}>{cut(hub, 26)}</text></g>)}
-    </svg>
+    </svg></div>
     <p className={styles.key}>{groups.map((group, index) => <span key={group} data-group={index % 3}>{group}</span>)}<span data-tone="hub">{hubLabel}</span></p>
   </Figure>;
 }

@@ -25,6 +25,8 @@ function Form({actor,operation,label,fields={},children}:{
   </ActionForm>;
 }
 
+export const metadata = { title: "Event booking" };
+
 export default async function BookingPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const [settings,user] = await Promise.all([searchParams,account()]);
   const actor = await scope(settings.institution,settings.role);

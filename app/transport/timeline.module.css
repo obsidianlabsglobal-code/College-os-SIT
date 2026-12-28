@@ -16,29 +16,29 @@
 [data-state="offline"] .marker { fill: var(--tertiary); color: var(--surface); }
 .marker path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mapTitle,.mapCaption,.bell { position: absolute; z-index: 1; margin: 0; border: 1px solid var(--glass-stroke); border-radius: var(--radius-pill); background: var(--glass-fill); color: var(--ink); box-shadow: var(--elevation-panel); backdrop-filter: blur(24px) saturate(180%); }
-.mapTitle { inset-block-start: var(--space-4); inset-inline-start: var(--space-4); min-height: 44px; max-width: calc(100% - 88px); display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-4); font-size: 14px; line-height: 20px; font-weight: 600; }
+.mapTitle { inset-block-start: var(--space-4); inset-inline-start: var(--space-4); min-height: 44px; max-width: calc(100% - 88px); display: flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-4); font-size: var(--text-base); line-height: 20px; font-weight: 600; }
 .mapTitle span { color: var(--accent-text); }
 .bell { inset-block-start: var(--space-4); inset-inline-end: var(--space-4); width: 48px; height: 48px; display: grid; place-items: center; }
 .noticeDot { position: absolute; inset: 8px 9px auto auto; width: 9px; height: 9px; border-radius: 50%; background: var(--danger-solid); border: 1px solid var(--surface); }
-.mapCaption { inset-inline-end: var(--space-4); inset-block-end: 30px; padding: var(--space-1) var(--space-2); color: var(--muted); font-size: 12px; }
+.mapCaption { inset-inline-end: var(--space-4); inset-block-end: 30px; padding: var(--space-1) var(--space-2); color: var(--muted); font-size: var(--text-xs); }
 .sheet { position: relative; z-index: 2; display: grid; align-content: start; min-width: 0; gap: var(--space-3); margin-block-start: -24px; padding: var(--space-2) 20px var(--space-5); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface); box-shadow: var(--elevation-overlay); font-variant-numeric: tabular-nums; }
 .sheet p, .sheet h3 { margin: 0; }
 .handle { justify-self: center; width: 36px; height: 5px; background: var(--border-strong); border-radius: var(--radius-pill); }
 .hero,.stopHeading,.viewControls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hero .muted:last-child { margin-inline-start: auto; }
-.badge,.pickup { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: 14px; line-height: 20px; font-weight: 600; background: var(--sunken); color: var(--ink); }
+.badge,.pickup { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-sm); line-height: 20px; font-weight: 600; background: var(--sunken); color: var(--ink); }
 .badge > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .badge[data-state="on-time"] { background: var(--sage); color: var(--success); }
 .badge[data-state="delayed"], .incident[data-state="delayed"] { background: var(--peach); color: var(--warning); }
 .badge[data-state="breakdown"], .incident[data-state="breakdown"] { background: var(--rose); color: var(--danger); }
 .eta { display: grid; gap: var(--space-1); }
 .eta > p:last-child { color: var(--muted); }
-.etaValue { color: var(--ink); font-size: 44px; line-height: 48px; letter-spacing: -.02em; font-weight: 600; }
-.etaValue span { font-size: 24px; color: var(--muted); }
-.etaTitle { color: var(--ink); font-size: 28px; line-height: 34px; letter-spacing: -.015em; font-weight: 600; }
+.etaValue { color: var(--ink); font-size: var(--text-hero); line-height: 48px; letter-spacing: -.02em; font-weight: 600; }
+.etaValue span { font-size: var(--text-xl); color: var(--muted); }
+.etaTitle { color: var(--ink); font-size: var(--text-title); line-height: 34px; letter-spacing: -.015em; font-weight: 600; }
 .incident { display: flex; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-panel); }
 .incident > span { flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-weight: 700; }
-.incident p,.muted { color: var(--muted); font-size: 14px; line-height: 20px; }
+.incident p,.muted { color: var(--muted); font-size: var(--text-base); line-height: 20px; }
 .incident p:lang(kn) { font-family: var(--font-kannada); line-height: 1.6; }
 .stops { display: grid; list-style: none; padding: 0; margin: 0; }
 .stops li { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: var(--space-3); min-height: 56px; overflow-wrap: anywhere; }
@@ -52,7 +52,7 @@
 .stops li[data-pickup="true"] .rail > span { width: 18px; height: 18px; border: 4px solid var(--accent); }
 .stopContent { align-self: center; padding-block: var(--space-1); }
 .pickup { background: var(--lilac); color: var(--accent-text); min-height: 24px; }
-.delay { color: var(--warning); font-size: 14px; }
+.delay { color: var(--warning); font-size: var(--text-base); }
 .sheetAction { display: grid; place-items: center; min-height: 48px; border-radius: var(--radius-control); border: 1px solid var(--control-border); color: var(--ink); font-weight: 600; text-decoration: none; }
 @media (max-width: 699px) { .workspace { margin-inline: calc(-1 * clamp(.875rem,3vw,2.5rem)); } }
 @media (min-width: 1000px) {
@@ -62,14 +62,14 @@
   .mapCaption { inset-block-end: var(--space-3); }
 }
 .stops li[data-bus="true"]:not([data-pickup="true"]) .rail > span { width: 28px; height: 28px; display: grid; place-items: center; color: var(--on-accent); }
-.boardHint { text-align: center; color: var(--muted); font-size: 14px; }
+.boardHint { text-align: center; color: var(--muted); font-size: var(--text-sm); }
 
 /* Living Geometry, full pass: My Bus. High-contrast route line and markers, the ETA as the largest figure, status words with a mark. The route draws once and the pickup stop pulses once. */
 .routeLine { stroke: var(--chart-1); }
 .mapStop { stroke: var(--chart-1); }
 [data-state="breakdown"] .routeLine, [data-state="offline"] .routeLine, [data-state="schedule"] .routeLine,
 [data-state="breakdown"] .mapStop, [data-state="offline"] .mapStop, [data-state="schedule"] .mapStop { stroke: var(--tertiary); }
-.etaValue { font-size: 48px; line-height: 52px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.etaValue { font-size: var(--text-hero); line-height: 52px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
 .eta strong { display: inline-block; padding: .0625rem .5rem; border-radius: var(--radius-pill); background: var(--lilac); color: var(--accent-text); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .eta[data-state="delayed"] strong { background: var(--peach); color: var(--warning); }
 .eta[data-state="breakdown"] strong { background: var(--rose); color: var(--danger); }
@@ -90,18 +90,18 @@
 .routeLine, .mapStop { stroke: var(--ink); }
 .routeCasing { stroke: var(--canvas); }
 .marker { fill: var(--volt); color: var(--volt-ink); }
-.mapTitle { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); font: 600 .8125rem/1.2 var(--font-mono); letter-spacing: .02em; box-shadow: none; }
+.mapTitle { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); font: 600 var(--text-sm)/1.2 var(--font-mono); letter-spacing: .02em; box-shadow: none; }
 .mapTitle span { color: var(--volt); }
 .bell { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); box-shadow: none; }
 .sheet { background: var(--surface); }
-.badge, .pickup { font: 600 .6875rem/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.badge, .pickup { font: 600 var(--text-xs)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
 .badge[data-state="on-time"] { background: var(--volt); color: var(--volt-ink); }
 .pickup { background: var(--volt); color: var(--volt-ink); }
-.etaValue { font: 700 clamp(3.5rem, 12vw, 5rem)/.95 var(--font-display); letter-spacing: -.05em; color: var(--ink); }
-.etaValue span { font: 400 italic .5em/1 var(--font-serif); letter-spacing: 0; color: var(--muted); }
-.etaTitle { font: 700 clamp(1.75rem, 5vw, 2.25rem)/1.05 var(--font-display); letter-spacing: -.035em; }
+.etaValue { font: 700 var(--text-hero)/.95 var(--font-display); letter-spacing: -.05em; color: var(--ink); }
+.etaValue span { font: 400 italic var(--text-xl)/1 var(--font-serif); letter-spacing: 0; color: var(--muted); }
+.etaTitle { font: 700 var(--text-title)/1.05 var(--font-display); letter-spacing: -.035em; }
 .eta strong { background: var(--volt); color: var(--volt-ink); font-family: var(--font-mono); }
-.sheet h3 { font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.sheet h3 { font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rail::before, .rail::after { background: var(--border-strong); }
 .rail > span { border-radius: 0; clip-path: var(--nx-hex-shape); border: 0; background: var(--border-strong); width: 12px; height: 13px; }
 .stops li[data-passed="true"] .rail > span { background: var(--ink); opacity: .35; width: 10px; height: 11px; }
@@ -115,5 +115,5 @@
   @keyframes stop-pulse { from { filter: drop-shadow(0 0 0 var(--volt)); } to { filter: drop-shadow(0 0 8px transparent); } }
 }
 .sheet :global(.tag) { display: block; height: auto; padding: .625rem .875rem; border: 0; border-radius: 14px; background: var(--volt-tint); color: var(--ink);
-  font: 500 .875rem/1.4 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
+  font: 500 var(--text-base)/1.4 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
 .sheet :global(.tag)::before { display: none; }

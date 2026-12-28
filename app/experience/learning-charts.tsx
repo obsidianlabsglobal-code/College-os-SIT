@@ -220,7 +220,7 @@ export type Trajectory = { id: string; label: string; href: string; before: numb
 export function RecoveryTrajectory({ items, line, title }: { items: readonly Trajectory[]; line: number; title: string }) {
   const shown = items.filter(t => t.practice !== null || t.after !== null);
   if (!shown.length) return null;
-  const W = 160, H = 72, top = 8, bottom = 60, xs = [16, 80, 144];
+  const W = 200, H = 80, top = 8, bottom = 60, xs = [24, 100, 178];
   const y = (v: number) => bottom - (bottom - top) * Math.min(100, Math.max(0, v)) / 100;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>

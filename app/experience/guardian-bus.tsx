@@ -62,7 +62,7 @@ export function GuardianBusMapCard({ map, student, refreshHref }: { map: Guardia
           <circle r="17" stroke="var(--surface)" strokeWidth="3" />
           <path d="M-8 4V-5q0-3 3-3H5q3 0 3 3v9zM-8 0H8M-5 4v3m10-3v3" />
         </g>}
-        {bus && pulse && (() => { const w = Math.round(pulse.label.length * 5.2 + 14), x = Math.min(316 - w, Math.max(4, bus[0] - w / 2)), y = bus[1] > 196 ? bus[1] - 46 : bus[1] + 24;
+        {bus && pulse && (() => { const w = Math.round(pulse.label.length * 6.8 + 14), x = Math.min(316 - w, Math.max(4, bus[0] - w / 2)), y = bus[1] > 196 ? bus[1] - 46 : bus[1] + 24;
           return <g aria-hidden="true"><rect className={pulseStyles.label} x={x} y={y} width={w} height={16} rx={8} />
             <text className={pulseStyles.labelText} x={x + w / 2} y={y + 8} textAnchor="middle" dy="0.35em">{pulse.label}</text></g>; })()}
       </svg>

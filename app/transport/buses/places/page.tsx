@@ -10,6 +10,8 @@ import { Chrome } from "../../../chrome";
 import { StopPins } from "../../../experience/stop-pins";
 import { PageHeader } from "../../../page-header";
 
+export const metadata = { title: "Stop places" };
+
 /** Stop places of the bus-list routes: stops with no place yet, and places a driver's or rider's phone saved, for the
  * office (admin or transport) to place, check and confirm. */
 export default async function StopPlaces({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

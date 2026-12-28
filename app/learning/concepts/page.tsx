@@ -10,6 +10,8 @@ import { ConceptGraph } from "../../experience/learning-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
+export const metadata = { title: "Concept map" };
+
 // PL-009: the student's own concept map, as an outline (primary) and a simple picture.
 export default async function ConceptMapPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

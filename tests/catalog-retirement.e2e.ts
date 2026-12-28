@@ -19,7 +19,7 @@ test("the office retires an unused course and restores it, on a laptop and a pho
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     for (const [width, height] of [[1366, 768], [390, 844]]) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/admin?institution=${f.institution}&role=admin`);
+      await page.goto(`/admin?institution=${f.institution}&role=admin&view=subjects`);
       const panel = page.getByRole("region", { name: "Retire or restore a course or section" });
       if (width === 1366) {
         const retire = panel.locator("form").filter({ has: page.getByRole("button", { name: "Retire", exact: true }) });
@@ -30,7 +30,7 @@ test("the office retires an unused course and restores it, on a laptop and a pho
         await page.reload();
       }
       await expect(panel.getByText(`Course · Old Drives ${tag} · Retired · Replaced in the new scheme · Mira Bose`)).toBeVisible();
-      await expect(page.getByRole("region", { name: "Catalog name corrections" }).locator("option", { hasText: `Old Drives ${tag}` })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Correct a name" }).locator("option", { hasText: `Old Drives ${tag}` })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await panel.screenshot({ path: info.outputPath(`catalog-retirement-${width}.png`) });
     }

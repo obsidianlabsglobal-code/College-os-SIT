@@ -22,6 +22,8 @@ const meetingState: Record<string, string> = { requested: "Waiting for you", acc
 const categoryLabel: Record<RequestCategory, string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
   library: "Library", transport: "Transport", other: "Something else" };
 
+export const metadata = { title: "Guardian access" };
+
 export default async function Guardians({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
   const current = await scope(selection.institution, selection.role);

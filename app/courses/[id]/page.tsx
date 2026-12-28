@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { z } from "zod";
 import { assignments, offerings, studentAssignmentSummaries } from "../../../lib/assignments";
 import { workflow } from "../../actions/workflow";
@@ -33,15 +34,24 @@ import { prerequisiteLadders } from "../../../lib/learning-visuals";
 import { courseOutcomeMap } from "../../../lib/campus-extra";
 import { TopicMap } from "../../experience/campus-extra-charts";
 
+// cache(): the title and the page share one read of the course, with the same access check.
+const open = cache(async (id: string, institution?: string, role?: string) => {
+  if (!z.uuid().safeParse(id).success) notFound();
+  const actor = await scope(institution, role), [course] = await offerings(actor, id);
+  return course ? { actor, course } : notFound();
+});
+type Address = { params: Promise<{id: string}>; searchParams: Promise<{institution?: string; role?: string}> };
+export async function generateMetadata({ params, searchParams }: Address) {
+  const [{ id }, { institution, role }] = await Promise.all([params, searchParams]);
+  return { title: (await open(id, institution, role).catch(() => null))?.course.course ?? "Course" };
+}
+
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
   searchParams: Promise<{institution?: string; role?: string}>;
 }) {
   const [{id}, selection, user] = await Promise.all([params, searchParams, account()]);
-  if (!z.uuid().safeParse(id).success) notFound();
-  const actor = await scope(selection.institution, selection.role);
-  const [course] = await offerings(actor, id);
-  if (!course) notFound();
+  const { actor, course } = await open(id, selection.institution, selection.role);
   const [work, progress, materials, plan, sessions, mine] = await Promise.all([
     assignments(actor, undefined, id),
     actor.role === "faculty" ? assignmentProgress(actor, { offering: id, limit: 200 }) : null,

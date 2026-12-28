@@ -41,6 +41,8 @@ const venueLabel: Record<string, string> = { field: "Playing field", court: "Spo
 const stateLabel: Record<string, string> = { requested: "Trial requested", selected: "Selected", declined: "Not selected" };
 const travelLabel: Record<string, string> = { requested: "Waiting for the office", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
 
+export const metadata = { title: "Sports" };
+
 export default async function Sports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

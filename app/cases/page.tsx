@@ -31,6 +31,8 @@ const about: Record<CaseKind, string> = {
   safety: "Injuries, hazards and near misses on campus, reported to the office. The principal can read them; reports nobody has taken up within the response window are flagged. In an emergency, call for help first.",
 };
 
+export const metadata = { title: "Cases and requests" };
+
 export default async function Cases({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

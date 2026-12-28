@@ -418,7 +418,7 @@ export const accountLifecycle = defineAgent({
       cases: office.filter(k => k.assigned_to === account && open(k.state)).length });
     const owed = (w: { requests: number; cases: number }) => w.requests + w.cases > 0;
     const workText = (w: { requests: number; cases: number }) => (owed(w) ? `${plural(w.requests, "open request")} and ${plural(w.cases, "open office case")} to reassign` : "no open work assigned");
-    const setup = `/admin?${query}#admin-access`;
+    const setup = `/admin?${query}&view=access#schedule-end-title`;
     const pending = ends.filter(e => !e.done);
     const soon = pending.filter(e => e.ends_on <= horizon), later = pending.filter(e => e.ends_on > horizon);
     const ended = ends.filter(e => e.done).map(e => ({ e, w: work(e.account_id) }));

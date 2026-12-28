@@ -13,6 +13,8 @@ import styles from "../../experience/route-setup.module.css";
 
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+export const metadata = { title: "Get buses running" };
+
 /** "Get buses running": the transport office's setup checklist, each step with its real count and the form that does it. */
 export default async function TransportSetup({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [p, user] = await Promise.all([searchParams, account()]);

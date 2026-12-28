@@ -8,6 +8,8 @@ import { viewerLocale } from "../../lib/locale-format";
 import { documentAccept, documentHint } from "../../lib/files";
 import { fileKind, fileSize, materialTargets, studyMaterials, type StudyMaterial } from "../../lib/study-materials";
 
+export const metadata = { title: "Study materials" };
+
 // Study materials (10 Dec): one place where any teacher, HOD, the principal or the office shares files with a class's subject,
 // and where students find and download every file for their subjects.
 export default async function StudyMaterials({ searchParams }: {

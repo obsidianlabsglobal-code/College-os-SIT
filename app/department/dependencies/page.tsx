@@ -29,6 +29,8 @@ function Links({ rows, label, empty }: { rows: DependencyLink[]; label: string; 
   </table></div>;
 }
 
+export const metadata = { title: "Department dependencies" };
+
 export default async function DepartmentDependencies({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

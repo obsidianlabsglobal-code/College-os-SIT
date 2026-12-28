@@ -18,7 +18,7 @@ const mainStep = (text: string): TourStep => ({ title: "What to do now", text, t
 const needsStep = (text: string): TourStep => ({ title: "What needs you", text, target: "[aria-labelledby='home-needs']" });
 const restStep: TourStep = { title: "Everything else", text: "Every other page is here, in a few groups. Or press Ask or search at the top and say what you want.", target: ".more-trigger, .nx-nav-group" };
 const noticesStep: TourStep = { title: "Notices", text: "College news and messages from your teachers and the office.", menu: "/notices" };
-const overviewStep: TourStep = { title: "Full overview", text: "Charts, reports and long lists for your role, all on one page.", menu: "/overview" };
+const overviewStep: TourStep = { title: "Full overview", text: "Charts, reports and long lists for your role, in parts you open one at a time.", menu: "/overview" };
 
 /** Each step points at a real part of the role's Today page or menu; the text still reads on its own. */
 export const tours: Record<Role, TourStep[]> = {
@@ -114,7 +114,7 @@ export const help: Record<Role, HelpSection[]> = {
   ],
   faculty: [
     { title: "Take attendance", steps: ["Tap Take attendance and choose the class if you are asked.", "Everyone starts as present. Tap who is absent, or type their roll numbers.", "Choose Review, check the numbers and names, then save.", "To fix a mistake, open the same class and choose Correct a mark, or change it in Correct recorded attendance."] },
-    { title: "Make and publish an assignment", steps: ["Open Full overview in the menu and fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
+    { title: "Make and publish an assignment", steps: ["Open Full overview in the menu, then Work to check, and your assignments. Fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
     { title: "Mark work and publish feedback", steps: ["Open Check work in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
     { title: "See your timetable", steps: ["Open Timetable in the menu.", "Switch between Day view and Week view.", "Open a class to see its room and students."] },
     { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Tick the students who belong in your section.", "Choose Approve selected or Reject selected."] },
@@ -124,10 +124,10 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Check your department", steps: ["Open Today. The card at the top is the first thing to decide.", "Open Full overview in the menu for the counts: teachers, classes, work to mark and classes without attendance."] },
     { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Check each name and USN against the class list.", "Approve the right ones, or reject with a reason."] },
     { title: "Decide attendance exceptions", steps: ["Open Attendance exceptions in the menu.", "Read each request and record your decision."] },
-    { title: "Approve course plans", steps: ["Open Full overview in the menu and go to Course plans and delivery.", "Open a plan waiting for you and record your decision.", "The table shows how much of each plan is taught."] },
+    { title: "Approve course plans", steps: ["Open Full overview in the menu, then Course plans.", "Open a plan waiting for you and record your decision.", "The table shows how much of each plan is taught."] },
     { title: "Choose who teaches what", steps: ["Open Class subjects in the menu and pick a class.", "Tick the teachers on each subject and choose Save teachers.", "Teachers from other classes are listed after the class's own."] },
     { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
-    { title: "Watch sections", steps: ["Open Full overview in the menu and go to Sections and attendance.", "Sections below their target have a tag."] },
+    { title: "Watch sections", steps: ["Open Full overview in the menu, then Classes and class lists.", "Sections below their target have a tag."] },
   ],
   admin: [
     { title: "Handle requests", steps: ["Open Service requests in the menu, or tap the requests on Today.", "Open a request and choose Start review.", "Choose Record outcome when it is done."] },
@@ -139,8 +139,8 @@ export const help: Record<Role, HelpSection[]> = {
   ],
   principal: [
     { title: "See the college at a glance", steps: ["Open Today for what waits for you, and Full overview in the menu for key counts."] },
-    { title: "Follow escalated requests", steps: ["Open Full overview in the menu and read Escalated requests and decisions.", "The office still makes each decision. You can follow its progress."] },
-    { title: "Compare departments", steps: ["Open Full overview in the menu and go to Departments compared.", "Pick a start and end date to see each department."] },
+    { title: "Follow escalated requests", steps: ["Open Full overview in the menu, then Requests that waited too long.", "The office still makes each decision. You can follow its progress."] },
+    { title: "Compare departments", steps: ["Open Full overview in the menu, then Departments and classes.", "Pick a start and end date to see each department."] },
     { title: "Reports and planning", steps: ["Open Cohort indicators for progress by year.", "Open Decision simulation to try a change before you decide."] },
   ],
   transport: [

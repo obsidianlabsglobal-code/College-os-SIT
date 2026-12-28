@@ -42,7 +42,7 @@ test("a student grievance is assigned, resolved by its owner, and the student se
     await record.getByRole("button", { name: "Record outcome" }).click();
     await expect(record).toContainText("Outcome: Library hours restored");
     await expect(page.getByRole("region", { name: "Weekly operations digest" })).toHaveCount(0);
-    await page.goto(`/overview?institution=${f.institution}&role=admin`);
+    await page.goto(`/overview?institution=${f.institution}&role=admin&all=1`);
     await expect(page.getByRole("region", { name: "Weekly operations digest" })).toBeVisible();
 
     await signIn(page, "student");

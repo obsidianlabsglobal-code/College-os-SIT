@@ -11,6 +11,8 @@ import styles from "../../mentoring/care.module.css";
 
 const stateLabels = { open: "Received", in_review: "Being looked into", closed: "Closed" } as const;
 
+export const metadata = { title: "Anti-ragging" };
+
 export default async function AntiRagging({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

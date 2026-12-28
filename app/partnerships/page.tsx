@@ -9,6 +9,8 @@ import { agreements, partnershipChoices, type Agreement } from "../../lib/partne
 
 const stateLabel: Record<string, string> = { proposed: "Awaiting the principal", approved: "Approved", returned: "Returned" };
 
+export const metadata = { title: "Industry partnerships" };
+
 /** LE-013: industry agreements and who is responsible for what, by when. */
 export default async function Partnerships({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

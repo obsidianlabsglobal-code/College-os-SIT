@@ -1,6 +1,7 @@
+import { Framed, PageFrame } from "../skeleton";
 import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import Link from "next/link";
 import { CLOSED_REQUESTS_SHOWN, desks, requestCategories, requestPage, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
@@ -28,10 +29,19 @@ const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enro
   library: "Library", transport: "Transport", other: "Something else" };
 const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
 
+export const metadata = { title: "Service requests" };
+
 export default async function Requests({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin" && current.role !== "student") notFound();
+  return <Chrome user={user} current={current} section="/requests">
+    <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
+    <Framed fallback={<PageFrame label="Loading requests" shape={current.role === "student" ? "columns" : "list"} />}><Shown selection={selection} current={current} /></Framed>
+  </Chrome>;
+}
+
+async function Shown({ selection, current }: { selection: Record<string, string | undefined>; current: Scope }) {
   const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
   // PR-026: every open request and the newest closed ones; "Show older" adds more closed ones each time.
   const show = Math.min(3000, Math.max(CLOSED_REQUESTS_SHOWN, Math.trunc(Number(selection.show)) || CLOSED_REQUESTS_SHOWN));
@@ -87,14 +97,13 @@ export default async function Requests({ searchParams }: { searchParams: Promise
           </ActionForm>}
           <RecordHistory steps={steps.get(record.id)} />
         </article>;
-  return <Chrome user={user} current={current} section="/requests">
-    <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
+  return <>
     {current.role === "admin" && view === "all" && records.length > 0 && <section className="panel" aria-label="Where requests stand">
       <RequestFlow title="Where every request stands now" counts={counts} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
-        <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>
-        {current.role === "admin" && <nav className="row" aria-label="Queue view">{(Object.keys(views) as QueueView[]).map(key =>
+        <h2>{current.role === "admin" ? "Student requests" : "Your requests"}</h2>
+        {current.role === "admin" && <nav className="row" data-view-tabs aria-label="Which ones to show">{(Object.keys(views) as QueueView[]).map(key =>
           <Link key={key} href={`/requests?${query}&view=${key}`} aria-current={key === view ? "page" : undefined}
             className={key === view ? "button" : "button secondary"}>{views[key]}</Link>)}</nav>}
         {!records.length && <p className="empty-state">{view === "mine" ? "No requests are assigned to you." : view === "unassigned" ? "Every open request has an owner."
@@ -154,5 +163,5 @@ export default async function Requests({ searchParams }: { searchParams: Promise
           </ActionForm></details>
       </section>}
     </div>
-  </Chrome>;
+  </>;
 }

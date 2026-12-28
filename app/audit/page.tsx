@@ -10,6 +10,8 @@ import { ColumnPicker } from "../experience/ui-kit";
 
 type Params = { institution?: string; role?: string; action?: string; actor?: string; from?: string; to?: string; page?: string; view?: string };
 
+export const metadata = { title: "Audit log" };
+
 // Audit viewer: metadata only. Records are linked by identifier; their contents stay behind each workflow's own checks.
 export default async function AuditLog({ searchParams }: { searchParams: Promise<Params> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);

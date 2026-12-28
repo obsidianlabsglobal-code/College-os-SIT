@@ -12,6 +12,8 @@ import { linkableGoals } from "../../lib/improvement-plans";
 import { viewerLocale } from "../../lib/locale-format";
 import { KanbanBoard } from "../experience/design-charts";
 
+export const metadata = { title: "Improvement actions" };
+
 export default async function Improvement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

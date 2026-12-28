@@ -35,6 +35,8 @@ function CloseForm({ activity, context }: { activity: ManagedActivity; context: 
   </ActionForm>;
 }
 
+export const metadata = { title: "Volunteering" };
+
 export default async function Volunteering({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

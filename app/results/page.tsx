@@ -10,6 +10,8 @@ import { CIE_MIN, GRADE_BANDS, SEE_MIN, TOTAL_MIN } from "../../lib/vtu-grades";
 import marks from "../marks/marks.module.css";
 import styles from "./results.module.css";
 
+export const metadata = { title: "Results and SGPA" };
+
 // VTU 2022 results: a student's own marks from the VTU results page, graded here, with SGPA, CGPA and the exam marks needed
 // this term. Other roles see what the page is for.
 export default async function Results({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

@@ -32,13 +32,13 @@ test("the office lends a lab to a teacher, who records a fault there; the office
       [f.institution, lab, labName, scope, itemName]);
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
-    const lend = page.getByRole("region", { name: "Delegated duties" });
+    await page.goto(at("admin", "/admin") + "&view=people");
+    const lend = page.getByRole("region", { name: "Office duties lent to staff" });
     await lend.locator("select[name=duty]").selectOption("lab");
     await lend.locator("select[name=delegate]").selectOption({ label: "Rohan Roy" });
     await lend.locator("select[name=lab]").selectOption({ label: labName });
     await lend.locator("input[name=reason]").fill(`Lab cover ${tag}`);
-    await lend.getByRole("button", { name: "Delegate duty", exact: true }).click();
+    await lend.getByRole("button", { name: "Lend duty", exact: true }).click();
     await expect(lend.getByText(new RegExp(`Lab staff · ${labName} · Rohan Roy · until .* · active`))).toBeVisible();
 
     await page.goto(at("admin", "/facilities/desk"));

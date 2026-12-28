@@ -14,6 +14,8 @@ import { ATTAIN_PERCENT, correctiveActions, correctiveOwners, courseOutcomes, my
 
 const rule = `A student attains an outcome when their published marks on its tagged assessments reach ${ATTAIN_PERCENT}% of the available marks. Level 3 when at least 70% of assessed students attain it, 2 at 60%, 1 at 50%, otherwise 0. Programme outcome levels are mapping-weighted means. Unpublished marks never count.`;
 
+export const metadata = { title: "Learning outcomes" };
+
 export default async function Outcomes({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

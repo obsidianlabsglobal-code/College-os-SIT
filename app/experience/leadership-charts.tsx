@@ -245,7 +245,7 @@ export function Constellation({ nodes, links, title, note }: { nodes: readonly N
 /** Loop: three to five steps around a circle, each arrow leading to the next and the last back to the first. */
 export function Loop({ steps, title, note }: { steps: readonly { label: string; value: string }[]; title: string; note: string }) {
   if (steps.length < 3) return null;
-  const W = 340, H = 236, cx = W / 2, cy = H / 2, rx = 112, ry = 74;
+  const W = 340, H = 236, cx = W / 2, cy = H / 2, rx = 104, ry = 74;
   const at = (i: number) => { const a = -Math.PI / 2 + 2 * Math.PI * i / steps.length; return { x: round(cx + rx * Math.cos(a)), y: round(cy + ry * Math.sin(a)) }; };
   const arc = (i: number) => {
     const a0 = -Math.PI / 2 + 2 * Math.PI * (i + .22) / steps.length, a1 = -Math.PI / 2 + 2 * Math.PI * (i + .78) / steps.length;
@@ -259,7 +259,7 @@ export function Loop({ steps, title, note }: { steps: readonly { label: string; 
       {steps.map((_, i) => <path key={i} d={arc(i)} className={styles.loopArc} markerEnd="url(#leadership-loop-arrow)" />)}
       {steps.map((s, i) => { const p = at(i);
         return <g key={s.label} data-tone={tones[i % tones.length]}>
-          <rect x={p.x - 52} y={p.y - 17} width={104} height={34} rx={10} className={styles.loopNode} />
+          <rect x={p.x - 62} y={p.y - 17} width={124} height={34} rx={10} className={styles.loopNode} />
           <text x={p.x} y={p.y} className={styles.loopText}>{i + 1}. {s.label}</text></g>; })}
     </svg>
     <ol className={styles.numbered}>{steps.map(s => <li key={s.label}><strong>{s.label}</strong>: {s.value}</li>)}</ol>

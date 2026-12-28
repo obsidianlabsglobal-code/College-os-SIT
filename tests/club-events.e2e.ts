@@ -85,7 +85,7 @@ test("a full event offers the waitlist, and a seat given up goes to the first pe
     await page.getByRole("button", { name: "Save department link" }).click();
     await expect(page.getByText("Departmental association · Electronics and Communication Engineering")).toBeVisible();
     await signIn(page, "hod");
-    await page.goto(`/overview?institution=${f.institution}&role=hod`);
+    await page.goto(`/overview?institution=${f.institution}&role=hod&all=1`);
     await expect(page.getByRole("region", { name: "Department clubs" })).toContainText(name);
     await signIn(page, "outsider");
     await page.goto(url("student"));

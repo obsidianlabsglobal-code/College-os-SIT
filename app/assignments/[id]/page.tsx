@@ -32,6 +32,8 @@ const doneMessages = {
 // Above this many submissions the faculty view lists submissions and grades one at a time.
 const inlineGradingLimit = 20;
 
+export const metadata = { title: "Assignment" };
+
 export default async function Detail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ institution?: string; role?: string; submission?: string; done?: string }> }) {
   const [{ id }, selection, user] = await Promise.all([params, searchParams, account()]);
   if (!z.uuid().safeParse(id).success) notFound();

@@ -23,6 +23,8 @@ const tag = (status: EligibilityRow["status"]) => status === "eligible" ? "tag" 
 const stateWords = { requested: "Waiting for the department head", recommended: "Recommended by the department head; waiting for the principal",
   approved: "Approved by the principal", declined: "Declined" } as const;
 
+export const metadata = { title: "Exam eligibility" };
+
 export default async function Eligibility({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

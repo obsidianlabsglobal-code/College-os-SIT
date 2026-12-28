@@ -24,6 +24,8 @@ import { trainingAction } from "../actions/training";
 const devState = { submitted: "Awaiting verification", verified: "Verified", returned: "Returned" };
 const projectState = { proposed: "Awaiting approval", approved: "Approved", returned: "Returned", completed: "Completed" };
 
+export const metadata = { title: "Development and research" };
+
 export default async function Growth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

@@ -12,6 +12,8 @@ const day = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const shown = (iso: string) => day.format(new Date(`${iso}T00:00:00+05:30`));
 const stateLabel = { requested: "Awaiting the HOD", approved: "Approved", declined: "Declined" } as const;
 
+export const metadata = { title: "Attendance exceptions" };
+
 // SA-006 / SA-007: students ask for an attendance exception; an HOD of a department they study in decides.
 export default async function AttendanceExceptions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

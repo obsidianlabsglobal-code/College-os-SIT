@@ -28,6 +28,8 @@ function outsideNote(row: ReconciliationRow) {
   return `Outside list: ${row.fields.map(f => `${fieldLabel[f]} ${value[f]}`).join("; ")}`;
 }
 
+export const metadata = { title: "Compare an outside student list" };
+
 export default async function Reconcile({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

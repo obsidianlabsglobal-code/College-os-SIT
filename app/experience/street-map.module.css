@@ -10,6 +10,9 @@
 .stop .dot { fill: var(--apricot-strong); stroke: var(--surface); stroke-width: 3; }
 .mine .dot { fill: var(--sky-strong); stroke: var(--surface); stroke-width: 4; }
 .bus .dot { fill: var(--ink); stroke: var(--surface); stroke-width: 3; }
-.num { fill: var(--on-accent); font-size: 11px; font-weight: 700; pointer-events: none; }
-.bus .num { fill: var(--surface); font-size: 9px; }
+.num { fill: var(--volt-ink); font-size: var(--text-xs); font-weight: 700; pointer-events: none; }
+.mine .num { fill: var(--on-status); }
+.bus .num { fill: var(--surface); font-size: var(--text-xs); }
 .caption { margin: 0; font-size: var(--text-xs); color: var(--muted); }
+/* The picture is 640 units wide and shrinks to about half on a phone, so the pins and their numbers are drawn twice as big there. */
+@media (max-width: 40rem) { .dot { r: 20px; } .mine .dot, .bus .dot { r: 26px; } .num { font-size: var(--text-xl); } .bus .num { font-size: var(--text-lg); } }

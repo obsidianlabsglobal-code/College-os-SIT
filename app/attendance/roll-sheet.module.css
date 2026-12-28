@@ -4,13 +4,13 @@
 /* A column, not a grid: a sticky bar in a grid could not leave its own row. */
 .sheet > form { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .intro { display: grid; gap: .125rem; }
-.intro :is(h2, h3) { margin: 0; font: 700 1.25rem/1.25 var(--font-display); letter-spacing: -.02em; }
+.intro :is(h2, h3) { margin: 0; font: 700 var(--text-xl)/1.25 var(--font-display); letter-spacing: -.02em; }
 .intro p { margin: 0; color: var(--muted); font-size: var(--text-base); }
 
 /* Typing roll numbers */
 .entry { display: grid; gap: .375rem; }
 .entry > div:not([role]) { display: flex; gap: .5rem; }
-.entry input { flex: 1; min-width: 0; min-height: 48px; font: 600 1.125rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+.entry input { flex: 1; min-width: 0; min-height: 48px; font: 600 var(--text-lg)/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
 .entry button { flex: none; min-height: 48px; }
 .entry p { margin: 0; }
 .entryProblem { padding: .5rem .75rem; border-inline-start: 3px solid var(--danger); background: var(--rose-tint); color: var(--ink); font-size: var(--text-base); border-radius: 4px; }
@@ -19,15 +19,15 @@
 /* One tile for each student */
 .roll { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr)); gap: .375rem; }
 .roll > li { display: grid; min-width: 0; }
-.tile { position: relative; display: grid; grid-template-columns: 2.875rem minmax(0, 1fr); align-items: stretch; gap: 0; min-height: 60px; padding: 0; overflow: hidden;
+.tile { position: relative; display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: stretch; gap: 0; min-height: 60px; padding: 0; overflow: hidden;
   border: 2px solid var(--border); border-radius: 14px; background: var(--surface); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; scroll-margin-block: 6rem 13rem; }
 .number { display: grid; align-content: center; justify-items: center; gap: .125rem; padding: .25rem 0; background: var(--sunken); color: var(--ink); }
-.number b { font: 750 1.375rem/1 var(--font-mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.number i { font: 650 .6875rem/1.1 var(--font-body); font-style: normal; color: var(--mint-text); }
+.number b { font: 750 var(--text-xl)/1 var(--font-mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.number i { font: 650 var(--text-xs)/1.1 var(--font-body); font-style: normal; color: var(--mint-text); }
 .who { display: grid; align-content: center; gap: .125rem; min-width: 0; padding: .375rem; }
-.who b { font: 580 .875rem/1.2 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
-.who small { font: 400 .6875rem/1.2 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
+.who b { font: 580 var(--text-sm)/1.2 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
+.who small { font: 400 var(--text-xs)/1.2 var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
 .tile:hover { border-color: var(--control-border); }
 .tile:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--halo) 55%, transparent); }
 .tile[data-mark="absent"] { border-color: var(--danger-solid); background: var(--rose-tint); }
@@ -39,7 +39,7 @@
 /* Before the page's scripts run (or without them) the box itself says who is ticked. */
 .tile:has(input:checked):not([data-mark="absent"]) { border-color: var(--danger-solid); background: var(--rose-tint); }
 .tile:has(input:checked):not([data-mark="absent"]) .number i { font-size: 0; }
-.tile:has(input:checked):not([data-mark="absent"]) .number i::after { content: "Absent"; font-size: .6875rem; color: var(--ink); }
+.tile:has(input:checked):not([data-mark="absent"]) .number i::after { content: "Absent"; font-size: var(--text-xs); color: var(--ink); }
 .tile[data-mark="absent"]:has(input:not(:checked)) { border-color: var(--border); background: var(--surface); }
 
 .more { border-top: 1px solid var(--border); padding-top: .25rem; }
@@ -53,11 +53,11 @@
 .bar > :global(.button):hover:not(:disabled) { border-color: #E4FF7A; background: #E4FF7A; color: var(--volt-ink); }
 .bar :focus-visible { outline: 2px solid var(--volt); outline-offset: 2px; }
 .count { flex: 1; display: grid; gap: .125rem; min-width: 0; margin: 0; }
-.count strong { font: 680 .9375rem/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
-.count small { color: var(--slab-muted); font-size: .75rem; line-height: 1.2; }
+.count strong { font: 680 var(--text-base)/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+.count small { color: var(--slab-muted); font-size: var(--text-xs); line-height: 1.2; }
 .undo { flex: none; display: grid; justify-items: center; align-content: center; min-width: 52px; min-height: 48px; padding: 0 .375rem; border: 1px solid #FFFFFF33; border-radius: 14px;
-  background: transparent; color: var(--slab-text); font: 600 .75rem/1.1 var(--font-body); cursor: pointer; }
-.undo span { font-size: 1.125rem; line-height: 1; }
+  background: transparent; color: var(--slab-text); font: 600 var(--text-xs)/1.1 var(--font-body); cursor: pointer; }
+.undo span { font-size: var(--text-lg); line-height: 1; }
 .undo:disabled { color: #8C8C94; border-color: #FFFFFF1A; cursor: default; }
 
 /* Unsent marks found on this phone, and refusals */
@@ -76,9 +76,9 @@ dialog.check { position: fixed; inset: auto 0 0; width: 100%; max-width: 34rem; 
 .check p { margin: 0; }
 .checkClass { font-weight: 620; }
 .checkClass span { color: var(--muted); font-weight: 450; }
-.check h2 { margin: 0; font: 760 clamp(1.625rem, 7vw, 2.125rem)/1.1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.check h2 { margin: 0; font: 760 var(--text-title)/1.1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .check h2:focus { outline: none; box-shadow: none; }
-.check h3 { margin: 0; font: 650 .9375rem/1.3 var(--font-body); }
+.check h3 { margin: 0; font: 650 var(--text-base)/1.3 var(--font-body); }
 .checkList { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .checkList > li { padding: .625rem .75rem; border: 1px solid var(--border); border-inline-start: 4px solid var(--border-strong); border-radius: 14px; background: var(--surface); }
 .checkList > li[data-mark="absent"] { border-inline-start-color: var(--danger-solid); }
@@ -89,7 +89,7 @@ dialog.check { position: fixed; inset: auto 0 0; width: 100%; max-width: 34rem; 
 .choices { display: flex; flex-wrap: wrap; gap: .375rem; }
 .choices label { position: relative; display: flex; align-items: stretch; min-height: 44px; cursor: pointer; }
 .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.choices span { display: inline-flex; align-items: center; gap: .375rem; padding: 0 .875rem; border: 1px solid var(--control-border); border-radius: 999px; background: var(--surface); font: 580 .875rem/1 var(--font-body); }
+.choices span { display: inline-flex; align-items: center; gap: .375rem; padding: 0 .875rem; border: 1px solid var(--control-border); border-radius: 999px; background: var(--surface); font: 580 var(--text-sm)/1 var(--font-body); }
 .choices input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--canvas); }
 .choices input:checked + span::before { content: "✓"; }
 .choices input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--halo) 55%, transparent); }
@@ -97,7 +97,7 @@ dialog.check { position: fixed; inset: auto 0 0; width: 100%; max-width: 34rem; 
 .changes { display: grid; gap: .5rem; }
 .changes ul { margin: 0; padding-inline-start: 1.125rem; }
 .reasons { display: flex; flex-wrap: wrap; gap: .375rem; }
-.reasons button { padding-inline: .75rem; font-size: .8125rem; }
+.reasons button { padding-inline: .75rem; font-size: var(--text-sm); }
 .checkActions { display: flex; flex-wrap: wrap; gap: .5rem; padding-block: .75rem; background: var(--canvas); }
 dialog .checkActions { position: sticky; bottom: 0; margin-inline: -1.25rem; padding: .75rem 1.25rem max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .checkActions button { flex: 1 1 auto; min-height: 52px; padding-inline: 1rem; }
@@ -108,11 +108,11 @@ dialog .checkActions { position: sticky; bottom: 0; margin-inline: -1.25rem; pad
 
 /* Saved */
 .saved { display: grid; gap: .875rem; justify-items: start; padding: 1.5rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
-.saved :is(h2, h3) { margin: 0; font: 740 1.625rem/1.15 var(--font-display); letter-spacing: -.03em; }
+.saved :is(h2, h3) { margin: 0; font: 740 var(--text-xl)/1.15 var(--font-display); letter-spacing: -.03em; }
 .saved :is(h2, h3):focus { outline: none; box-shadow: none; }
 .saved p { margin: 0; }
 .saved > div:first-of-type { display: grid; gap: .25rem; }
-.tick { display: grid; place-items: center; width: 48px; height: 54px; background: var(--volt); color: var(--volt-ink); clip-path: var(--nx-hex-shape); font: 700 1.375rem/1 var(--font-body); }
+.tick { display: grid; place-items: center; width: 48px; height: 54px; background: var(--volt); color: var(--volt-ink); clip-path: var(--nx-hex-shape); font: 700 var(--text-xl)/1 var(--font-body); }
 .savedLinks { display: flex; flex-wrap: wrap; gap: .5rem; }
 .savedLinks a { text-decoration: none; min-height: 48px; }
 

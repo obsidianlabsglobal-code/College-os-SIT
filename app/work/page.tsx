@@ -7,6 +7,8 @@ import { myWork } from "../../lib/work";
 import { staffRoles } from "../../lib/adoption";
 import { viewerLocale } from "../../lib/locale-format";
 
+export const metadata = { title: "My work" };
+
 export default async function Work({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
@@ -26,6 +28,6 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
           <p className="meta">{item.detail}{item.since && ` · since ${when.format(item.since)}`}</p></li>)}</ul>
       </section>)}
     </section>
-    {staffRoles.includes(current.role) && <p className="meta"><Link href={`/adoption?${query}`}>NEXUS rollout</Link> · decisions you own, your training, and help from the office</p>}
+    {staffRoles.includes(current.role) && <p className="meta"><Link href={`/adoption?${query}`}>App use in the college</Link> · decisions you own, your training, and help from the office</p>}
   </Chrome>;
 }

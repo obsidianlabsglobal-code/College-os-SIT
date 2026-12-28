@@ -13,6 +13,8 @@ import { HintLadder, type Rung } from "../../../../experience/learning-charts";
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const date = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
+export const metadata = { title: "Guided practice" };
+
 // PL-003: a student answers guiding questions one step at a time and reviews reasoning gaps; the teacher reads the key points and counts.
 export default async function GuidedQuestions({ params, searchParams }: {
   params: Promise<{ set: string }>; searchParams: Promise<Record<string, string | undefined>>;

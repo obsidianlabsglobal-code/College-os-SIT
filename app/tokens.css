@@ -14,8 +14,8 @@
   --ink: light-dark(#0C0C0E, #F4F4F1);
   --text: var(--ink);
   --muted: light-dark(#55555D, #A6A6AD);
-  --tertiary: light-dark(#6A6A72, #8C8C94);
-  --faint: light-dark(#8C8C93, #6C6C74);
+  --tertiary: light-dark(#66666E, #95959D);
+  --faint: light-dark(#67676F, #898991);
   --border: light-dark(#E1DFD8, #26262A);
   --border-strong: light-dark(#CBC8BE, #36363C);
   --control-border: light-dark(#7E7C76, #6E6E76);
@@ -47,16 +47,16 @@
   --rail-line: var(--slab-line);
   --lilac: var(--volt-tint);
   --tint: var(--volt-tint);
-  --tint-strong: light-dark(#DDF78A, #2F3A0D);
+  --tint-strong: light-dark(#DDF78A, #28310B);
   --sage: light-dark(#E3F4EA, #12291D);
   --peach: light-dark(#FCEFD9, #2D2210);
   --sky: light-dark(#E6EEFB, #121D33);
   --rose: light-dark(#FBE7E5, #2E1414);
 
   /* Status */
-  --success: light-dark(#0F7A4A, #5DD39C);
+  --success: light-dark(#0F7748, #5DD39C);
   --warning: light-dark(#94560A, #F2BB55);
-  --warning-solid: light-dark(#D28B1E, #F2BB55);
+  --warning-solid: light-dark(#B0751A, #F2BB55);
   --danger: light-dark(#B4241B, #FF8E84);
   --danger-solid: light-dark(#C92A20, #FF8E84);
   --info: light-dark(#2453B8, #93B4FF);
@@ -65,9 +65,9 @@
   /* Data graphics: ink scale plus status. */
   --chart-1: var(--ink);
   --chart-2: light-dark(#6E6E76, #9A9AA2);
-  --chart-3: light-dark(#BDBBB2, #44444A);
-  --chart-success: light-dark(#1F9D63, #5DD39C);
-  --chart-warning: light-dark(#D28B1E, #F2BB55);
+  --chart-3: light-dark(#868272, #6E6E77);
+  --chart-success: light-dark(#1D925C, #5DD39C);
+  --chart-warning: light-dark(#B0751A, #F2BB55);
   --chart-alert: light-dark(#D5483C, #FF8E84);
   --chart-grid: light-dark(#E6E4DD, #242428);
   --chart-track: light-dark(#E6E4DD, #242428);
@@ -85,21 +85,17 @@
   --font-editorial: var(--font-serif);
   --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-geist, "Geist"), sans-serif;
   --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
-  --text-meta: .8125rem;
-  --text-heading: clamp(2rem, 4.2vw, 3.25rem);
-  --text-display: clamp(2.5rem, 6vw, 4.5rem);
-  --text-title: 1.75rem;
-  --text-section: 1.125rem;
-  --text-label: 1rem;
-  --text-body: .9375rem;
-  --text-kicker: .6875rem;
-  /* One type ramp for interface text (Linear/Stripe-style: few sizes, each with its own line height). Display sizes above stay for page titles. */
+  /* The eight text sizes, and the only ones (tests/text-sizes.test.ts). Nothing is smaller than 12 px; fields are 16 px so a phone does not zoom in.
+     xs labels and marks, sm supporting text and tables, base reading text and buttons, md fields, lg section headings, xl figures and
+     sheet titles, title page titles and big figures, hero the one large line of a page. */
   --text-xs: .75rem;     --leading-xs: 1.35;
   --text-sm: .8125rem;   --leading-sm: 1.45;
   --text-base: .9375rem; --leading-base: 1.55;
   --text-md: 1rem;       --leading-md: 1.5;
   --text-lg: 1.125rem;   --leading-lg: 1.35;
-  --text-xl: 1.375rem;   --leading-xl: 1.2;
+  --text-xl: 1.5rem;     --leading-xl: 1.2;
+  --text-title: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem);
+  --text-hero: clamp(2.5rem, 1.5rem + 4.6vw, 4.5rem);
 
   /* Space, size and shape */
   --space-1: .25rem;
@@ -169,13 +165,13 @@
   --lavender-strong: light-dark(#7A5BD3, #8C76E0);
   --lavender-text: light-dark(#4E3796, #CBBEFA);
   --mint-tint: light-dark(#E1F3E9, #11261B);
-  --mint-strong: light-dark(#2A9D6B, #3BA474);
+  --mint-strong: light-dark(#279163, #3BA474);
   --mint-text: light-dark(#17603F, #93E0BA);
   --sky-tint: light-dark(#E2EDFA, #111C31);
   --sky-strong: light-dark(#2F6FC4, #5E90DA);
   --sky-text: light-dark(#1D4F8F, #AECBF4);
   --apricot-tint: light-dark(#FBEAD7, #2B1E0F);
-  --apricot-strong: light-dark(#E0912F, #D18A3E);
+  --apricot-strong: light-dark(#B6711B, #D18A3E);
   --apricot-text: light-dark(#80430A, #F5C995);
   --rose-tint: light-dark(#F8E2E9, #2D1520);
   --rose-strong: light-dark(#C9466F, #E0789A);

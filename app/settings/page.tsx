@@ -19,6 +19,8 @@ import { SecondStepSetup } from "./second-step-setup";
 import { calendarFeed } from "../../lib/calendar-feed";
 import { CalendarAddress } from "./calendar-address";
 
+export const metadata = { title: "Settings" };
+
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

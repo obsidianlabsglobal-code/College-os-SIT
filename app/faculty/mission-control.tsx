@@ -1,3 +1,4 @@
+import { Fold } from "../overview/fold";
 import { clockTime } from "../../lib/time-format";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
@@ -29,7 +30,7 @@ import { teachingReportPreview } from "../../lib/teaching-visuals";
 import { Provenance } from "../experience/ui-kit";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
-export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
+export async function MissionControl({ current, timezone, all }: { current: Scope; timezone: string; all: boolean }) {
   // Each section has its own query so a row limit in one cannot hide work in another.
   const day = new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone});
   const [totals, active, unpublished, upcoming, courses, attendanceWork, inbox, load, today, scheduled] = await Promise.all([
@@ -100,7 +101,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <a className="stat-tile" data-tone={waiting.length ? "warning" : scheduled ? "success" : undefined} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
       <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{subjectCount}</strong><span>{subjectCount === 1 ? "Subject" : "Subjects"} you teach in {plural(classCount, "class", "classes")}</span></a>
     </nav>
-    {courses.length > 0 && <section className="panel" aria-label="Your week ahead"><WorkloadBars rows={weekLoad} title="Your next 7 days: hours of classes and meetings" /></section>}
+    <Fold title="Take attendance" hint="Classes that still need attendance, and one you held that is not listed" open={all}>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
         <p className="meta">Classes that have started, today or in the last 7 days, that still need attendance. Tap Open roll sheet, tap who is absent, then save.</p></div>
@@ -125,11 +126,12 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         </ActionForm>
       </details>}
     </section>
+    </Fold>
+    <Fold title="How your classes attend" hint="Charts, and students who are short" open={all}>
     <AttendanceCharts current={current} timezone={timezone} heading="Your classes' attendance at a glance" />
     <TeacherAttendance current={current} timezone={timezone} />
-    <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
-    <div className={styles.columns}>
-    <div className="stack">
+    </Fold>
+    <Fold title="Work to check, and your assignments" hint="What to mark, what is not sent yet, and next deadlines" open={all}>
       <section className={`panel ${styles.priority}`} aria-labelledby="next-work">
         <p className={styles.eyebrow}>Evaluation and publishing</p>
         <h2 id="next-work" tabIndex={-1}>What needs your attention</h2>
@@ -183,12 +185,25 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           <p className="meta">{formatDate(row.deadline, row.timezone)} · {row.course} · {row.section} · {row.submitted_enrolled} of {row.enrolled} enrolled submitted</p>
         </li>)}</ul>
       </section>}
-    </div>
-
-    <div className="stack">
+      <section className="panel" aria-labelledby="create-assignment">
+        <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
+        {courses.length ? <ActionForm action={workflow} context={current} operation="create" label="Create draft">
+          <label>Subject and class<select name="offering" required>{teaching.map(course => <option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
+          <label>Title<input name="title" required maxLength={160} /></label>
+          <label>Instructions<textarea name="description" required maxLength={10000} /></label>
+          <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>
+          <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
+          <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
+          <label>Attachment (optional: {documentHint})<input name="file" type="file" accept={documentAccept} /></label>
+        </ActionForm> : <p className="empty-state">No courses are currently assigned to you.</p>}
+      </section>
+    </Fold>
+    <Fold title="Your subjects and your week" hint="Each subject you teach, the next 7 days, and your report" open={all}>
+    {courses.length > 0 && <section className="panel" aria-label="Your week ahead"><WorkloadBars rows={weekLoad} title="Your next 7 days: hours of classes and meetings" /></section>}
+    <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
       <section className={`panel ${styles.aura}`} aria-labelledby="faculty-aura">
         <h2 id="faculty-aura">AURA assistant</h2>
-        <p className="meta">Look up your teaching schedule or evaluation queue from authorized records.</p>
+        <p className="meta">Ask about your classes or the work you still have to check.</p>
         <QuickLookup current={current} />
       </section>
       <section className="panel" aria-labelledby="my-courses">
@@ -211,19 +226,6 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <h2 id="report-preview">Teaching report preview</h2>
         <ReportPreviewTable preview={report} download={`/records/export?${query}`} />
       </section>}
-      <section className="panel" aria-labelledby="create-assignment">
-        <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
-        {courses.length ? <ActionForm action={workflow} context={current} operation="create" label="Create draft">
-          <label>Subject and class<select name="offering" required>{teaching.map(course => <option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
-          <label>Title<input name="title" required maxLength={160} /></label>
-          <label>Instructions<textarea name="description" required maxLength={10000} /></label>
-          <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>
-          <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
-          <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
-          <label>Attachment (optional: {documentHint})<input name="file" type="file" accept={documentAccept} /></label>
-        </ActionForm> : <p className="empty-state">No courses are currently assigned to you.</p>}
-      </section>
-    </div>
-    </div>
+    </Fold>
   </div>;
 }

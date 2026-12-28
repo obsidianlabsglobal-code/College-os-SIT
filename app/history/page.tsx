@@ -9,6 +9,8 @@ import { Sparkline } from "../experience/sparkline";
 import { EvidenceBars } from "../experience/learning-charts";
 import { viewerLocale } from "../../lib/locale-format";
 
+export const metadata = { title: "Assessment history" };
+
 export default async function AssessmentHistory({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
   const current = await scope(selection.institution, selection.role);

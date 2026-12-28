@@ -6,7 +6,7 @@ import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
 const evidence = "docs/evidence/attendance-insights-2026-12-07";
-const at = (role: string, path = "/overview") => `${path}?institution=${f.institution}&role=${role}`;
+const at = (role: string, path = "/overview") => `${path}?institution=${f.institution}&role=${role}${path === "/overview" ? "&all=1" : ""}`;
 const phone = [390, 844] as const, laptop = [1366, 768] as const, office = [1920, 1080] as const;
 
 async function signIn(page: Page, person: string) {

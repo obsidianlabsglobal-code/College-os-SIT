@@ -14,6 +14,8 @@ const schemeText = (rules: SchemeRule[]) => rules.map(r => ` · ${r.scheme} ${r.
 const channelLabel: Record<(typeof officeChannels)[number], string> = { counter: "At the counter", phone: "By phone", email: "By email", request: "Through a NEXUS request" };
 const kindLabel = { general: "General", attendance: "Attendance", service: "Office service", integrity: "Academic integrity" };
 
+export const metadata = { title: "Policies and services" };
+
 export default async function Policies({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

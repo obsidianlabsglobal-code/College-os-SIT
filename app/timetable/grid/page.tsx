@@ -13,6 +13,8 @@ import { timetableGridAction } from "./actions";
 import { GridEditor, PeriodsForm } from "./grid-editor";
 import styles from "./grid.module.css";
 
+export const metadata = { title: "Weekly timetable" };
+
 export default async function TimetableGrid({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);

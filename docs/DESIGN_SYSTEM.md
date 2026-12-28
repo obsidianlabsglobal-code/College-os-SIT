@@ -10,6 +10,18 @@ At narrow widths the menu shows up to four primary routes and a More button for 
 
 See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map](INFORMATION_ARCHITECTURE.md), [motion rules](MOTION_SPEC.md) and [browser evidence](evidence/living-atmosphere/README.md).
 
+## Text sizes, contrast and titles (28 Dec 2026)
+
+- **Eight text sizes**, all in `app/tokens.css` and nothing else: `--text-xs` 12 px, `sm` 13, `base` 15, `md` 16 (fields), `lg` 18, `xl` 24, `title` 28 to 40 and `hero` 40 to 72 (both follow
+  the screen width). Never write a size by hand; `tests/text-sizes.test.ts` fails if one appears. Text inside a chart's `viewBox` uses the same names, so draw charts about 320 to 360 units
+  wide for a phone, or let a wider one scroll.
+- **Contrast.** `tests/contrast.test.ts` works out every colour pair from the tokens: 4.5 for text, 3 for controls, focus and chart marks, light and dark. When a pair fails, move the
+  lightness and keep the hue. Text on an apricot fill is `--volt-ink`; on the other filled families `--on-status`.
+- **Titles.** Every page exports `metadata` with a short title; the layout adds "· College OS". Never a person's name (`tests/page-titles.test.ts`).
+- **Loading.** A page checks who asks, draws the menu and its title, then sends its records inside `Framed` with a `PageFrame` in the page's shape (`app/skeleton.tsx`). Do not add a
+  `loading.tsx`: it would answer 200 to someone who must get "not found".
+- **Long pages.** An index of small views (`/admin`) or closed parts (`/overview`, `app/overview/fold.tsx`). A link with #… opens the part that holds it.
+
 ## Living Geometry, full pass (3 Dec 2026, branch design/living-geometry-full, not merged)
 
 Extends the layer below to both founder references. Appearance only. Per-item status: `docs/evidence/living-geometry-full-2026-12-03/README.md`.
@@ -18,7 +30,7 @@ Extends the layer below to both founder references. Appearance only. Per-item st
 - **Empty states.** `class="empty-state"` on the existing sentence gives a dashed frame and a small orbital drawing.
 - **Data graphics.** `--chart-1..3`, `--chart-success`, `--chart-warning`, `--chart-alert`, `--chart-track`, `--chart-grid`. Rings and bars use a quiet track, 6 px corners and tabular figures. `Sparkline` takes ratios the page already holds and draws nothing for fewer than two points. `StepFlow` is `aria-hidden` and paints its labels with CSS so status words are not duplicated for assistive technology or tests.
 - **Charts are only drawn from data a page already reads.** No query was added for a graphic.
-- **Type and layout tokens.** `--text-display`, `--text-title`, `--text-section`, `--text-label`, `--text-body`, `--text-kicker`, `--header-height`.
+- **Type and layout tokens.** `--header-height` (the text names of that time were replaced on 28 Dec 2026, see above).
 
 ## Living Geometry layer (3 Dec 2026, branch design/living-geometry, not merged)
 

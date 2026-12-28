@@ -71,6 +71,8 @@ const tripStatus: Record<string, string> = { scheduled: "Scheduled", preparing: 
 const meetingState: Record<string, string> = { requested: "Waiting for the teacher", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled",
   held: "Held", missed: "Missed" };
 
+export const metadata = { title: "A student you follow" };
+
 // GU-005 to GU-011: one granted record type per page view. Each view re-checks access and is audited (lib/guardian.ts).
 export default async function GuardianStudent({ params, searchParams }: { params: Promise<{ link: string }>; searchParams: Promise<{ view?: string }> }) {
   const [{ link }, { view }] = await Promise.all([params, searchParams]);

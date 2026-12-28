@@ -28,6 +28,8 @@ function Post({ post, current, moderate, when }: { post: CommunityPost; current:
   </div>;
 }
 
+export const metadata = { title: "Discussions" };
+
 // SL-017: campus-wide discussions, and a discussion space for each club its members can open.
 export default async function Discussions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

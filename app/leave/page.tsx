@@ -1,3 +1,4 @@
+import { Framed, PageFrame } from "../skeleton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -16,6 +17,8 @@ import styles from "./leave.module.css";
 const doneMessages = { requested: "Leave request sent to your department head.", approved: "Leave approved.", declined: "Leave declined. The teacher sees your note.",
   with_principal: "Approved by you and sent to the principal, because it is longer than the college's limit.", policy: "Leave settings saved." };
 
+export const metadata = { title: "Leave" };
+
 export default async function Leave({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);
@@ -33,9 +36,11 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
   return <Chrome user={user} current={current} section="/leave"><div className={styles.page}>
     <PageHeader title="Leave" parent={{ href: `/?${query}`, label: "Today" }} context={context} />
     <DoneNotice done={params.done} messages={doneMessages} />
+    <Framed fallback={<PageFrame label="Loading leave" shape={current.role === "faculty" ? "form-list" : "list"} />}>
     {current.role === "faculty" && <Teacher current={current} f={f} kinds={policy.kinds} after={policy.principalAfter} asked={prefill(params, "leave")} />}
     {(current.role === "hod" || current.role === "principal") && <Queue current={current} f={f} />}
     {current.role === "hod" && <Department current={current} f={f} week={z.iso.date().safeParse(params.week).data} timezone={workspace.timezone} />}
+    </Framed>
     {(current.role === "admin" || current.role === "principal") && <section className="panel stack" aria-labelledby="settings-title">
       <h2 id="settings-title">Leave settings</h2>
       <p className="meta">{policy.builtIn ? "These are suggested starting values, not confirmed by the college. Check them and save the college's own." : "Saved for the whole college."}</p>

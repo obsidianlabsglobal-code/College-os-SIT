@@ -2,4 +2,4 @@
 .map { width: min(100%, 35rem); max-height: 16rem; border: 1px solid var(--border); border-radius: var(--radius-panel); color: var(--accent-text); background: var(--surface); }
 .route { stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 .pin { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
-.number { fill: var(--on-accent); font-size: 8px; font-weight: 700; }
+.number { fill: var(--on-accent); font-size: var(--text-xs); font-weight: 700; }

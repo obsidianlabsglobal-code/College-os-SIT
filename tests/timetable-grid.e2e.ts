@@ -112,7 +112,7 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
     await signIn(page, "student");
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/overview?institution=${f.institution}&role=student`);
+      await page.goto(`/overview?institution=${f.institution}&role=student&all=1`);
       const todayCard = page.getByRole("region", { name: "Today's classes" });
       await expect(todayCard).toContainText("Introduction to Programming");
       await expect(todayCard).toContainText(room);

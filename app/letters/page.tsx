@@ -6,6 +6,8 @@ import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
 import { LetterBuilder } from "./letter-builder";
 
+export const metadata = { title: "Letter drafts" };
+
 export default async function Letters({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params=await searchParams;
   const [user,current]=await Promise.all([account(),scope(params.institution,params.role)]);

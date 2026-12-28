@@ -116,9 +116,9 @@ test("calendar, catalog, exports and the page finder work for each role", async 
   expect((await context.request.get(`/records/export?institution=${f.institution}&role=admin`)).status()).toBe(404);
   expect((await context.request.get(`/calendar?institution=${f.institution}&role=admin`)).status()).toBe(200);  // admins manage institution dates
   await openOverview(page);
-  await expect(page.getByRole("heading", { name: "Institution operations" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Institution operations" })).toBeVisible();
-  await expect(page.getByLabel("Enrollment-letter queue")).toContainText("Without an owner");
+  await expect(page.getByRole("heading", { name: "Office tools" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Office tools" })).toBeVisible();
+  await expect(page.getByLabel("Letter requests", { exact: true })).toContainText("Nobody has it yet");
   await page.screenshot({ path: testInfo.outputPath("admin-1280.png"), fullPage: true });
   await signIn(page, "principal");
   expect((await context.request.get(`/calendar?institution=${f.institution}&role=principal`)).status()).toBe(404);
