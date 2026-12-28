@@ -50,16 +50,17 @@ function ClassList({ current, query, classes }: { current: Scope; query: string;
 }
 
 function Manage({ current, data, subject, back }: { current: Scope; data: ClassSubjects; subject: Subject; back: string }) {
+  const earlier = data.earlier.some(s => s.id === subject.id);
   return <section className="panel stack" id="manage" tabIndex={-1} aria-labelledby="manage-title">
     <p className="meta"><Link href={back}>Back to all subjects</Link></p>
     <h2 id="manage-title">{subject.name}{subject.code && <span className="tag">{subject.code}</span>}</h2>
-    {subject.retired ? <>
+    {subject.retired ? earlier ? <p className="meta">Retired in {data.earlier_term}. Its classes, attendance and marks stay readable.</p> : <>
       <p className="meta">Retired. Its classes, attendance and marks stay readable; it is not offered for new attendance or students.</p>
       <ActionForm action={classSubjectAction} context={current} operation="restore" label="Restore subject">
         <input type="hidden" name="offering" value={subject.id} />
       </ActionForm>
     </> : <>
-      <p className="meta">{plural(subject.students, "student")} · every approved student of {data.section.name} is on this subject automatically.</p>
+      <p className="meta">{plural(subject.students, "student")} · {earlier ? `a subject of ${data.earlier_term}. Its class list no longer changes; its marks and exams go on.` : `every approved student of ${data.section.name} is on this subject automatically.`}</p>
       <h3>Who teaches it</h3>
       <ActionForm action={classSubjectAction} context={current} operation="teachers" label="Save teachers">
         <input type="hidden" name="offering" value={subject.id} />

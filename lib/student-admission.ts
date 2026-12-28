@@ -222,8 +222,11 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
     const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
     if (!active) throw unavailable();
-    // A student approved after their class moved to the next semester joins that semester, whatever the term was when they asked.
+    // A student approved after their class moved to the next semester joins that semester, whatever the term was when they asked. The
+    // class list is locked before the term is read, so a move that is being made right now is waited for (lib/semester-move.ts).
     for (const requestId of [...new Set(input.requests)]) {
+      const { rows: [asked] } = await client.query<{ section_id: string }>("SELECT section_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, requestId]);
+      if (asked && input.decision === "approved") await lockSectionRoster(client, scope.institution, asked.section_id);
       const { rows: [r] } = await client.query<{ state: string; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
         phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.account_id,r.section_id,t.term_id,r.usn,r.phone,r.name,
           coalesce((SELECT mv.to_semester FROM semester_move mv WHERE mv.institution_id=$1 AND mv.section_id=r.section_id AND mv.from_term_id=r.term_id AND mv.to_term_id=t.term_id

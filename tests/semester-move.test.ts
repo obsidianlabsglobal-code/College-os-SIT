@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { certificatePreview } from "../lib/certificates";
+import { attendanceAnswer } from "../lib/aura/attendance-answer";
 import { changeClass, attendanceSummary, nextClass, timetable } from "../lib/academic-day";
 import { academicSnapshot } from "../lib/academic-snapshot";
 import { WorkflowError, assignments, createAssignment, offerings, publishAssignment, submissions, submitAssignment, updateGrade } from "../lib/assignments";
@@ -203,6 +204,11 @@ test("between the two terms: old subjects first, nothing new on today's timetabl
   const grid = (await sectionGrid(hod, x.sections[0]))!;
   assert.ok(grid.offerings.some(o => o.id === fresh.id && o.phase === "next"));
   assert.ok(await firstClassDate(db, i, fresh.id, 1, "08:00") >= day(30));
+  // AURA answers about both without an error, and does not invent figures for a subject that has not started.
+  for (const question of [`can I miss Machine Design ${x.tag} tomorrow`, "how many classes can I miss"]) {
+    const said = JSON.stringify(await attendanceAnswer(student(0), "q=1", question));
+    assert.ok(!/undefined|NaN|null%/.test(said), said);
+  }
   // A teacher cannot record a class of a subject whose semester has not started; the old subject still can (below).
   await rejects(() => recordHeldClass(teacher(0), { offering: fresh.id, date: day(-1), start: "12:00", end: "12:50" }), /belongs to the next semester, which starts on/);
 });
@@ -329,6 +335,18 @@ test("late joiners land in the new term; a waiting request from before the move 
   const request = await requestToJoin({ id: early, email: `${early}@nexus.example.invalid`, emailVerified: true, name: "Early asker" }, { institution: i, name: "Early asker", usn: `EA${x.tag.toUpperCase()}1`, semester: 5, section: x.sections[1] });
   const plan = await move(hod, input({ section: x.sections[1], subjects: "", copyFrom: x.sections[0] }));
   assert.equal(plan.classes[0].waiting, 1, "the preview says a student is waiting for approval");
+  // Approved in the same moment as the move: either the move sees the new student and asks to look again, or the student joins the new term.
+  await undoMove(hod, { move: (await moveRecord(hod, x.sections[1]))!.id });
+  const racer = await joiner(`Same moment ${x.tag}`);
+  const racing = await requestToJoin({ id: racer, email: `${racer}@nexus.example.invalid`, emailVerified: true, name: "Same moment" }, { institution: i, name: "Same moment", usn: `SM${x.tag.toUpperCase()}1`, semester: 5, section: x.sections[1] });
+  const again = input({ section: x.sections[1], subjects: "", copyFrom: x.sections[0] }), { seen } = await previewMove(hod, again);
+  const [moving, approving] = await Promise.allSettled([moveClasses(hod, again, seen), decideJoinRequests(admin, { requests: [racing], decision: "approved" })]);
+  assert.equal(approving.status, "fulfilled");
+  const landed = (await offerings({ institution: i, account: racer, role: "student" })).map(o => o.term);
+  if (moving.status === "fulfilled") assert.ok(landed.length === 2 && landed.every(t => t === term), landed.join());
+  else { assert.match(moving.reason.message, /Something changed/); assert.equal(landed.length, 1); await move(hod, again); }
+  await owner.query("UPDATE student_admission SET revoked_at=now() WHERE institution_id=$1 AND email=$2", [i, `${racer}@nexus.example.invalid`]);
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND account_id=$2", [i, racer]);
   await decideJoinRequests(admin, { requests: [request], decision: "approved" });
   const mine = await offerings({ institution: i, account: early, role: "student" });
   assert.deepEqual(mine.map(o => [o.term, o.phase]), [[term, "next"], [term, "next"]]);
@@ -341,7 +359,7 @@ test("late joiners land in the new term; a waiting request from before the move 
   const { offering } = await addSubject(hod, { section: x.sections[0], name: `Open elective ${x.tag}`, teachers: [] });
   assert.equal(await count("roster WHERE institution_id=$1 AND offering_id=$2 AND ended_at IS NULL", [i, offering]), 5);
   assert.equal(await count("roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, offering, x.students[0][4]]), 0);
-  await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=ANY($2)", [i, [early, late]]);
+  await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=ANY($2)", [i, [early, late, racer]]);
 });
 
 test("a student left out can be brought along later, and one who moved can be taken out with a reason", async () => {
