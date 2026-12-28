@@ -62,8 +62,8 @@
   border-radius: 999px; background: var(--surface); color: var(--muted); white-space: nowrap; }
 .flowNode::after { content: attr(data-label); }
 .flowNode[data-current] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
-.flowNode[data-current][data-tone="done"] { background: var(--mint-strong); border-color: var(--mint-strong); }
-.flowNode[data-current][data-tone="stop"] { background: var(--rose-strong); border-color: var(--rose-strong); }
+.flowNode[data-current][data-tone="done"] { background: var(--mint-text); border-color: var(--mint-text); }
+.flowNode[data-current][data-tone="stop"] { background: var(--rose-text); border-color: var(--rose-text); }
 @media (max-width: 24rem) { .flow { font-size: .625rem; } .flowNode { padding: 0 .4rem; } }
 
 /* Review clock (row 163) */

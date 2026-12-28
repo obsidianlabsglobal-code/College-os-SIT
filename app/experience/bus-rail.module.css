@@ -46,7 +46,7 @@
 .busRow { min-height: 40px; }
 .busRow .track::before { background: var(--sky-strong); }
 .busMark { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-  background: var(--sky-strong); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sky-strong) 30%, transparent); }
+  background: var(--sky-strong); color: var(--on-status); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sky-strong) 30%, transparent); }
 /* Outlined on the slab: the slab's own link colour (.nx-slab a) wins over a single class, so this keeps that light text. */
 .mapButton { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
   border: 1px solid color-mix(in srgb, var(--slab-text) 35%, transparent); background: var(--slab-2); font-weight: 650; text-decoration: none; }
@@ -56,5 +56,5 @@
 .statusText strong { color: var(--mint-strong); overflow-wrap: break-word; }
 .statusText span { color: var(--slab-muted); font-size: .8125rem; }
 .refresh { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--sky-strong);
-  color: #fff; cursor: pointer; }
+  color: var(--on-status); cursor: pointer; }
 @media (min-width: 64rem) { .status { bottom: var(--space-3); } }
