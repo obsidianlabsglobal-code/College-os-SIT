@@ -1,8 +1,9 @@
 import { exams } from "../exams";
-import { nextClass } from "../academic-day";
+import { nextClass, timetable } from "../academic-day";
 import { studentAttendancePlans, teacherInsights } from "../attendance-insights";
 import { attendancePercentage } from "../attendance-math";
 import { attendanceAnswer } from "../aura/attendance-answer";
+import { ownClass } from "../home-staff";
 import { localeDateFormat } from "../locale-format";
 import { loans } from "../operations";
 import type { Scope } from "../scope";
@@ -46,7 +47,12 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
         items: rows.slice(1).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })) };
     }
     case "answer:next_class": {
-      const row = await nextClass(scope), link = { label: "Open Timetable", path: "/timetable" }, source = "Your published timetable";
+      const link = { label: "Open Timetable", path: "/timetable" }, source = "Your published timetable", lab = /\b(labs?|laboratory|practicals?)\b/i.test(at.words) && !at.subjects.length;
+      // "Next control class" and "next lab" are not simply the next class: the first one that fits, a week ahead.
+      const fits = (c: Awaited<ReturnType<typeof timetable>>[number]) => c.state === "published" && c.finish > at.now && (scope.role !== "faculty" || ownClass(scope, c))
+        && (lab ? /\b(lab|labs|laboratory|practical)\b/i.test(`${c.course} ${c.room}`) || c.section.includes(" · ") : at.subjects.includes(c.course));
+      const row = lab || at.subjects.length ? (await timetable(scope, at.today, 7)).find(fits) : await nextClass(scope);
+      if (!row && (lab || at.subjects.length)) return { title: "Your next class", summary: `No ${lab ? "lab" : at.subjects.join(" or ")} class is on your timetable in the next 7 days.`, source, link, ...none };
       if (!row) return { title: "Your next class", summary: "No class is published for you yet.", source, link, ...none };
       return { title: row.start <= at.now ? "Your class now" : "Your next class", summary: `${row.course}, ${long.format(row.start)}, ${row.room}.`, source, link: { label: "Open this class", path: `/timetable?session=${row.id}#class-details` }, ...none };
     }

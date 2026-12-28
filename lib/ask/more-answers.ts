@@ -81,7 +81,9 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       const from = d.date ?? at.today, all = await holidays(from, 3), source = "The college calendar", label = "Open Calendar", items = (list: typeof all) => list.slice(0, 8).map(h => ({ title: h.title, detail: span(h) }));
       const path = `/calendar?month=${from.slice(0, 7)}`, next = all.find(h => h.to > from || !d.date);
       if (!d.date) {
-        const month = /\bmonth\b/i.test(at.words) ? all.filter(h => h.from.slice(0, 7) === at.today.slice(0, 7)) : null;
+        const [y, m] = at.today.split("-").map(Number), coming = /\b(next|coming) month\b/i.test(at.words), wanted = coming ? new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7) : at.today.slice(0, 7);
+        const month = /\bmonth\b/i.test(at.words) ? all.filter(h => h.from.slice(0, 7) <= wanted && h.to.slice(0, 7) >= wanted) : null;
+        if (month && coming) return reply("Holidays next month", source, label, `/calendar?month=${wanted}`, month.length ? `${plural(month.length, "holiday")} next month.` : "No holiday is recorded for next month.", items(month));
         if (month) return reply("Holidays this month", source, label, path, month.length ? `${plural(month.length, "holiday")} left this month.` : "No more holidays are recorded for this month.", items(month));
         return reply("Next holiday", source, label, path, all.length ? `${all[0].title}, ${span(all[0])}.` : "No holiday is recorded in the college calendar for the next three months.", items(all.slice(1)));
       }
@@ -98,8 +100,9 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
     }
     case "answer:marks": {
       const all = about(await publishedMarks(scope));
-      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), rows = onlyInternal ? all.filter(m => m.internal) : all, [last] = rows;
-      return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
+      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), test = /\b(?:ia|cie|internals?)[ -]?(\d)\b/i.exec(at.words)?.[1];
+      const rows = (onlyInternal ? all.filter(m => m.internal) : all).filter(m => !test || m.name.match(/\d+/g)?.includes(test)), [last] = rows;
+      return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published${test ? ` in test ${test}` : ""} for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
         rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), last && /\bpass/i.test(at.words) ? ["Whether you pass is decided by your college and VTU. Exam eligibility shows where you stand."] : []);
     }
     case "answer:seat": {

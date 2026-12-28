@@ -102,7 +102,9 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const u = understand(words, { role: scope.role, today: place.today, subjects: own, attendance, fees });
   const workspace = new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();
   const wants = (key: string) => u.choices.some(c => c.key === key);
-  const subjects = own.filter(name => u.words.some(x => !x.meaning && namesSubject(x.word, [name])));
+  // "Control systems" also holds a word of "Signals and Systems": the subject that more of the words name is the one that was said.
+  const said = own.map(name => ({ name, hits: u.words.filter(x => !x.meaning && namesSubject(x.word, [name])).length })), most = Math.max(1, ...said.map(x => x.hits));
+  const subjects = said.filter(x => x.hits === most).map(x => x.name);
   const [first] = u.choices, looksForRecord = !u.sure || first?.type === "page";
   const [answer, rooms, targets, rolls, found] = await Promise.all([
     u.sure && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects }) : null,

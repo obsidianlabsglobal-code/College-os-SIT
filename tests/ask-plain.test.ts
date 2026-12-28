@@ -117,6 +117,29 @@ test("a holiday is named, and a class on it is not promised", async () => {
   await q("DELETE FROM calendar_entry WHERE id=$1", [ids.holiday]);
 });
 
+test("the subject, the test, the day and the month that were said are the ones answered", async () => {
+  const me = student(room);
+  const [control, signals] = [room.offerings[1], room.offerings[0]];
+  assert.match(await said(me, "next signals class"), /^Signals and Systems, /);
+  const soon = (await q("SELECT count(*)::int AS n FROM class_session WHERE offering_id=$1 AND state='published' AND lower(slot)>now() AND lower(slot)<now()+interval '6 days'", [control])).rows[0].n;
+  assert.equal(soon, 0, `${signals} comes first, and Control Systems has no class this week`);
+  for (const words of ["next control class", "when is next control systems class", "where is my control systems class"]) assert.equal(await said(me, words), "No Control Systems class is on your timetable in the next 7 days.", words);
+  assert.equal(await said(me, "next lab"), "No lab class is on your timetable in the next 7 days.");
+  assert.match(await said(me, "attendance in control systems"), /^Control Systems: 6 of 10 classes, 60\.0%\.$/);
+  assert.match(await said(me, "marks in ia 1"), /^Latest: Control Systems, IA-1: 18 of 25\.$/);
+  assert.equal(await said(me, "my ia 3 marks"), "No internal marks are published in test 3 for you yet.");
+  // Tomorrow's cancelled class is no answer about yesterday or next week.
+  for (const words of ["was my class cancelled yesterday", "next week classes cancelled", "what was due yesterday", "my attendance yesterday", "was yesterday a holiday", "classes from monday to friday"]) assert.equal((await ask(me, words)).answer, null, words);
+  const month = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 9)).toISOString().slice(0, 10), at = randomUUID();
+  await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) VALUES ($1,$2,$3,'holiday',$4,$4,$5)", [i, at, `Fictional Mela ${tag}`, month, admin]);
+  try {
+    const r = await ask(me, "holidays next month");
+    assert.equal(r.answer!.title, "Holidays next month");
+    assert.ok(r.answer!.items.some(x => x.title === `Fictional Mela ${tag}`));
+    assert.ok(!(await ask(me, "holidays this month")).answer!.items.some(x => x.title === `Fictional Mela ${tag}`));
+  } finally { await q("DELETE FROM calendar_entry WHERE id=$1", [at]); }
+});
+
 test("an empty record is said to be empty, never guessed", async () => {
   const me = student(empty);
   for (const [words, honest] of [["my marks", /No marks are published for you yet/], ["how much fee is due", /No fee record is kept here for you/], ["who is my mentor", /No mentor is recorded for you here/], ["where do i sit for the exam", /No exam is published for you yet/],
