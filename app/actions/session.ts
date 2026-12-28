@@ -2,12 +2,12 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, WAIT_CODE, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, secondsUntilNewCode, signInCodesThisHour } from "../../lib/auth";
+import { auth, WAIT_CODE, googleSignInEnabled } from "../../lib/auth";
+import { authPost, sendCode } from "../../lib/sign-in-code";
 import { signInPath } from "../../lib/sign-in-path";
 import { safeNextPath } from "../../lib/safe-next";
 import { SECOND_STEP_PAGE } from "../../lib/second-step-plugin";
 import { db } from "../../lib/db";
-import { signInLimitMessage, withSignInAllowance } from "../../lib/email/quota";
 
 /** Counted for the office's pilot health page; never shown to the person signing in. */
 const recordFailure = (email: string, method: "password" | "code") =>
@@ -58,13 +58,6 @@ export async function signIn(_state: ActionState, form: FormData): Promise<Actio
   redirect(second ? SECOND_STEP_PAGE : "/");
 }
 
-async function authPost(path: string, body: unknown, extra: Record<string, string> = {}) {
-  const requestHeaders = new Headers(await headers());
-  for (const [key, value] of Object.entries(extra)) requestHeaders.set(key, value);
-  requestHeaders.set("content-type", "application/json");
-  requestHeaders.delete("content-length");
-  return auth.handler(new Request(new URL(`/api/auth${path}`, process.env.BETTER_AUTH_URL), { method: "POST", headers: requestHeaders, body: JSON.stringify(body) }));
-}
 const emailInput = (value: FormDataEntryValue | null) => typeof value === "string" && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(value.trim()) ? value.trim().toLowerCase() : null;
 
 /** Only same-site paths, so a link cannot send people elsewhere after sign-in. */
@@ -74,26 +67,10 @@ const safeNext = (value: FormDataEntryValue | null) => safeNextPath(value);
 export async function requestSignInCode(_state: ActionState, form: FormData): Promise<ActionState> {
   const email = emailInput(form.get("email"));
   if (!email) return { error: "Enter a valid email." };
-  try {
-    // A new request voids the last emailed code, so past the hourly limit stop here and keep that code working.
-    if (await signInCodesThisHour(email) >= CODES_PER_EMAIL_PER_HOUR)
-      return { error: "Too many codes for this email in the last hour. Use the code in your newest NEXUS email (check Spam), or try again in an hour." };
-    // One code a minute per email: a second tap would void the code that is still on its way.
-    const { seconds: wait } = await secondsUntilNewCode(email);
-    if (wait > 0) return { error: `A code was sent less than a minute ago. Check your inbox and Spam, or send a new code in ${wait} s.` };
-    // AD-002: the email is reserved from the deployment's allowance first, so a person is told plainly when email is at its
-    // limit instead of waiting for a code that never comes.
-    // The page to open after sign-in travels with the request, so the email's sign-in link lands there too (lib/auth.ts).
-    const after = safeNext(form.get("next"));
-    const outcome = await withSignInAllowance(() => authPost("/email-otp/send-verification-otp", { email, type: "sign-in" }, after ? { "x-nexus-next": after } : {}));
-    if (outcome.refused) return { error: signInLimitMessage(outcome.refused) };
-    const response = outcome.value;
-    if (response.status === 429) return { error: "Too many codes requested. Wait a while and try again." };
-    if (!response.ok) return { error: "We could not send a code right now. Try again shortly." };
-  } catch {
-    return { error: "We could not send a code right now. Try again shortly." };
-  }
+  // The page to open after sign-in travels with the request, so the email's sign-in link lands there too (lib/auth.ts).
   const next = safeNext(form.get("next"));
+  const refusal = await sendCode(email, next ? { "x-nexus-next": next } : {});
+  if (refusal) return { error: refusal };
   redirect(`/login/code?email=${encodeURIComponent(email)}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
 }
 

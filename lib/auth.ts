@@ -124,12 +124,15 @@ export const auth = betterAuth({
         try {
           // One-tap link: it opens the code page with the email and code filled in, and the person taps Sign in. Opening the
           // link alone signs nobody in, so a mail scanner that follows links cannot use up the code.
+          const forPassword = ctx?.request?.headers.get("x-nexus-code-for") === "password";
           const next = safeNextPath(ctx?.request?.headers.get("x-nexus-next"));
           const link = new URL("/login/code", process.env.BETTER_AUTH_URL);
           link.searchParams.set("code", otp);
           link.searchParams.set("email", address);
           if (next) link.searchParams.set("next", next);
-          await sendMail({ to: address, subject: `${otp} is your NEXUS sign-in code`,
+          await sendMail(forPassword ? { to: address, subject: `${otp} is your NEXUS code to set a password`,
+            text: `Type this code in Settings to set your password: ${otp}\n\nIt works once and expires in 10 minutes. Only the newest NEXUS email works. Never tell it to anyone.\n\nIf you did not ask for it, someone may be using your account: open Settings in NEXUS and end sessions on all devices.` }
+          : { to: address, subject: `${otp} is your NEXUS sign-in code`,
             text: `Tap this link to sign in to NEXUS:\n${link.href}\n\nOr type this code: ${otp}\n\nThe link and the code work once and expire in 10 minutes. Only the newest NEXUS email works.\n\nIf you did not ask for it, ignore this email.` });
           sent = true;
         } catch (error) {
