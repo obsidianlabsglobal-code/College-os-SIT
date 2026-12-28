@@ -41,7 +41,8 @@ test("a registered student checks in once with the event code and an officer sti
 
   await assert.rejects(checkIn(student,{event,code}),/an hour before the event starts/);
   await owner.query("UPDATE club_event SET starts_at=now()+interval '20 minutes',ends_at=now()+interval '2 hours' WHERE (institution_id,id)=($1,$2)",[fixtures.institution,event]);
-  await assert.rejects(checkIn(student,{event,code:`${code.slice(0,-1)}x`}),/unavailable/);
+  // One letter off, and never the same letter: about one real code in 64 ends in x.
+  await assert.rejects(checkIn(student,{event,code:code.slice(0,-1)+(code.endsWith("x")?"y":"x")}),/unavailable/);
   await assert.rejects(checkIn(outsider,{event,code}),/Only students registered/);
   await assert.rejects(checkIn(foreign,{event,code}),/unavailable/);
   await assert.rejects(checkIn(founder,{event,code}),/unavailable/);

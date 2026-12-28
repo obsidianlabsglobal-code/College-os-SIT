@@ -18,6 +18,7 @@ async function signIn(page:Page,person:string) {
 }
 
 test("admin publishes a timetable and faculty posts a corrected attendance record",async ({page},testInfo)=>{
+  test.setTimeout(150_000); // one journey of six sign-ins and some thirty pages
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url || !["127.0.0.1","localhost"].includes(new URL(url).hostname)) throw Error("Local test database required.");
   const room = randomUUID(), assignment = randomUUID();
