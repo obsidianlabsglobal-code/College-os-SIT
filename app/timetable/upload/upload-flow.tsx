@@ -54,7 +54,11 @@ export function UploadFlow({ context, section, classContext, saver, accept, phot
       setDraft(d => d && ({ ...d, subjects: d.subjects.some(s => s.key === key) ? d.subjects : [...d.subjects, { key, code: null, name: text.slice(0, 120), teachers: [], add: true }],
         cells: d.cells.map((c, i) => i !== cellIndex ? c : { ...c, entries: c.entries.map((e, j) => j !== entryIndex ? e : { ...e, subject: `new:${key}`, skip: false }) }) }));
     } else if (value === "skip") update(cellIndex, entryIndex, { skip: true });
-    else update(cellIndex, entryIndex, { subject: value, skip: false });
+    else {
+      // The subject's only teacher comes with it, unless the file or the person already named one.
+      const entry = draft?.cells[cellIndex].entries[entryIndex], only = classContext.subjects.find(s => s.id === value)?.teachers;
+      update(cellIndex, entryIndex, { subject: value, skip: false, ...(only?.length === 1 && !entry?.teacher && !entry?.teacherHint ? { teacher: only[0].id } : {}) });
+    }
   };
 
   const subjectName = (value: string) => value.startsWith("new:") ? draft?.subjects.find(s => `new:${s.key}` === value)?.name

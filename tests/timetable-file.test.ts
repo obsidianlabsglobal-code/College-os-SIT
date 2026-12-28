@@ -84,6 +84,26 @@ test("strict matching: an ambiguous short name, an unknown word or a shared name
   assert.match(draft.notes.join(" "), /placed on the college's periods in order/);
 });
 
+test("a cell that names its subject and its teacher needs no question", () => {
+  const both: ClassContext = { ...ctx, subjects: [
+    { id: "o-itp", name: "Introduction to Programming", code: "24CS101", teachers: [{ id: "t-rohan", name: "Rohan Roy" }] },
+    { id: "o-calc", name: "Calculus", code: "24MA101", teachers: [{ id: "t-rohan", name: "Rohan Roy" }, { id: "t-meera", name: "Meera Iyer" }] },
+    { id: "o-new", name: "Technical English", code: "24EN101", teachers: [] }],
+    staff: [{ id: "t-rohan", name: "Rohan Roy" }, { id: "t-meera", name: "Meera Iyer" }] };
+  const read = (...texts: string[]) => {
+    const draft = ok(readDraft(readCsv(`Day,P1,P2,P3,P4,P5,P6\nMonday,${texts.map(t => `"${t}"`).join(",")}\nTuesday,24CS101\n`), both, "x.csv"));
+    return draft.cells.filter(c => c.day === 1).map(c => [c.entries[0].subject, c.entries[0].teacher, c.entries[0].teacherHint, entryProblems(c.entries[0], c, draft).length]);
+  };
+  assert.deepEqual(read("Introduction to Programming (Rohan Roy)", "24CS101", "Calculus (Prof. Meera Iyer)", "24MA101 - Meera Iyer", "Calculus\nMeera Iyer", "Calculus / Rohan Roy"), [
+    ["o-itp", "t-rohan", "", 0], ["o-itp", "t-rohan", "", 0], ["o-calc", "t-meera", "", 0], ["o-calc", "t-meera", "", 0], ["o-calc", "t-meera", "", 0], ["o-calc", "t-rohan", "", 0]]);
+  // Another teacher than the subject's own is taken at the file's word; a teacher without an account is kept by name.
+  assert.deepEqual(read("Introduction to Programming (Meera Iyer)", "24CS101 (Dr. Kavya Rao)"), [["o-itp", "t-meera", "", 0], ["o-itp", "pending:Dr. Kavya Rao", "Dr. Kavya Rao", 0]]);
+  // Words that may not be a name, a subject with two teachers and none named, and an unknown subject still ask.
+  assert.deepEqual(read("Introduction to Programming (Extra Class)", "Calculus", "Pottery (Rohan Roy)"), [["o-itp", "", "Extra Class", 1], ["o-calc", "", "", 1], ["", "", "", 2]]);
+  // The file names a subject's teacher once: its other cells follow.
+  assert.deepEqual(read("Technical English (Meera Iyer)", "24EN101"), [["o-new", "t-meera", "", 0], ["o-new", "t-meera", "", 0]]);
+});
+
 test("cell text: batches, initials and times", () => {
   assert.deepEqual(cellEntries("PE Lab (B2)/ SS & DSP Lab (B1) (LM,HKS/GKM,SK)"), [
     { text: "PE Lab", batch: "B2", hints: ["LM", "HKS"] }, { text: "SS & DSP Lab", batch: "B1", hints: ["GKM", "SK"] }]);

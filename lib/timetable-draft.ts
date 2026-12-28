@@ -240,6 +240,22 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
     return null;
   };
 
+  const known = (text: string) => { const item = legendFor(text); return item !== null || subjectFor(text, null) !== null; };
+  // A cell that also names its teacher: "Subject (Teacher)", "Subject - Teacher" or "Subject Teacher". Read only when what is
+  // left is a subject by itself, and the name is one teacher's; a full name in brackets that fits nobody is kept to ask about.
+  const withTeacher = (text: string): { subject: string; names: string[] } | null => {
+    if (known(text)) return null;
+    const bracket = text.match(/^(.+?)\s*[([]([^()[\]]+)[)\]]$/), words = text.split(" ");
+    const ways = bracket ? [[bracket[1], bracket[2]]] : words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" ").replace(/[\s:;,/–—-]+$/, ""), words.slice(i + 1).join(" ").replace(/^[\s:;,/–—-]+/, "")]);
+    for (const [subject, name] of ways) {
+      if (!known(subject)) continue;
+      const names = name.split(/\s*[,/&]\s*|\s+and\s+/i).filter(Boolean), found = names.filter(n => staffBy(n));
+      if (found.length) return { subject, names: found };
+      if (bracket && /^\p{L}[\p{L}.]*( \p{L}[\p{L}.]*)+$/u.test(name.trim())) return { subject, names: [name.trim()] };
+    }
+    return null;
+  };
+
   const cells: DraftCell[] = [];
   const classSlot = new Map(classColumns.map((c, i) => [c.index, slotOf(i)]));
   for (const { i, day } of dayRowIndexes) {
@@ -251,10 +267,11 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
       if (covered.some(x => x.kind === "break")) { notes.push(`A class on ${["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]} runs across a break in the file; it is kept to one period.`); }
       const span = covered.some(x => x.kind === "break") ? 1 : covered.filter(x => x.kind === "class").length || 1;
       const entries: DraftEntry[] = cellEntries(cell.text).map(e => {
-        const whole = legendFor(e.text), firstWord = e.text.split(/\s+/)[0] ?? "";
-        const found = whole ?? (firstWord !== e.text ? legendFor(firstWord) : null);
+        const split = withTeacher(e.text), text = split?.subject ?? e.text, inCell = split?.names ?? e.hints;
+        const whole = legendFor(text), firstWord = text.split(/\s+/)[0] ?? "";
+        const found = whole ?? (firstWord !== text ? legendFor(firstWord) : null);
         const item = found === "ambiguous" ? null : found;
-        const subject = found === "ambiguous" ? null : subjectFor(e.text, item) ?? (item ? null : subjectFor(firstWord, null));
+        const subject = found === "ambiguous" ? null : subjectFor(text, item) ?? (item ? null : subjectFor(firstWord, null));
         let subjectValue = subject?.id ?? "";
         if (!subject && item) {
           const key = subjectKey(item.code, item.title);
@@ -262,7 +279,7 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
           subjectValue = `new:${key}`;
         }
         // Teacher: the subject's only teacher, else the one person the file's names or initials point to.
-        const hints = [...e.hints, ...(item ? (e.hints.length ? [] : [...item.faculty, ...item.initials]) : [])];
+        const hints = inCell.length ? inCell : item ? [...item.faculty, ...item.initials] : [];
         const named = [...new Map(hints.map(staffBy).filter((t): t is Teacher => !!t).map(t => [t.id, t])).values()];
         let teacher = "";
         // A name or initials in the file that don't fit the subject's teacher mean someone else teaches it: never assume.
@@ -270,11 +287,13 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
         if (subject?.teachers.length === 1 && (!hints.length || fits(subject.teachers[0]))) teacher = subject.teachers[0].id;
         else if (named.length === 1) teacher = named[0].id;
         else if (subject && named.length > 1) { const both = named.filter(t => subject.teachers.some(x => x.id === t.id)); if (both.length === 1) teacher = both[0].id; }
-        const hintNames = item?.faculty.length ? item.faculty : e.hints;
+        const hintNames = split ? split.names : item?.faculty.length ? item.faculty : e.hints;
         // A teacher the file names who matches no College OS account yet: the class keeps their name until they join.
         // When the names fit more than one account, the person chooses instead.
         const anyone = hints.some(h => ctx.staff.some(t => { const k = personKeys(h), own = personKeys(t.name); return (k.full && k.full === own.full) || h.trim() === own.initials; }));
-        if (!teacher && hintNames.length && !anyone) teacher = `${PENDING}${hintNames.join(" / ").slice(0, 120)}`;
+        // Words in brackets without "Prof." or "Dr." may not be a name at all ("Extra Class"), so those are asked about.
+        const surely = !split || titleWords.test(split.names[0].split(/[\s.]/)[0]);
+        if (!teacher && hintNames.length && !anyone && surely) teacher = `${PENDING}${hintNames.join(" / ").slice(0, 120)}`;
         let batch = "";
         if (e.batch) {
           const found = ctx.batches.filter(b => norm(b.name) === norm(e.batch!) || norm(b.name) === `batch${e.batch!.slice(1)}` || norm(b.name).endsWith(e.batch!.slice(1)) && norm(b.name).replace(/\d+$/, "") === "batch");
@@ -289,6 +308,13 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
       });
       cells.push({ day, slot: classSlot.get(c.index)!, span, entries });
     }
+  }
+  // A subject with no teacher in College OS yet, whose teacher the file writes in only some of its cells.
+  const all = cells.flatMap(c => c.entries);
+  for (const e of all) {
+    if (!e.subject || e.teacher || e.teacherHint || ctx.subjects.find(s => s.id === e.subject)?.teachers.length) continue;
+    const listed = [...new Set(all.filter(x => x.subject === e.subject && x.teacher).map(x => x.teacher))];
+    if (listed.length === 1) e.teacher = listed[0];
   }
   if (!cells.length) return { error: "The timetable in this file has no classes in it." };
   if (classColumns.length > collegeClass.length && !filePeriods) notes.push(`The file has ${classColumns.length} periods but the college has ${collegeClass.length}. Classes in the extra periods can't be placed.`);
