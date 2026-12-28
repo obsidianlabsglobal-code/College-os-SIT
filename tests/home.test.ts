@@ -117,11 +117,13 @@ test("student: the next class is the timetable's, a cancelled one is said and ne
     assert.deepEqual([view.main.eyebrow, view.main.title, view.main.live], ["Class now", "Fictional Signals", true]);
     assert.equal(view.items[0].what, "Fictional Maths class cancelled");
   }, noClasses);
-  await during(async () => { await lesson(id.signals, 1500, 1560); await lesson(id.signals, 3000, 3060);
-    await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) SELECT $1,gen_random_uuid(),'Fictional holiday','holiday',d,d,$2 FROM (SELECT ((now()+interval '1500 minutes') AT TIME ZONE $3)::date AS d) x", [i, who("mira").account, tz]);
+  // Home carries the classes of today and tomorrow, and the next one that is held, so the holiday is tomorrow at any hour of the night.
+  const tomorrow = until("10:00") + 1440;
+  await during(async () => { await lesson(id.signals, tomorrow, tomorrow + 60); await lesson(id.signals, tomorrow + 1440, tomorrow + 1500);
+    await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) SELECT $1,gen_random_uuid(),'Fictional holiday','holiday',d,d,$2 FROM (SELECT (now() AT TIME ZONE $3)::date+1 AS d) x", [i, who("mira").account, tz]);
   }, async () => {
     const day = await studentDay(who("asha")), view = (await studentHome(who("asha"), tz))!;
-    assert.equal(day.classes.find(c => c.start.getTime() < Date.now() + 1600 * 60_000)?.holiday, "Fictional holiday");
+    assert.equal(day.classes.find(c => c.start.getTime() < Date.now() + (tomorrow + 100) * 60_000)?.holiday, "Fictional holiday");
     const shown = day.classes.find(c => view.main.action!.href.includes(c.id))!;
     assert.equal(shown.holiday, null, "the class after the holiday is the next one");
   }, [...noClasses, "DELETE FROM calendar_entry WHERE institution_id=$1"]);
@@ -217,7 +219,7 @@ test("transport office and driver: today's trip, only the driver's own, only in 
   const vehicle = await changeTransportCatalog(desk, { operation: "create-vehicle", title: "Bus 4", seats: 30, capacity: 35 });
   const schedule = await changeTransportCatalog(desk, { operation: "create-schedule", route, vehicle, weekday: 3, departure: "07:00" });
   await q(`INSERT INTO transport_trip (institution_id,id,schedule_id,route_id,revision,vehicle_id,service_on,scheduled_departure_at,mode,state,created_by,driver_id)
-    VALUES ($1,gen_random_uuid(),$2,$3,1,$4,(now() AT TIME ZONE 'Asia/Kolkata')::date,now()+interval '5 minutes','simulated','scheduled',$5,$6)`, [i, schedule, route, vehicle, who("bus").account, who("ravi").account]);
+    VALUES ($1,gen_random_uuid(),$2,$3,1,$4,(now() AT TIME ZONE 'Asia/Kolkata')::date,least(now()+interval '5 minutes',(((now() AT TIME ZONE 'Asia/Kolkata')::date+1)::timestamp AT TIME ZONE 'Asia/Kolkata')-interval '1 second'),'simulated','scheduled',$5,$6)`, [i, schedule, route, vehicle, who("bus").account, who("ravi").account]);
   try {
     process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED = "false";
     assert.equal((await driverHome(who("ravi"), tz))!.main.title, "No trip for you", "practice trips are off");

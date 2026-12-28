@@ -7,6 +7,7 @@ import { placeSlot, weekdays, type Period } from "../../../lib/timetable-periods
 import type { ActionState } from "../../actions/workflow";
 import { timetableGridAction } from "./actions";
 import styles from "./grid.module.css";
+import { orLost } from "../../../lib/lost-answer";
 
 type Context = { institution: string; role: string };
 type Cell = { day: number; period: number; slot?: GridSlot };
@@ -14,7 +15,7 @@ const days = [1, 2, 3, 4, 5, 6];
 const dayNames = weekdays;
 
 function useResult(onDone: (message: string) => void) {
-  const [state, invoke, pending] = useActionState(timetableGridAction, {} as ActionState);
+  const [state, invoke, pending] = useActionState(orLost(timetableGridAction, false), {} as ActionState);
   const seen = useRef(state);
   useEffect(() => {
     if (state === seen.current) return;

@@ -3,11 +3,12 @@
 import { useActionState, useState } from "react";
 import { calendarFeedAction } from "../actions/calendar-feed";
 import { useClientReady } from "../experience/use-client-ready";
+import { orLost } from "../../lib/lost-answer";
 
 /** Make, replace or stop the calendar address. A new address is shown here once, with how to add it on each kind of phone. */
 export function CalendarAddress({ context, active }: { context: { institution: string; role: string }; active: boolean }) {
   const ready = useClientReady();
-  const [state, act, pending] = useActionState(calendarFeedAction, {});
+  const [state, act, pending] = useActionState(orLost(calendarFeedAction, false), {});
   const [copied, setCopied] = useState("");
   const address = active ? state.address : undefined;
   return <form action={act} className="stack" aria-busy={pending}>

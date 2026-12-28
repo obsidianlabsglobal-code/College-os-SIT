@@ -1,12 +1,43 @@
 name: CI
+# One run used to do everything in one line, about 50 minutes. The same steps now run side by side, each on its own computer with its own freshly seeded database.
+# Nothing is left out: tests/ci-parts.test.ts checks that the parts together hold every browser test, and "verify" is only green when every part is.
 on:
   push:
   pull_request:
 permissions:
   contents: read
 jobs:
-  verify:
+  part:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every part runs to its end, so one run shows everything there is to fix.
+      fail-fast: false
+      matrix:
+        part: [checks, node, browser 1, browser 2, browser 3, browser 4, browser 5, browser 6, browser 7, pages 1, pages 2, pages 3, pages 4, pages 5, pages 6, settings]
+        include:
+          - part: checks
+            # Everything that is installed, the development parts as well.
+            run: npm audit --audit-level=high && npm run lint && npm run typecheck
+          - part: node
+            run: npm test
+          # Every browser test but the two that visit all pages of all roles, in seven groups of files. One test file always stays whole, in its own order.
+          - { part: browser 1, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=1/7' }
+          - { part: browser 2, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=2/7' }
+          - { part: browser 3, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=3/7' }
+          - { part: browser 4, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=4/7' }
+          - { part: browser 5, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=5/7' }
+          - { part: browser 6, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=6/7' }
+          - { part: browser 7, browser: true, run: 'npm run test:e2e -- --reporter=list --grep-invert "layout-audit\.e2e|a11y-pages\.e2e" --shard=7/7' }
+          # Those two, role by role: their tests do not depend on each other.
+          - { part: pages 1, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=1/6' }
+          - { part: pages 2, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=2/6' }
+          - { part: pages 3, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=3/6' }
+          - { part: pages 4, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=4/6' }
+          - { part: pages 5, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=5/6' }
+          - { part: pages 6, browser: true, run: 'npm run test:e2e -- layout-audit a11y-pages --reporter=list --fully-parallel --shard=6/6' }
+          - { part: settings, browser: true }
     services:
       postgres:
         image: postgres:18
@@ -33,7 +64,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=dev --audit-level=high
       - name: Create restricted runtime role
         run: |
           node --input-type=module <<'JS'
@@ -48,37 +78,46 @@ jobs:
           }
           JS
       - run: npm run db:migrate && npm run db:migrate && npm run db:seed
-      - id: build
-        run: npm run lint && npm run typecheck && npm run build
-      - run: npm test
-      # The browser tests run even when a node test failed (the job stays red): one run then shows everything there is to fix.
+      - run: npm run build
+        if: matrix.browser || matrix.part == 'checks'
       - run: npx playwright install --with-deps chromium
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-      - run: npm run test:e2e
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: matrix.browser
+      - name: Run this part
+        if: matrix.run
+        run: ${{ matrix.run }}
       # The transport and bus browser tests skip themselves without the fictional test settings, which production startup
       # refuses. Run them here on the development server with fictional values only; never set these for the pilot.
       - name: Transport and bus browser tests (fictional settings, development server)
-        # Runs even when the main browser suite failed, so transport results are never hidden by an unrelated failure.
-        if: ${{ !cancelled() }}
+        if: matrix.part == 'settings'
         env:
           NEXUS_TRANSPORT_LOCAL_TEST: '1'
           NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
           NEXUS_TRANSPORT_BOARDING_SECRET: fictional-ci-boarding-secret-for-tests
-        run: npx playwright test transport-boarding transport-driver transport-design-v2 transport-route-comparison transport-pickup-eta transport-real-clock-local transport-iphone search.e2e
+        run: npx playwright test transport-boarding transport-driver transport-design-v2 transport-route-comparison transport-pickup-eta transport-real-clock-local transport-iphone guide-driver-phone search.e2e --reporter=list
       # Live transport (driver phone location to My Bus) needs live tracking switched on, so it gets its own server.
       - name: Live transport browser test (fictional settings, development server)
-        if: ${{ !cancelled() }}
+        # Runs even when the step before failed, so one result never hides another.
+        if: ${{ !cancelled() && matrix.part == 'settings' }}
         env:
           NEXUS_TRANSPORT_LOCAL_TEST: '1'
           NEXUS_TRANSPORT_LIVE_ENABLED: 'true'
         # A second development server in the same checkout can reuse the first one's cache and reload pages in a loop.
-        run: rm -rf .next/dev && npx playwright test transport-live-location transport-week-trips
-      - run: npx playwright test --config playwright.tutor.config.ts
-        if: ${{ !cancelled() }}
+        run: rm -rf .next/dev && npx playwright test transport-live-location transport-week-trips --reporter=list
+      - run: npx playwright test --config playwright.tutor.config.ts --reporter=list
+        if: ${{ !cancelled() && matrix.part == 'settings' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results ${{ matrix.part }}
           path: test-results/
           if-no-files-found: ignore
+  # The one result to look at (and to require): green only when every part is.
+  verify:
+    if: always()
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.part.result }}

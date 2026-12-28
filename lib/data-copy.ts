@@ -94,6 +94,6 @@ export function copyPage(copy: DataCopy, name: string) {
       `<tr>${Object.values(row).map(value => `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}</section>`).join("\n");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your data at ${escape(copy.college)}</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:0 auto;padding:24px 16px}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:2rem}div{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border:1px solid #8888;padding:6px 8px;text-align:left;vertical-align:top;white-space:pre-wrap}</style></head>
-<body><h1>Your data at ${escape(copy.college)}</h1><p>For ${escape(name)}. Made on ${escape(copy.made)}. ${escape(NOT_IN_THE_COPY)}</p>
-${sections}</body></html>`;
+<body><main><h1>Your data at ${escape(copy.college)}</h1><p>For ${escape(name)}. Made on ${escape(copy.made)}. ${escape(NOT_IN_THE_COPY)}</p>
+${sections}</main></body></html>`;
 }

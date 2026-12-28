@@ -178,3 +178,26 @@ Scripts: about 130 of the 156 KB are React and Next.js; what is left is small an
 - Not measured on Vercel and Neon, and the pages were not looked at in a browser here: CI takes the pictures.
 - One process stays the limit for a burst. On Vercel more servers start; 50 students on one server is the worst case.
 - The marks page still sends 299 KB of HTML (30 KB compressed) for a teacher with 17 mentees.
+
+# From the press on (28 Dec 2026, round 4)
+
+**What a link did before.** Next.js reads a small note about the address of every link in sight (about 300 bytes, no database request). These pages depend on who asks, so nothing of the page itself
+came ahead: the page was asked for when the finger came up.
+
+**What it does now.** The page is asked for when the finger or mouse goes down (`app/experience/open-ahead.tsx`, rules in `lib/open-ahead.ts`). A press lasts about 80 ms. The router waits for that
+request and sends no second one. A home that is only looked at makes no extra database request, and neither does pointing at a link. With data saver on, or on a 2G line, nothing is asked for ahead. A finger that
+starts a scroll on a link inside the page is given 50 ms to show it.
+
+Loading the bar's pages in the background was measured and left out: one page costs 4 to 8 database requests, so four of them and the main button's would be about 30 for every home view.
+
+| | Server, middle of 20 | After an 80 ms press, before | now | With 150 ms of line, before | now |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Student: timetable, materials, notices, my academics | 76, 11, 23, 70 ms | the same | 0 | 161 to 226 ms | 81 to 146 ms |
+| Teacher: timetable, notices, marks, roll sheet | 87, 28, 61, 30 ms | the same | 0 to 7 ms | 178 to 237 ms | 98 to 157 ms |
+| Office: approvals, setup, notices | 17, 10, 30 ms | the same | 0 | 160 to 180 ms | 80 to 100 ms |
+
+The server's time was measured on the production build with the college of 1,000 students. The rest is worked out from it (time minus the press); drawing the page in the browser is not in it. `tests/open-ahead.e2e.ts` prints the
+real times in a browser. A page that was asked for ahead is kept for at most 30 seconds, the least the router allows, and any saving clears it.
+
+**The same college again on this build.** Ten core pages, 20 views each: 75% within 22 to 89 ms, slowest 127 ms, 4 to 9 database requests. Many homes at once: 50 in 0.85 to 0.86 s (95%; 1.11 s for the first burst
+after a start), 100 in 1.6 s, 300 in 4.9 s, no failed answer and no missing part.

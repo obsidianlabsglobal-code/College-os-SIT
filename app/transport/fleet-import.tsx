@@ -2,11 +2,12 @@
 import { wallTime } from "../../lib/time-format";
 import { useActionState, useRef, useState } from "react";
 import { importFleetAction, type FleetImportState } from "../actions/transport";
+import { orLost } from "../../lib/lost-answer";
 
 const header = "bus,seats,capacity,route_code,route_name,direction,service_date,driver_email,stop_name,latitude,longitude,scheduled_time";
 
 export function FleetImport({institution}:{institution:string}) {
-  const [state, run, busy] = useActionState(importFleetAction, {} as FleetImportState);
+  const [state, run, busy] = useActionState(orLost(importFleetAction, false), {} as FleetImportState);
   const [csv, setCsv] = useState("");
   const [reviewed, setReviewed] = useState("");
   const [fileError, setFileError] = useState("");

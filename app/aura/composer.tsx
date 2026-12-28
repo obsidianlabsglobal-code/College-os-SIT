@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useRef, useSyncExternalStore } from "react";
+import { useActionState, useRef, useState, useSyncExternalStore } from "react";
 import { auraAction } from "../actions/aura";
 import styles from "./aura.module.css";
+import { orLost } from "../../lib/lost-answer";
 
 const subscribe = () => () => undefined;
 
@@ -10,17 +11,19 @@ export function Composer({ institution, role, nonce, suggestions, modelEnabled, 
   institution: string; role: string; nonce: string; suggestions: string[]; modelEnabled:boolean; provider?: string; notice?: string | null;
 }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
-  const [state, invoke, pending] = useActionState(auraAction, {});
+  const [state, invoke, pending] = useActionState(orLost(auraAction, false), {});
+  // React empties a form when its action ends; after a refusal or a lost connection the question comes back into the box.
+  const [asked, setAsked] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  return <form ref={form} action={invoke} className={styles.composer} data-art="weave" aria-describedby="aura-composer-help">
+  return <form ref={form} action={data => { setAsked(String(data.get("message") ?? "")); invoke(data); }} className={styles.composer} data-art="weave" aria-describedby="aura-composer-help">
     <input type="hidden" name="institution" value={institution} />
     <input type="hidden" name="role" value={role} />
     <input type="hidden" name="operation" value="ask" />
     <input type="hidden" name="nonce" value={nonce} />
     <label htmlFor="aura-message">Ask AURA</label>
     <div className={styles.composerRow}>
-      <input ref={input} id="aura-message" name="message" type="text" required maxLength={600} autoComplete="off"
+      <input ref={input} id="aura-message" name="message" type="text" required maxLength={600} autoComplete="off" defaultValue={state.error ? asked : ""}
         enterKeyHint="send" placeholder={role === "student" ? "e.g. can I miss my next class?" : "e.g. my assignments"} disabled={!ready || pending} />
       <button className="button" disabled={!ready || pending}>{pending ? "Checking…" : "Ask"}</button>
     </div>

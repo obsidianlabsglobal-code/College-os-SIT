@@ -7,6 +7,7 @@ import { entryProblems, norm, PENDING, pendingName, type ClassContext, type Draf
 import { weekdays, type Period } from "../../../lib/timetable-periods";
 import { readTimetableFile, saveTimetableUpload, type ReadState, type UploadState } from "./actions";
 import styles from "./upload.module.css";
+import { orLost } from "../../../lib/lost-answer";
 
 type Props = {
   context: { institution: string; role: string };
@@ -24,8 +25,8 @@ type Props = {
 const clockText = (t: string) => wallTime(t);
 
 export function UploadFlow({ context, section, classContext, saver, accept, photoReader, template, grid, waiting }: Props) {
-  const [read, readFile, reading] = useActionState(readTimetableFile, {} as ReadState);
-  const [saved, save, saving] = useActionState(saveTimetableUpload, {} as UploadState);
+  const [read, readFile, reading] = useActionState(orLost(readTimetableFile, true), {} as ReadState);
+  const [saved, save, saving] = useActionState(orLost(saveTimetableUpload, false), {} as UploadState);
   const [draft, setDraft] = useState<Draft | null>(waiting?.draft ?? null);
   const [file, setFile] = useState<File | null>(null);
   // A newly read file replaces the draft (adjusting state while rendering, React's pattern for following a changed value).

@@ -386,7 +386,7 @@ export function DriverConsole(){
   ];
   const tripState=(t:DriverTodayTrip)=>t.state==="active"?tx("ನಡೆಯುತ್ತಿದೆ","On trip"):t.state==="completed"?tx("ಮುಗಿದಿದೆ","Done")
     :t.state==="cancelled"?tx("ರದ್ದಾಗಿದೆ","Cancelled"):tx("ಮುಂದೆ","Later");
-  return <main className="driver-console" data-trip-state={active?"on-trip":"ready"} data-locked={active&&locked||undefined} lang={english?"en-IN":"kn-IN"}>
+  return <main id="main" className="driver-console" data-trip-state={active?"on-trip":"ready"} data-locked={active&&locked||undefined} lang={english?"en-IN":"kn-IN"}>
     <header className="driver-row driver-top"><div><p>{tx("ಸಾರಿಗೆ ಸೇವೆ","Transport service")}</p><h1>NEXUS Driver</h1></div>
       {!locked&&action(tx("English","ಕನ್ನಡ"),"◉",()=>language(!english),undefined,"language")}
     </header>

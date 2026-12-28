@@ -9,6 +9,7 @@ import { editorHeight, editorLayout, editorWidth, fitView, typedPosition, type V
 import { outOfOrderStops, sameStopName } from "../../lib/transport/stop-names";
 import editor from "./route-setup.module.css";
 import styles from "./stop-pins.module.css";
+import { noAnswer } from "../../lib/lost-answer";
 
 export type PinStop = { id: string; order: number; label: string; lat: number | null; lon: number | null;
   placedBy: "office" | "driver" | "rider" | null; confirmed: boolean; time?: string | null; riders?: number };
@@ -59,7 +60,7 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
   };
   const alike = current ? placed.filter(s => s.id !== current.id && sameStopName(s.label, current.label)) : [];
   const send = (input: { operation: "place" | "confirm" | "clear" | "move" | "join"; stop: string; lat?: number; lon?: number; direction?: "up" | "down"; into?: string }) => start(async () => {
-    const r = await stopPinAction(institution, role, { ...input, route: route.id });
+    const r = await stopPinAction(institution, role, { ...input, route: route.id }).catch(noAnswer);
     setNote(r.error ? { ok: false, text: r.error } : { ok: true, text: r.message ?? "Saved." });
     if (!r.error) { setPending(null); setTyped(""); setFound(null); setJoining(null); router.refresh(); }
   });

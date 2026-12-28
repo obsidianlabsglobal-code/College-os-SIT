@@ -3,12 +3,13 @@ import { wallTime } from "../../../lib/time-format";
 import { useActionState, useRef, useState } from "react";
 import { importRoutesAction, type RouteImportState } from "../../actions/route-setup";
 import styles from "../../experience/route-setup.module.css";
+import { orLost } from "../../../lib/lost-answer";
 
 const header = "route_code,route_name,stop_order,stop_name,latitude,longitude,pickup_time,direction";
 
 /** Routes from a spreadsheet: preview every row with its problems, then save each route's stops as a draft. Mirrors the fleet import. */
 export function RouteImport({ institution }: { institution: string }) {
-  const [state, run, busy] = useActionState(importRoutesAction, {} as RouteImportState);
+  const [state, run, busy] = useActionState(orLost(importRoutesAction, false), {} as RouteImportState);
   const [sheet, setSheet] = useState("");
   const [reviewed, setReviewed] = useState("");
   const [fileError, setFileError] = useState("");
