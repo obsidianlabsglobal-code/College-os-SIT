@@ -80,8 +80,9 @@ test("a made-up student with a record in every table: nothing of theirs is left 
       LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I',r.t,r.conname); END LOOP; END $$`);
     await client.query(`INSERT INTO "user"(id,name,email,image,"emailVerified") VALUES ($1,$2,$3,$4,true)`, [person, name, email, `https://example.invalid/${secret}.png`]);
     await client.query("SET LOCAL session_replication_role=replica");
-    const { rows: columns } = await client.query<{ table: string; column: string; type: string; skip: boolean }>(`SELECT k.relname AS table,a.attname AS column,format_type(a.atttypid,NULL) AS type,a.attidentity<>'' OR a.attgenerated<>'' AS skip
-      FROM pg_attribute a JOIN pg_class k ON k.oid=a.attrelid WHERE k.relkind='r' AND k.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped ORDER BY k.relname,a.attnum`);
+    // A number that the database counts itself (skip) is left to it: a row that another test left behind may hold the first one.
+    const { rows: columns } = await client.query<{ table: string; column: string; type: string; skip: boolean }>(`SELECT k.relname AS table,a.attname AS column,format_type(a.atttypid,NULL) AS type,a.attidentity<>'' OR a.attgenerated<>'' OR coalesce(pg_get_expr(d.adbin,d.adrelid) LIKE 'nextval(%',false) AS skip
+      FROM pg_attribute a JOIN pg_class k ON k.oid=a.attrelid LEFT JOIN pg_attrdef d ON (d.adrelid,d.adnum)=(a.attrelid,a.attnum) WHERE k.relkind='r' AND k.relnamespace='public'::regnamespace AND a.attnum>0 AND NOT a.attisdropped ORDER BY k.relname,a.attnum`);
     const values: Record<string, string> = { uuid: same, integer: "1", smallint: "1", bigint: "1", numeric: "1", "double precision": "1", real: "1", boolean: "false", date: "2026-01-05", "timestamp with time zone": "2026-01-05T10:00:00Z", "timestamp without time zone": "2026-01-05T10:00:00Z",
       "time without time zone": "10:00", tstzrange: "[2026-01-05T10:00Z,2026-01-05T11:00Z)", daterange: "[2026-01-05,2026-01-06)", interval: "1 hour", text: "x", "character varying": "x", json: "{}", jsonb: "{}", bytea: "\\x00", "text[]": "{}", "uuid[]": "{}", "smallint[]": "{}", "integer[]": "{}", "boolean[]": "{}" };
     // The words of a rule that finds the person in a longer way, and the few states the tool waits for.

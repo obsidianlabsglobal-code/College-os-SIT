@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { signOut } from "./sign-out";
+import { heightOf } from "./support/size";
 
 async function signIn(page: Page, person: string) {
   if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
@@ -60,7 +61,7 @@ test("a member chooses notifications per kind and channel and reads only their o
     await expect(cards.getByRole("listitem").filter({ hasText: `Letter received ${tag}` })).toContainText("Hidden: you turned this off");
     await expect(cards.getByRole("listitem").filter({ hasText: `Bus approaching ${tag}` })).toContainText("Shown on your phone");
     await expect(page.getByText(`Driver report ${tag}`)).toHaveCount(0);
-    for (const link of await cards.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const link of await cards.getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
     await noOverflow(page, 390);
     await page.screenshot({ path: testInfo.outputPath("notifications-390.png"), fullPage: true });
 

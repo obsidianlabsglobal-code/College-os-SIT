@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { busDelayFixture } from "./bus-delay-fixture";
+import { heightOf } from "./support/size";
 
 for (const [width, day] of [[390, "2026-10-28"], [1366, "2026-10-21"]] as const) test(`the teacher accepts a covered bus delay as an excused absence at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
@@ -35,7 +36,7 @@ for (const [width, day] of [[390, "2026-10-28"], [1366, "2026-10-21"]] as const)
 
     await region.getByLabel(`Reason for ${student.name}`).fill("Bus breakdown confirmed");
     const accept = region.getByRole("button", { name: `Accept as excused absence for ${student.name}`, exact: true });
-    expect((await accept.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(accept)).toBeGreaterThanOrEqual(44);
     await accept.focus();
     await page.keyboard.press("Enter");
     await expect(region.getByText("Accepted: excused absence", { exact: true })).toBeVisible();

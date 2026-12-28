@@ -52,7 +52,7 @@ jobs:
         env:
           NEXUS_TRANSPORT_DEMO_SEED: '1'
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       - run: npx playwright test tests/layout-audit.e2e.ts
       # The report is also printed to the log, so it can be read where artifact downloads are not reachable.
       - name: Print the layout report

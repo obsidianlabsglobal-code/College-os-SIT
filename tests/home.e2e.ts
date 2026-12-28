@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { menus } from "../lib/workspace-menu";
 import type { Role } from "../lib/scope";
+import { heightOf } from "./support/size";
 
 // Every role's home is one calm screen: one main thing, at most five lines that need the person. Every other page is in the
 // menu's closed groups. It is measured the way a person meets it: how many things there are to press, and how many words to read.
@@ -40,7 +41,7 @@ for (const [index, [person, role]] of people.entries())
         const lines = needs.getByRole("listitem");
         if (await needs.count()) expect(await lines.count()).toBeLessThanOrEqual(5);
         if (await lines.count()) await expect(lines.first()).toBeInViewport();
-        for (const link of await lines.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const link of await lines.getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
         const seen = await home.evaluate(el => { const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only");
           return { press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(shown).map(e => e.textContent!.trim()), words: (el as HTMLElement).innerText.split(/\s+/).filter(w => /\w/.test(w)).length }; });
         console.log(`HOME ${role} ${width} press=${seen.press.length} words=${seen.words}`);
@@ -66,7 +67,7 @@ for (const [index, [person, role]] of people.entries())
         await page.keyboard.press("Enter");
         const pages = first.getByRole("link");
         await expect(pages.first()).toBeVisible();
-        for (const link of await pages.all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        for (const link of await pages.all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${role} with a group open at ${width}`).toBe(width);
       }
       const overview = await page.goto(`/overview?institution=${f.institution}&role=${role}`);

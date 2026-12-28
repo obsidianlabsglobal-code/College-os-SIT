@@ -52,6 +52,6 @@ jobs:
         env:
           NEXUS_TRANSPORT_DEMO_SEED: '1'
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       # Pictures and paint times go to the log as text; scripts/read-shots.py reads them back. Fictional data only.
       - run: npx playwright test --config playwright.screens.config.ts --reporter=line

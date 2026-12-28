@@ -7,6 +7,7 @@ import { menuLink } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 test("a teacher hides Start here for good and sees the waiting-approvals badge", async ({ page }, info) => {
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
@@ -47,7 +48,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     await expect(start).toBeVisible();
     await start.getByText("New here? Your first three steps").click();
     const hide = start.getByRole("button", { name: "Got it, hide this" });
-    expect((await hide.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(hide)).toBeGreaterThanOrEqual(44);
     await hide.click();
     await expect(start).toHaveCount(0);
     await page.reload();

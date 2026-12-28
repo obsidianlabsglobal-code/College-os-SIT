@@ -6,6 +6,7 @@ import {randomUUID} from "node:crypto";
 import {join} from "node:path";
 import {Client} from "pg";
 import {fixtures as f,demoEmail,demoPassword} from "../scripts/fixtures";
+import { toStep } from "./support/size";
 
 const shot=(info:TestInfo,name:string)=>process.env.EVIDENCE_DIR ? join(process.env.EVIDENCE_DIR,name) : info.outputPath(name);
 const overflow=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -75,7 +76,7 @@ test("a teacher records a 60-student roll on a phone inside 45 seconds at a huma
       await tile.scrollIntoViewIfNeeded();
       await page.waitForTimeout(pause);
       const box=await tile.boundingBox();
-      expect(Math.min(box!.width,box!.height)).toBeGreaterThanOrEqual(44);
+      expect(toStep(Math.min(box!.width,box!.height))).toBeGreaterThanOrEqual(44);
       await tile.click();
     }
     await expect(roll.getByText("55 present, 5 absent",{exact:true})).toBeVisible();

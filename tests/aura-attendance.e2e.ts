@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { classroom } from "./aura-attendance-support";
+import { heightOf } from "./support/size";
 
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -33,7 +34,7 @@ test("a student on a phone asks whether they can miss a class, sees the numbers 
     await expect(card.getByText("Model calls 0 · Tool operations 1")).toBeVisible();
     await noOverflow(page);
     const open = card.getByRole("link", { name: "Open this subject in My academics" });
-    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(open)).toBeGreaterThanOrEqual(44);
     await card.screenshot({ path: info.outputPath("aura-attendance-390.png") });
     await page.setViewportSize({ width: 1366, height: 768 });
     await noOverflow(page);

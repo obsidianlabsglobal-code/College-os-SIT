@@ -21,7 +21,10 @@ test("admin claims a request from the unassigned queue, then finds the change in
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await db.connect();
   await db.query(`INSERT INTO service_request (institution_id,student_id,description) SELECT $1,id,$2 FROM "user" WHERE email=$3`, [f.institution, text, demoEmail("student")]);
-  await db.end();
+  // A test whose last day has passed: the student's history has a line of its own, whichever tests ran before this one.
+  const closed = randomUUID();
+  await db.query(`INSERT INTO assignment (institution_id,id,offering_id,title,description,deadline,max_marks,published_at)
+    VALUES ($1,$2,$3,$4,'Fictional',now()-interval '3 days',10,now()-interval '8 days')`, [f.institution, closed, f.offering, `Closed ${text}`]);
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.31" });
   await signIn(page, "admin");
   await openOverview(page);
@@ -56,7 +59,9 @@ test("admin claims a request from the unassigned queue, then finds the change in
   await page.goto(`/?institution=${f.institution}&role=student`);
   await openWorkflow(page, "Assessment history");
   await expect(page.getByRole("heading", { name: "All assessments, newest first" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Assessment record" }).getByRole("row").nth(1)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Assessment record" }).getByRole("row").filter({ hasText: `Closed ${text}` })).toContainText("Not submitted");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await db.query("DELETE FROM assignment WHERE id=$1", [closed]);
+  await db.end();
 });

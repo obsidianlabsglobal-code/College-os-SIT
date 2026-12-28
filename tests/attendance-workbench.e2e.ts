@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { fixtures as f, demoEmail, demoPassword } from "../scripts/fixtures";
 import { signOut } from "./sign-out";
+import { toStep } from "./support/size";
 
 async function signIn(page: Page, persona: string) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
@@ -63,7 +64,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) test(`a class 
     await target.scrollIntoViewIfNeeded();
     await page.waitForTimeout(pause);
     const box = (await target.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(toStep(Math.min(box.width, box.height))).toBeGreaterThanOrEqual(44);
     await target.click();
     taps += 1;
   };

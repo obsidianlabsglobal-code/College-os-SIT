@@ -12,6 +12,7 @@ import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {configureDriverPhone} from "../lib/transport/driver-phone";
 import {checklist} from "../lib/transport/driver-workspace";
 import {driverPhoneTour} from "../lib/guide-content";
+import { heightOf } from "./support/size";
 
 // ID-017 in the NEXUS Driver bus-phone app: a fresh fictional driver unlocks the phone and gets the tour once. Each step
 // lights a real part of the driver console at 390 and 1366 (English, then Kannada); "Don't show again" is saved for the driver;
@@ -57,7 +58,7 @@ async function walk(page:Page,width:number,lang:"en"|"kn"){
     },{message:`${width}px: the card for "${title}" is on the screen`}).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth),"no horizontal overflow").toBe(width);
     expect(await page.evaluate(()=>!!document.activeElement?.closest("dialog.guide-tour")),"focus stays in the tour").toBe(true);
-    for(const button of await tour.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for(const button of await tour.getByRole("button").all()) expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
     if(!shot&&await target.count()){
       let last="";
       await expect.poll(async()=>{const b=JSON.stringify(await page.locator(".guide-spotlight").boundingBox());const still=b===last;last=b;return still;},

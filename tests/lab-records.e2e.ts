@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { signOut } from "./sign-out";
+import { toStep } from "./support/size";
 
 const evidence = "docs/evidence/batch-q-2026-12-07";
 async function signIn(page: Page, person: string) {
@@ -51,7 +52,7 @@ test("a teacher adds an experiment and marks conduct, record and viva; the stude
     await page.reload();
     await fits(page, 390);
     const box = await page.getByRole("textbox", { name: /Conduct for Asha Sen/ }).boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(toStep(box!.height)).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: `${evidence}/lab-teacher-390.png`, fullPage: true });
 
     await signIn(page, "student");

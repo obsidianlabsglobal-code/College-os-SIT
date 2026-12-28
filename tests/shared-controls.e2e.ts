@@ -1,5 +1,6 @@
 import { expect,test } from "@playwright/test";
 import {demoEmail,demoPassword} from "../scripts/fixtures";
+import { toStep } from "./support/size";
 
 test("shared controls are readable and keyboard-operable on five fictional role entry points",async ({browser})=>{
   const roles=[
@@ -13,7 +14,7 @@ test("shared controls are readable and keyboard-operable on five fictional role 
       const page=await context.newPage();
       await page.goto("/login");
       const signIn=page.getByRole("button",{name:"Sign in"});
-      await expect.poll(async()=>(await signIn.boundingBox())?.height??0).toBeGreaterThanOrEqual(44);
+      await expect.poll(async()=>toStep((await signIn.boundingBox())?.height??0)).toBeGreaterThanOrEqual(44);
       await page.getByLabel("Email").fill(demoEmail(name));
       await page.getByLabel("Password").fill(demoPassword);
       await signIn.press("Enter");

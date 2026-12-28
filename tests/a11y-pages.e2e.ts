@@ -52,7 +52,7 @@ for (const [role, person, want, parts] of people) for (let part = 0; part < part
   test(`${role} pages, part ${part + 1} of ${parts}`, async ({ page }) => {
     test.setTimeout(10 * 60_000);
     await signInAs(page, person);
-    const all = await rolePages(async path => { const r = await page.request.get(path); return { status: r.headers()["content-type"]?.startsWith("text/html") ? r.status() : 0, html: await r.text(), url: r.url() }; }, f.institution, role, want);
+    const all = await rolePages(async path => { const r = await page.request.get(path); return { status: r.headers()["content-type"]?.startsWith("text/html") && !r.headers()["content-disposition"]?.startsWith("attachment") ? r.status() : 0, html: await r.text(), url: r.url() }; }, f.institution, role, want);
     expect(all.length, `pages of the ${role}`).toBeGreaterThanOrEqual(enough[role] ?? want);
     const mine = all.filter((_, n) => n % parts === part), faults = new Map<string, string[]>();
     for (const path of mine) for (const x of await look(page, path)) {

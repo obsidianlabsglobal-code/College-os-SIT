@@ -13,7 +13,8 @@ const load = createRequire(import.meta.url), jar = new Map<string, string>(), or
 Object.assign(load("next/headers"), {
   headers: async () => new Headers({ origin, "x-forwarded-for": "198.51.100.44", ...(jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("; ") } : {}) }),
   cookies: async () => ({ get: (name: string) => jar.has(name) ? { name, value: jar.get(name)! } : undefined, has: (name: string) => jar.has(name),
-    set: (name: string, value: string, options?: { maxAge?: number }) => { if (!value || options?.maxAge === 0) jar.delete(name); else jar.set(name, value); }, delete: (name: string) => jar.delete(name) }),
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (!value || options?.maxAge === 0) jar.delete(name); else jar.set(name, value); }, delete: (name: string) => jar.delete(name),
+    toString: () => [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("; ") }),
 });
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const email = `forms-${randomUUID().slice(0, 8)}@nexus.example.invalid`, first = "copper-lantern-river-42", next = "seven quiet yellow boats";

@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 // A faculty officer sees closed AURA previews flagged and prepares one again from the keyboard, on a phone and a laptop.
 
@@ -50,7 +51,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     const card = page.locator("article", { has: page.getByRole("heading", { name, exact: true }) });
     await expect(card.getByText("Cancelled")).toBeVisible();
     const retry = card.getByRole("button", { name: "Prepare again" });
-    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(retry)).toBeGreaterThanOrEqual(44);
     await retry.focus();
     await page.keyboard.press("Enter");
     await expect(card.getByText("Prepared again as a new preview.")).toBeVisible();

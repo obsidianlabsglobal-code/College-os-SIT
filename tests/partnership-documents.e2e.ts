@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { toStep } from "./support/size";
 
 async function signIn(page: Page, person: string) {
   await page.context().clearCookies();
@@ -67,7 +68,7 @@ test("the office uploads the signed agreement, readers download it privately, an
       await expect(page.getByRole("article", { name: partner }).getByRole("link", { name: /Download the agreement/ })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const box = await page.getByRole("article", { name: partner }).getByText("Upload the agreement document").boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(toStep(box!.height)).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: info.outputPath(`partnership-documents-${width}.png`), fullPage: true });
     }
 

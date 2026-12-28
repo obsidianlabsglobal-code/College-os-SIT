@@ -61,6 +61,9 @@ export async function coreRecords() {
 }
 export type CoreRecords = Awaited<ReturnType<typeof coreRecords>>;
 
+/** The page answers to presses: its menu button waits for the scripts too. A key pressed before that is lost, for a person as well. */
+export const scriptsRun = (page: Page) => expect(page.locator(".more-trigger")).toBeEnabled();
+
 /** The form with this operation, with the groups around it opened and its boxes ready. */
 export async function formOf(page: Page, selector: string): Promise<Locator> {
   const form = page.locator("main form").filter({ has: page.locator(selector) }).first();

@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
@@ -7,6 +6,7 @@ import { db } from "./db";
 import { notSuspendedSql } from "./suspension-sql";
 import { setViewerLocale } from "./locale-format";
 import { localeChoice } from "./preferences";
+import { sessionHeaders } from "./session-headers";
 import { signInPath } from "./sign-in-path";
 
 export type Role = "student" | "faculty" | "hod" | "admin" | "principal" | "transport" | "driver";
@@ -14,7 +14,7 @@ export type Scope = { institution: string; account: string; role: Role };
 
 // Pages, Chrome and scope() each ask for these; cache() runs them once per request (a no-op outside a page render).
 export const account = cache(async function account() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: await sessionHeaders() });
   if (!session) redirect(signInPath());
   return session.user;
 });

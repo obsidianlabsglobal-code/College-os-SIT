@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { help, tours } from "../lib/guide-content";
+import { heightOf } from "./support/size";
 
 // A fresh fictional student and teacher (the seeded demo accounts start with the tour turned off) meet the welcome tour,
 // step through it by keyboard, finish it, do not see it after a reload, then replay it from Help.
@@ -45,7 +46,7 @@ for (const role of ["student", "faculty"] as const) test(`a new ${role} gets the
     await page.keyboard.press("Enter");
     await expect(tour.getByRole("heading", { name: steps[1].title })).toBeVisible();
     await expect(page.locator("[data-guide-target]"), "the step outlines its section of Today").toHaveCount(1);
-    for (const control of await tour.locator("button, label").all()) expect((await control.boundingBox())!.height, "44 px targets").toBeGreaterThanOrEqual(44);
+    for (const control of await tour.locator("button, label").all()) expect(await heightOf(control), "44 px targets").toBeGreaterThanOrEqual(44);
     // Tab and Shift+Tab stay inside the tour: Don't show again, Back, Skip, Next.
     for (const key of ["Tab", "Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
       await page.keyboard.press(key);

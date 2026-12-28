@@ -291,6 +291,8 @@ input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=range],[t
   background-color: var(--control-rest); color: var(--ink); font: inherit; font-size: var(--text-base); box-shadow: none; }
 textarea { padding-block: .75rem; line-height: 1.5; }
 input:not([type=hidden],[type=checkbox],[type=radio]):hover, textarea:hover, select:hover { border-color: var(--ink); }
+/* The little calendar or clock at the end of a date or time box is a stop of its own for the keyboard, and the box itself then has no :focus-visible. */
+input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]):focus-within,
 input:not([type=hidden],[type=checkbox],[type=radio]):focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid var(--ink); outline-offset: 0; border-color: var(--ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--halo) 45%, transparent); }
 input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 4px var(--rose); }

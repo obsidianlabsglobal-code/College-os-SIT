@@ -188,6 +188,14 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await expect(page.getByText("Open service requests",{ exact:true })).toBeVisible();
 });
 
+// The next test gives the student a second role and takes it back. If it stops half way, the role goes too: the tests after it need Asha as a student only.
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus || !info.title.startsWith("administrators configure")) return;
+  const { Client } = await import("pg"), db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await db.connect();
+  await db.query(`UPDATE membership SET ended_at=now() WHERE role='hod' AND ended_at IS NULL AND account_id=(SELECT id FROM "user" WHERE email=$1)`, [demoEmail("student")]);
+  await db.end();
+});
 test("administrators configure academic records and manage delegated roles", async ({ page }) => {
   const suffix = randomUUID().slice(0,8);
   await signIn(page,"admin");
@@ -255,11 +263,16 @@ test("administrators configure academic records and manage delegated roles", asy
   const adminUrl = page.url();
   await signOut(page);
   await signIn(page, "student");
-  await page.getByRole("combobox", { name: "Workspace" }).selectOption({ label: "Northfield Institute · Fictional demo · Department head" });
-  await page.getByRole("button", { name: "Switch", exact: true }).click();
-  await expect(page.getByRole("main").getByText(/ · Department head$/)).toBeVisible();
+  // The list of workspaces is in the person's own menu; the role in use is written at the top and marked among the roles.
+  const account = page.getByRole("dialog", { name: "Your account" }), inUse = page.getByRole("navigation", { name: "Your roles" }).locator('[aria-current="true"]');
+  await page.getByRole("button", { name: "Your account" }).click();
+  await account.getByRole("combobox", { name: "Workspace" }).selectOption({ label: "Northfield Institute · Fictional demo · Department head" });
+  await account.getByRole("button", { name: "Switch", exact: true }).click();
+  await expect(inUse).toHaveText("Department head");
+  await expect(page.getByRole("banner").getByText("· Department head")).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("main").getByText(/ · Department head$/)).toBeVisible();
+  await expect(inUse).toHaveText("Department head");
+  await expect(page.getByRole("banner").getByText("· Department head")).toBeVisible();
   await signOut(page);
   await signIn(page, "admin");
   await page.goto(adminUrl);
@@ -272,7 +285,10 @@ test("administrators configure academic records and manage delegated roles", asy
   await signOut(page);
   await signIn(page, "student");
   await expect(page.getByRole("heading", { name: "Good to see you, Asha.", exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Workspace" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Your roles" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Your account" }).click();
+  await expect(account).toBeVisible();
+  await expect(account.getByRole("combobox", { name: "Workspace" })).toHaveCount(0);
 });
 
 test("the sign-in form observes PostgreSQL-backed throttling", async ({ page, playwright, baseURL }) => {

@@ -99,7 +99,8 @@ export const peopleCases: Case[] = [
   table("attendance", "faculty", async world => ({ session: world.id.lessonDone, revision: await revision(world, "class_session", "lessonDone"), reason: "", [`mark:${world.who.student.id}`]: "absent", [`mark:${world.who.student3.id}`]: "present" }), { others: ["faculty2"], first: classOn("lessonDone", -3, "09:00"), keep: stay }),
   table("correction-request", "student", ({ id }) => ({ session: id.lessonDone, reason: "I was there" }), { others: ["student2"], keep: newest("attendance_correction", "correction2") }),
   table("correction-decide", "faculty", ({ id }) => ({ correction: id.correction2, decision: "decline", reason: "Not on the sheet" }), { others: ["faculty2"] }),
-  table("target", "admin", { offering: f.offering, revision: "0", percent: "85", source: "Course plan" }, { makes: true }),
+  // The number of the target that is there now: another test may have left one for this class.
+  table("target", "admin", async ({ q }) => ({ offering: f.offering, revision: String((await q<{ n: number }>("SELECT coalesce(max(revision),0)::int AS n FROM attendance_planning_target WHERE institution_id=$1 AND offering_id=$2", [f.institution, f.offering]))[0].n), percent: "85", source: "Course plan" }), { makes: true }),
   grid("slot", "admin", ({ who }) => ({ section: f.section, day: "6", period: "0", span: "1", offering: f.offering, faculty: who.faculty.id, room: "", batch: "", series: "", reason: "", also: [] }), { also: ["hod", "principal"], first: async world => {
     await act(world, "timetable/grid/actions.ts#timetableGridAction", "admin", "admin", { operation: "periods", revision: "0", label: ["1", "2"], start: ["07:00", "08:00"], end: ["08:00", "09:00"], kind: ["class", "class"] });
   }, keep: async world => { [{ series_id: world.id.series }] = await world.q<{ series_id: string }>("SELECT series_id FROM class_session WHERE section_id=$1 AND state='draft' ORDER BY ctid DESC LIMIT 1", [f.section]); } }),

@@ -14,7 +14,7 @@ Object.assign(load("next/headers"), {
   headers: async () => new Headers({ host: "127.0.0.1:3000", origin: process.env.BETTER_AUTH_URL ?? "", "x-forwarded-for": "198.51.100.7",
     ...extraHeaders, ...(jar.size ? { cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") } : {}) }),
   cookies: async () => ({ get: (name: string) => jar.has(name) ? { name, value: jar.get(name)! } : undefined, getAll: () => [], has: (name: string) => jar.has(name),
-    set: () => undefined, delete: () => undefined, toString: (): string => "" }),
+    set: () => undefined, delete: () => undefined, toString: () => [...jar].map(([name, value]) => `${name}=${value}`).join("; ") }),
 });
 const nothing = () => undefined;
 Object.assign(load("next/cache"), { revalidatePath: nothing, revalidateTag: nothing, updateTag: nothing, refresh: nothing, unstable_noStore: nothing });

@@ -11,10 +11,13 @@ import { fixtures as f } from "../scripts/fixtures";
 
 const load = createRequire(import.meta.url), origin = new URL(process.env.BETTER_AUTH_URL!).origin;
 let jar = new Map<string, string>();
+/** The cookies a request came with. Next keeps them in headers() to the end of the request, also when the action sets new ones. */
+let came: string | null = null;
+const cookieLine = () => [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("; ");
 Object.assign(load("next/headers"), {
-  headers: async () => new Headers({ origin, "x-forwarded-for": "198.51.100.61", ...(jar.size ? { cookie: [...jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("; ") } : {}) }),
+  headers: async () => new Headers({ origin, "x-forwarded-for": "198.51.100.61", ...(came ?? cookieLine() ? { cookie: came ?? cookieLine() } : {}) }),
   cookies: async () => ({ get: (name: string) => jar.has(name) ? { name, value: jar.get(name)! } : undefined, has: (name: string) => jar.has(name),
-    set: (name: string, value: string, options?: { maxAge?: number }) => { if (!value || options?.maxAge === 0) jar.delete(name); else jar.set(name, value); }, delete: (name: string) => jar.delete(name) }),
+    set: (name: string, value: string, options?: { maxAge?: number }) => { if (!value || options?.maxAge === 0) jar.delete(name); else jar.set(name, value); }, delete: (name: string) => jar.delete(name), toString: cookieLine }),
 });
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const tag = randomUUID().slice(0, 8), mail = (who: string) => `${who}-${tag}@nexus.example.invalid`;
@@ -96,7 +99,13 @@ test("changing: the present password is needed, the message is beside its box, a
   const email = mail("code"), { changePasswordAction } = await mine();
   assert.deepEqual((await send(changePasswordAction, { current: "not the present one", ...both(next) })).fields, { current: "Your present password is not right." });
   assert.ok((await send(changePasswordAction, { current: first, ...both(first) })).fields?.new, "the same password again is not a change");
+  came = cookieLine();
   assert.match((await send(changePasswordAction, { current: first, ...both(next) })).message ?? "", /Password changed/);
+  assert.equal(await me(), null, "the session the request came with has ended");
+  const { account } = await import("../lib/scope"), { mySessions } = await import("../lib/my-sessions");
+  assert.equal((await account()).email, email, "Settings is drawn again in the same request, for the person who is still signed in");
+  assert.deepEqual((await mySessions()).map(s => s.current), [true]);
+  came = null;
   assert.equal(await me(), email);
   assert.equal((await owner.query("SELECT 1 FROM notification WHERE recipient_id=$1 AND title LIKE 'Your password was changed%'", [ids.get(email)])).rowCount, 2);
 });

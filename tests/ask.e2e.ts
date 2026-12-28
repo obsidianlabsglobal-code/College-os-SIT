@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { classroom } from "./aura-attendance-support";
+import { heightOf } from "./support/size";
 
 // The ask box: on the Search page at phone and laptop size, and from any page (app/search/ask-anywhere.tsx).
 async function signIn(page: Page, alias: string) {
@@ -35,7 +36,7 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await main.getByRole("button", { name: "Find", exact: true }).click();
     const choice = main.getByRole("region", { name: "Do" }).getByRole("link", { name: /^Ask for leave/ });
     await expect(choice).toContainText("Casual leave");
-    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(choice)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath(`ask-${width}.png`), fullPage: true });
     const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
@@ -72,7 +73,7 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await page.goto(`/timetable?institution=${f.institution}&role=student`);
     const button = page.getByRole("link", { name: "Ask or search", exact: true });
     const dialog = page.getByRole("dialog", { name: "What do you need?" });
-    if (width === 390) { expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44); await button.click(); }
+    if (width === 390) { expect(await heightOf(button)).toBeGreaterThanOrEqual(44); await button.click(); }
     else await expect(async () => { await page.keyboard.press("/"); await expect(dialog).toBeVisible({ timeout: 500 }); }).toPass();
     await expect(box(page)).toBeFocused();
     await box(page).fill("i need bonafide certificate");

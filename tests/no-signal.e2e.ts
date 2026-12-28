@@ -2,7 +2,7 @@
 // On the ten core pages a person fills a form in and the signal is gone, first with the phone knowing it and then without: the page says in words that
 // nothing was sent or that no answer came, and every box still holds what was typed. The records of the test stay as they were.
 import { expect, test } from "@playwright/test";
-import { at, coreRecords, fillForm, formOf, signInAs, valuesOf, type CoreRecords } from "./support/core-jobs";
+import { at, coreRecords, fillForm, formOf, scriptsRun, signInAs, valuesOf, type CoreRecords } from "./support/core-jobs";
 
 let fx: CoreRecords;
 test.beforeAll(async () => { fx = await coreRecords(); });
@@ -50,6 +50,7 @@ test("ask: with no signal the question stays in the box, the window says why, an
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, "student");
   await page.goto(at("/", "student"));
+  await scriptsRun(page);
   await page.keyboard.press("/");
   const sheet = page.getByRole("dialog"), box = sheet.getByRole("textbox");
   await expect(box).toBeFocused();

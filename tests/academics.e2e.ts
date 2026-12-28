@@ -6,6 +6,7 @@ import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { browserIdentity } from "./browser-identity";
 import { openWorkflow } from "./workspace-navigation";
+import { heightOf } from "./support/size";
 
 // A student opens Today, sees what needs them in order, opens My academics from the menu, reads a subject below the minimum, and follows
 // each figure to the page that owns it. At 390 and 1366 px, by keyboard too.
@@ -72,7 +73,7 @@ test("what needs me on Today, then every subject on My academics", async ({ page
       // Past its deadline and still on Today, with what to do about it. Never more than five lines.
       await expect(card.getByRole("listitem").filter({ hasText: /ask your teacher|talk to your teachers/i }).first()).toBeVisible();
       expect(await card.getByRole("listitem").count()).toBeLessThanOrEqual(5);
-      for (const link of await card.getByRole("listitem").getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      for (const link of await card.getByRole("listitem").getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
       await fits("today");
 
       await openWorkflow(page, "My academics");

@@ -2,6 +2,7 @@
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 // Three plain questions answered first, the two new phone choices, and the private calendar address, at phone and laptop size.
 async function signIn(page: Page, alias: string) {
@@ -30,7 +31,7 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await page.goto(at("/academics"));
     const facts = page.getByRole("region", { name: "Also yours" });
     for (const label of ["Bus stop", "Money due", "Next deadline", "Latest mark", "Your last request"]) await expect(facts.getByText(label, { exact: true })).toBeVisible();
-    for (const link of await facts.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const link of await facts.getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
     await fits(page, width);
     await page.screenshot({ path: testInfo.outputPath(`academics-facts-${width}.png`), fullPage: true });
   });
@@ -56,7 +57,7 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     const address = await calendar.getByLabel("Your calendar address (shown once)").inputValue();
     expect(address).toMatch(/\/calendar\/feed\/[A-Za-z0-9_-]{43}\.ics$/);
     await expect(calendar.getByRole("link", { name: "Add on iPhone" })).toHaveAttribute("href", /^webcal:/);
-    for (const button of await calendar.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const button of await calendar.getByRole("button").all()) expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
     await fits(page, width);
     await page.screenshot({ path: testInfo.outputPath(`calendar-address-${width}.png`), fullPage: true });
     // A phone's calendar has no sign-in: the address alone opens the file, until it is stopped.

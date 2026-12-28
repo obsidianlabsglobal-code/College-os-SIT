@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { signOut } from "./sign-out";
+import { heightOf } from "./support/size";
 
 // Live pilot: the principal posts to one class, the class is told in the app (unread badge on Notices), opening Notices reads
 // it and the principal sees the reach count; each role's phone dock holds at most four places plus More.
@@ -108,13 +109,13 @@ for (const [person, dock] of Object.entries(docks)) {
     await expect(mine).toBeHidden();
     const more = nav.getByRole("button", { name: "More", exact: true });
     await expect(more).toBeVisible();
-    expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(more)).toBeGreaterThanOrEqual(44);
     // Everything else sits in a few closed groups in the More sheet, and Ask or search finds all of it.
     await more.click();
     const sheet = page.getByRole("dialog", { name: /menu/ });
     const groups = sheet.locator("details.nx-nav-group");
     expect(await groups.count()).toBeLessThanOrEqual(6);
-    for (const summary of await groups.locator("summary").all()) expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const summary of await groups.locator("summary").all()) expect(await heightOf(summary)).toBeGreaterThanOrEqual(44);
     await groups.last().locator("summary").press("Enter");
     await expect(sheet.getByRole("link", { name: "Help", exact: true })).toBeVisible();
     await shots(page, `${person}-more-sheet`);

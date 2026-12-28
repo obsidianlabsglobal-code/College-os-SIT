@@ -7,8 +7,14 @@ permissions:
   contents: read
 jobs:
   screens:
+    name: screens ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # A change of a shared helper changes many test files, so they are cut in three.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/3, 2/3, 3/3]
     services:
       postgres:
         image: postgres:18
@@ -54,8 +60,8 @@ jobs:
         env:
           NEXUS_TRANSPORT_DEMO_SEED: '1'
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
       # The browser tests this push changed (or whose helper it changed), first: an answer in minutes. CI still runs every one of them.
-      - run: npx playwright test --only-changed="$BEFORE" --pass-with-no-tests
+      - run: npx playwright test --only-changed="$BEFORE" --pass-with-no-tests --shard=${{ matrix.part }}
         env:
           BEFORE: ${{ github.event.before }}

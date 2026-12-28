@@ -8,6 +8,7 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { createAssignment, publishAssignment } from "../lib/assignments";
 import { runJobs } from "../lib/automation";
 import { signOut } from "./sign-out";
+import { heightOf } from "./support/size";
 
 test.beforeEach(async ({ page }) => {
   const bytes = Buffer.from(randomUUID().replaceAll("-", ""), "hex");
@@ -86,7 +87,7 @@ for (const width of [390, 1366]) test(`the office sees when alerts go out and ca
     await expect(page.getByRole("heading", { name: "College notices" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     const off = alerts.getByRole("button", { name: "Send alerts only at night" });
-    expect((await off.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(off)).toBeGreaterThanOrEqual(44);
     await off.click();
     await page.getByRole("dialog").getByRole("button", { name: "Yes, only at night" }).click();
     await expect(alerts).toContainText("Once a night.");

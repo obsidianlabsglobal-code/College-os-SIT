@@ -203,7 +203,11 @@ export function collectPage({ focus }: { focus: boolean }): PageFacts {
       tried.add(kind);
       const look = (e: Element) => { const s = getComputedStyle(e); return [s.outlineStyle === "none" ? "" : `${s.outlineWidth} ${s.outlineColor}`, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationLine].join("|"); };
       // The ring may be drawn on the control or on the box around it (a field inside a rounded bar).
-      const around = [el, el.parentElement!, ...el.closest("label") ? [el.closest("label")!] : []], rest = around.map(look);
+      const around = [el, el.parentElement!, ...el.closest("label") ? [el.closest("label")!] : []];
+      // A link whose own cover (::after) fills the whole card is pressed anywhere on that card, so the card's edge is where its ring belongs.
+      const cover = getComputedStyle(el, "::after");
+      if (cover.content !== "none" && cover.position === "absolute" && getComputedStyle(el).position === "static" && el.offsetParent) around.push(el.offsetParent as HTMLElement);
+      const rest = around.map(look);
       el.focus({ focusVisible: true } as FocusOptions);
       if (document.activeElement !== el) continue;
       const outline = getComputedStyle(el), ring = outline.outlineStyle !== "none" && parseFloat(outline.outlineWidth) > 0 && colour(outline.outlineColor)[3] > 0 || around.some((e, k) => look(e) !== rest[k]);

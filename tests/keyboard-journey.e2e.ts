@@ -2,7 +2,7 @@
 // The main job of the ten core pages done with the keyboard alone: skip link, Tab, Space, arrows and Enter. Every stop on the way must be a real control in
 // plain sight with a visible focus. The result is read from the database. Fictional data only.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { at, coreRecords, formOf, signInAs, type CoreRecords } from "./support/core-jobs";
+import { at, coreRecords, formOf, scriptsRun, signInAs, type CoreRecords } from "./support/core-jobs";
 
 let fx: CoreRecords;
 test.beforeAll(async () => { fx = await coreRecords(); });
@@ -13,8 +13,7 @@ async function open(page: Page, person: string, path: string, role = person) {
   await signInAs(page, person);
   await page.goto(at(path, role));
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-  // Its scripts are running: the menu's own button waits for them.
-  await expect(page.locator(".more-trigger")).toBeEnabled();
+  await scriptsRun(page);
   // Past the menu in one step.
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
@@ -136,6 +135,8 @@ test("approvals: a waiting student let in", async ({ page }) => {
 test("bus: another stop chosen", async ({ page }) => {
   await open(page, "student", "/transport");
   const form = page.locator("#main form").filter({ has: page.locator("input[name=operation][value=change-my-bus]") }), group = page.locator("#main details").filter({ has: form }).first(), stop = form.locator("select[name=choice]");
+  // The page's frame stands before its bus list has come.
+  await expect(form).toBeAttached();
   if (await group.count() && !await group.evaluate((el: HTMLDetailsElement) => el.open)) {
     await tabTo(page, group.locator("summary").first());
     await page.keyboard.press("Enter");
@@ -159,7 +160,7 @@ test("ask: opened with a key, asked and answered", async ({ page }) => {
   // The window gives the focus back when it is closed without a choice.
   await page.goto(at("/", "student"));
   const button = page.getByRole("link", { name: "Ask or search", exact: true });
-  await expect(page.locator(".more-trigger")).toBeEnabled();
+  await scriptsRun(page);
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(box).toBeFocused();

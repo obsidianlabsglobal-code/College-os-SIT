@@ -1,13 +1,13 @@
-import { headers } from "next/headers";
 import { auth } from "./auth";
 import { db } from "./db";
+import { sessionHeaders } from "./session-headers";
 
 export type MySession = { id: string; device: string; started: Date; active: Date; expires: Date; current: boolean };
 
 /** Bible p13 session list: the signed-in person's own open sessions (device from the browser's name, start, last use,
  * expiry). IP addresses are not shown. Only the account's own rows are read. */
 export async function mySessions(): Promise<MySession[]> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: await sessionHeaders() });
   if (!session) return [];
   const { rows } = await db.query<{ id: string; ua: string | null; started: Date; active: Date; expires: Date }>(
     `SELECT id,"userAgent" AS ua,"createdAt" AS started,"updatedAt" AS active,"expiresAt" AS expires FROM "session"

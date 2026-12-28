@@ -3,6 +3,7 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 async function signIn(page: Page, person: string) {
   await page.goto("/login");
@@ -42,7 +43,7 @@ test("a student sets the date and number format and edits interests from Setting
     await page.goto(at("student", "/profile"));
     await expect(page.getByLabel("Interests", { exact: true })).toHaveValue("robotics, embedded systems");
     await page.goto(at("student", "/settings"));
-    for (const button of await page.locator("#main .panel").getByRole("button").all()) if (await button.isVisible()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const button of await page.locator("#main .panel").getByRole("button").all()) if (await button.isVisible()) expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
     await noOverflow(page, 390);
     await page.screenshot({ path: testInfo.outputPath("settings-locale-390.png"), fullPage: true });
     await page.setViewportSize({ width: 1366, height: 768 });

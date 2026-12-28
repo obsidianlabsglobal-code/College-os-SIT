@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 // Sign-in polish (batch F): the email-code page's "Send a new code" minute, masked "Code sent to" line, paste-friendly code
 // box and plain errors; join links on /login; the install banner floating without moving the page; Internal marks in the menu.
@@ -63,7 +64,7 @@ for (const [width, height] of sizes) {
     for (const [name, href] of [["Joining as a student?", "/join/student"], ["Joining as a teacher?", "/join/faculty"], ["Joining as a head of department?", "/join/hod"], ["Joining as college office staff?", "/join/admin"]]) {
       const link = join.getByRole("link", { name });
       await expect(link).toHaveAttribute("href", href);
-      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
     }
     await join.getByRole("link", { name: "Joining as a teacher?" }).focus();
     await expect(join.getByRole("link", { name: "Joining as a teacher?" })).toBeFocused();
@@ -82,7 +83,8 @@ for (const [width, height] of sizes) {
     await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const banner = page.getByRole("complementary", { name: "Install College OS" });
     await expect(banner).toBeVisible();
-    const top = () => page.evaluate(() => document.querySelector("main > *")!.getBoundingClientRect().top);
+    // A page rises 6 px as it comes in: its place is read when nothing moves any more.
+    const top = () => page.evaluate(async () => { const first = document.querySelector("main > *")!; await Promise.all(first.getAnimations().map(a => a.finished.catch(() => undefined))); return first.getBoundingClientRect().top; });
     const before = await top();
     // It is part of the page, so it covers nothing: every other part of Today ends above it.
     await banner.scrollIntoViewIfNeeded();

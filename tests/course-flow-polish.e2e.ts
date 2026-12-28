@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
+import { toStep } from "./support/size";
 
 // Batch L: teacher creates from the course page, student finds the work in To-do, submits, and sees confirmations.
 test.beforeEach(async ({ page }) => {
@@ -22,7 +23,7 @@ const workspace = (role: string) => `institution=${fixtures.institution}&role=${
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 const target44 = async (page: Page, selector: string) => {
   for (const box of await page.locator(selector).evaluateAll(nodes => nodes.filter(n => (n as HTMLElement).offsetParent).map(n => n.getBoundingClientRect().height)))
-    expect(box).toBeGreaterThanOrEqual(44);
+    expect(toStep(box)).toBeGreaterThanOrEqual(44);
 };
 
 for (const [width, height] of [[390, 844], [1366, 768]] as const) {

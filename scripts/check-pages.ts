@@ -19,7 +19,7 @@ async function main() {
     const signIn = await fetch(`${base}/api/auth/sign-in/email`, { method: "POST", headers: { "content-type": "application/json", origin: base, "x-forwarded-for": `198.18.7.${pages % 250 + 1}` }, body: JSON.stringify({ email: demoEmail(person), password: demoPassword }) });
     if (!signIn.ok) throw new Error(`Sign-in as ${person} failed: ${signIn.status}`);
     const cookie = signIn.headers.getSetCookie().map(c => c.split(";")[0]).join("; "), kept = new Map<string, string>();
-    const list = await rolePages(async path => { const r = await fetch(base + path, { headers: { cookie } }), html = await r.text(); kept.set(path, html); return { status: r.headers.get("content-type")?.startsWith("text/html") ? r.status : 0, html, url: r.url }; }, f.institution, role, Number(want));
+    const list = await rolePages(async path => { const r = await fetch(base + path, { headers: { cookie } }), html = await r.text(); kept.set(path, html); return { status: r.headers.get("content-type")?.startsWith("text/html") && !r.headers.get("content-disposition")?.startsWith("attachment") ? r.status : 0, html, url: r.url }; }, f.institution, role, Number(want));
     pages += list.length;
     let faults = 0;
     for (const path of list) for (const x of judgePage(pageFromHtml(kept.get(path)!), { visual: false })) {

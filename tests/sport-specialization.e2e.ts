@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 async function signIn(page: Page, person: string) {
   await page.context().clearCookies();
@@ -52,7 +53,7 @@ test("SL-002: a student sees their sports specialization with the matching teams
     await expect(table).toBeHidden();
     await expect(mine.getByRole("heading", { name: `Department chasers ${tag}` })).toBeVisible();
     const show = mine.getByRole("link", { name: `Show only ${sport} teams` });
-    expect((await show.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(show)).toBeGreaterThanOrEqual(44);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: info.outputPath("sport-specialization-390.png"), fullPage: true });
     await show.click();

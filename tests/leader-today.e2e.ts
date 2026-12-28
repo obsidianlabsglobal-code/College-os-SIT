@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { openOverview } from "./workspace-navigation";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { signOut } from "./sign-out";
+import { heightOf } from "./support/size";
 
 // The department has a published timetable: until then the overview asks for one instead of counting missed attendance.
 const lesson = randomUUID();
@@ -58,7 +59,7 @@ test("HOD overview starts with what needs them and keeps attendance under the fo
   await page.keyboard.press("Tab");
   await expect(needs.getByRole("link").first()).toBeFocused();
   expect(await needs.getByRole("link").first().evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
-  expect((await needs.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await heightOf(needs.getByRole("link").first())).toBeGreaterThanOrEqual(44);
   await noOverflow(page, "hod-today", testInfo);
 });
 

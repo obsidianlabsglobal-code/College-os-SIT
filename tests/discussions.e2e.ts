@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 // A student posts in a course discussion and a teacher on the course hides it, on a phone and a laptop.
 
@@ -45,7 +46,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     await student.getByLabel("Title").fill(title);
     await student.getByLabel("Message").fill("Is the current leading or lagging in part (b)?");
     const post = student.getByRole("button", { name: "Post thread" });
-    expect((await post.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await heightOf(post)).toBeGreaterThanOrEqual(44);
     await post.focus();
     await student.keyboard.press("Enter");
     await expect(student.getByText("Thread posted to the course.")).toBeVisible();

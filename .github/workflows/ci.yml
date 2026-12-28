@@ -80,7 +80,7 @@ jobs:
       - run: npm run db:migrate && npm run db:migrate && npm run db:seed
       - run: npm run build
         if: matrix.browser || matrix.part == 'checks'
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/install-browser.sh
         if: matrix.browser
       - name: Run this part
         if: matrix.run

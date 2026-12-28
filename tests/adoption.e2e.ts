@@ -3,6 +3,7 @@ import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 async function signIn(page: Page, alias: string) {
   await page.context().clearCookies();
@@ -38,7 +39,7 @@ for (const [width, height, area] of [[390, 844, "Examinations"], [1366, 768, "Li
       await decisions.getByLabel("Owner who agrees").selectOption({ label: "Leela Varma · Principal" });
       await decisions.getByLabel("Reason").fill(`Keep the current system while staff learn NEXUS (${marker})`);
       const record = decisions.getByRole("button", { name: "Record decision", exact: true });
-      expect((await record.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await heightOf(record)).toBeGreaterThanOrEqual(44);
       await record.click();
       await expect(decisions.getByRole("status")).toContainText("Decision recorded.");
       await expect(decisions.getByText("Awaiting Leela Varma to confirm").filter({ visible: true }).first()).toBeVisible();
@@ -66,7 +67,7 @@ for (const [width, height, area] of [[390, 844, "Examinations"], [1366, 768, "Li
       await expect(page.getByRole("region", { name: "Your training" })).toContainText(`Overlay walkthrough ${marker}`);
       await noSidewaysScroll(page, width);
       const confirm = card.getByRole("button", { name: `Confirm ${area} decision`, exact: true });
-      expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await heightOf(confirm)).toBeGreaterThanOrEqual(44);
       await confirm.focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "You confirmed this decision." })).toBeVisible();  // shown by the page after the form leaves

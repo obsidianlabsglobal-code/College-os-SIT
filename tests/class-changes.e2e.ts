@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 // Fictional records only, seeded through the owner pool. The office decides a teacher's class-change requests (a new time,
 // and a new approved room) and an invigilator's swap request, and records a teaching-hour limit on the timetable page, on a
@@ -55,13 +56,13 @@ test("the office decides class-change and invigilation requests and records a te
       if (width === 390) await expect(panel.getByRole("table")).toBeHidden();
       else await expect(panel.getByRole("table", { name: "Class-change requests" })).toBeVisible();
       const button = panel.getByRole("button", { name: "Record decision" }).first();
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await heightOf(button)).toBeGreaterThanOrEqual(44);
       await panel.screenshot({ path: info.outputPath(`class-changes-${width}.png`) });
       const duties = page.getByRole("region", { name: "Invigilation requests" });
       await expect(duties.getByText(dutyReason).filter({ visible: true }).first()).toBeVisible();
       if (width === 390) await expect(duties.getByRole("table")).toBeHidden();
       else await expect(duties.getByRole("table", { name: "Invigilation requests" })).toBeVisible();
-      expect((await duties.getByRole("button", { name: "Record duty decision" }).filter({ visible: true }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await heightOf(duties.getByRole("button", { name: "Record duty decision" }).filter({ visible: true }).first())).toBeGreaterThanOrEqual(44);
       await duties.screenshot({ path: info.outputPath(`duty-changes-${width}.png`) });
     }
 

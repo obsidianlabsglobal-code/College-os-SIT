@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { heightOf } from "./support/size";
 
 const evidence = "docs/evidence/class-subjects-2026-12-07";
 
@@ -86,7 +87,7 @@ test("the HOD adds two subjects to a class, a student approved earlier sees both
         await expect(page.getByRole("table", { name: `Subjects of ${className} this term` })).toBeHidden();
         const manage = page.getByRole("link", { name: `Manage ${first}` });
         await expect(manage).toBeVisible();
-        expect((await manage.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(await heightOf(manage)).toBeGreaterThanOrEqual(44);
       } else await expect(page.getByRole("table", { name: `Subjects of ${className} this term` })).toBeVisible();
       // Keyboard: the Manage link takes focus with a visible outline.
       const link = page.getByRole("link", { name: `Manage ${second}` }).filter({ visible: true });
