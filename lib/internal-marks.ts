@@ -130,8 +130,10 @@ async function writeMarks(client: PoolClient, scope: Scope, input: z.infer<typeo
   const row = await lockAssessment(client, scope, input.assessment);
   const students = [...new Set(input.entries.map(e => e.student))];
   if (students.length !== input.entries.length) throw new WorkflowError("Each student can appear only once.");
-  const { rows: allowed } = await client.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE u.id=ANY($3) AND ${rostered("$2", "u.id")}`,
-    [scope.institution, row.offering_id, students]);
+  // Their places on the course are held until the marks are saved, so ending one at the same moment (undoing an approval) waits and then sees the mark.
+  const { rows: allowed } = await client.query<{ id: string }>(`SELECT sr.account_id AS id FROM roster sr JOIN membership sm USING (institution_id,account_id,role)
+    WHERE sr.institution_id=$1 AND sr.offering_id=$2 AND sr.account_id=ANY($3) AND sr.role='student' AND sr.ended_at IS NULL AND sm.ended_at IS NULL
+    ORDER BY sr.account_id FOR SHARE OF sr`, [scope.institution, row.offering_id, students]);
   if (allowed.length !== students.length) throw new WorkflowError("Marks can be entered only for students currently on this course.");
   const { rows: current } = await client.query<{ student_id: string; revision: number; marks: string | null; absent: boolean; by: string }>(
     `SELECT DISTINCT ON (m.student_id) m.student_id,m.revision,m.marks,m.absent,u.name AS by FROM internal_mark m JOIN "user" u ON u.id=m.recorded_by
