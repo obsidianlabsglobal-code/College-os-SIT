@@ -8,10 +8,10 @@ const english: Record<string, string> = {
   // Hindi "kal" is tomorrow or yesterday; an ask to do something can only mean tomorrow.
   KAL: "kal",
   FILLER: `talk speak contact a an the this that these those it is am are was were be been being i we me mine you your u of on at to in for from by with and or n as if so then than
-    do does did can could may might shall should will would have has had having get got please pls plz plss kindly hey hi hello hii bro sir madam mam maam yaar bhai da dude ok okay
+    do does did can could may might shall should will would have has had having get got please pls plz plss kindly hey hi hello hii bro sir madam mam maam yaar bhai da dude ok okay or or_not
     hai hain ho hu hun hoon hoga ka ki ke ko mein se tak bhi aur na toh to ji karna karne karo karni kar de do dijiye batao bata kya there any some also just only now abhi here
     im ive id its wanna want_to about regarding related us our ours one ones really actually college app nexus until till upto up new sem semester term`,
-  WANT: "want need needed require required chahiye chaiye chahie", SHOW: "show see view open check find go_to goto list display dikhao dikha dekhna dekho look give get_me tell",
+  WANT: "want need needed require required chahiye chaiye chahie", SHOW: "show search see view open check find go_to goto list display dikhao dikha dekhna dekho look give get_me tell",
   WHERE: "where wheres kahan kaha kidhar", WHEN: "when whens kab", HOW: "how why kaise", HOWMUCH: "how_much how_many kitna kitni kitne", WHAT: "what whats which wat", WHO: "who whos whom kaun kon",
   MY: "my mera meri mere mujhe", NEXT: "next upcoming coming agla", ALL: "all every whole entire", STATUS: "status progress track",
   NOT: "not dont don't doesnt cant cannot no never nahi mat without except", CANCEL: "cancel cancelled withdraw revoke undo", DELETE: "delete remove erase clear", REJECT: "reject decline refuse deny",
@@ -20,28 +20,29 @@ const english: Record<string, string> = {
   PENDING: "pending due overdue incomplete remaining left deadline deadlines", SUBMIT: "submit submission submissions submitted hand_in turn_in",
   ATTENDANCE: "attendance attendence attendace attandance attn att atd atten present percentage_of_attendance upasthiti", ROLL: "roll_call rollcall roll", MISS: "miss bunk skip",
   ABSENT: "absent absentees absentee absents not_come not_came didnt_come gair_hazir", SHORTAGE: "shortage below less short defaulters detained", PERCENT: "percentage percent pct", NOTMARKED: "not_marked has_not_marked not_taken unmarked",
-  TIMETABLE: "timetable time_table tt schedule routine", CLASS: "class classes clas lecture lectures period periods session", LAB: "lab labs laboratory practical",
+  TIMETABLE: "timetable time_table tt routine", SCHEDULE: "schedule", CLASS: "class classes clas lecture lectures period periods session", LAB: "lab labs laboratory practical",
   IA: "ia cie internal internals internal_assessment internal_test", MARKS: "marks mark_list score scores", RESULT: "result results sgpa cgpa gpa grade grades see_result", VTU: "vtu university",
   EXAM: "exam exams examination examinations test tests see", HALLTICKET: "hall_ticket hallticket admit_card", SEATING: "seating seat_allotment exam_seat seat", INVIGILATION: "invigilation invigilator exam_duty", QUESTIONPAPER: "question_paper question_papers qp qps previous_paper previous_papers old_papers", PREVIOUS: "previous prev old last_year year",
   NOTES: "notes note_s material materials study_material study_materials slides ppt ppts pdf textbook", SYLLABUS: "syllabus curriculum", COURSE: "course courses subject subjects sub paper",
   ACTIVITYPOINTS: "activity_points activity_point aicte aicte_points points", INTERNSHIP: "internship internships intern", PROJECT: "project projects mini_project major_project final_year_project",
   PLACEMENT: "placement placements job jobs company_drive drives drive career careers", OPPORTUNITY: "hackathon hackathons competition competitions opportunity opportunities contest workshop workshops",
-  ASSIGNMENT: "assignment assignments homework hw asgmt assgn", START: "start begin", COMPANY: "company companies", WORK: "what_should_i_do what_to_do have_to_do work task tasks todo to_do", GRADE: "correct correction evaluate evaluation grading valuation check_work to_correct",
+  ASSIGNMENT: "assignment assignments homework hw asgmt assgn", START: "start begin", COMPANY: "company companies", WORK: "what_should_i_do what_to_do have_to_do work task tasks todo to_do", ARRANGE: "arrange", FORMS: "applications", WISE: "wise", GRADE: "correct correction evaluate evaluation grading valuation evaluate_papers correct_papers check_work to_correct",
   FEEDBACK: "feedback comments remarks", LEARNING: "study_plan learning_plan goals planner", REVISION: "revision revise practice_questions",
   LEAVE: "leave leaves leav chutti chhutti chuti", CASUAL: "casual cl", EARNED: "earned el", MEDICAL: "sick medical ml sl fever unwell ill bimar", DUTY: "duty od on_duty", HALF: "half_day halfday half aadha", SUBSTITUTE: "substitute substitution cover_class arrange_cover replacement",
-  PERMISSION: "permission permit", LETTER: "letter application", BONAFIDE: "bonafide bonafied bonofide bona_fide study_certificate enrollment_letter enrolment_letter enrollment enrolment", CERTIFICATE: "certificate certificates cert",
+  PERMISSION: "permission permit", LETTER: "letter application", FOLDER: "file files desk_page", AGAINST: "against", PRACTICE: "practice training coaching",
+  BONAFIDE: "bonafide bonafied bonofide bona_fide study_certificate enrollment_letter enrolment_letter enrollment enrolment", CERTIFICATE: "certificate certificates cert", ISSUE: "issued_certificate",
   REQUEST: "requests request_status service_request service", CASES: "cases case ticket tickets", COMPLAINT: "complaint complaints complain grievance grievances shikayat",
   BROKEN: "broken not_working isnt_working not_work damaged damage repair repairs kharab toota tuta leaking leakage leak fused stopped_working spoiled spoilt burnt fault faulty no_power no_water",
   THING: "fan fans light lights tube_light bulb projector ac switch plug socket bench benches desk chair chairs table door window tap water washroom toilet wifi wi_fi internet network_connection computer pc monitor board smartboard equipment oscilloscope printer lift water_cooler",
   LOST: "lost missing_my found_a misplaced kho_gaya gum", BELONGING: "item items things id_card idcard umbrella bag wallet bottle keys phone mobile laptop watch charger tiffin", RAGGING: "ragging ragged ragg bullying bullied", SENIORS: "seniors senior",
   INJURY: "hurt injured injury accident fire shock gas_leak hazard unsafe bleeding fell", RASH: "rash_driving rash overspeeding over_speeding speeding overcrowded late_daily skipped_my_stop breakdown", PROBLEM: "problem problems issue issues",
   BUS: "bus buses transport van", STOP: "stop stops route routes", PASS: "pass", LATE: "late delay delayed", REACH: "reach arrive arrival come timing timings time times", DRIVER: "driver drivers", TRIP: "trip trips",
-  ROOM: "room rooms classroom rm", HALL: "hall seminar_hall auditorium audi conference_room", FREE: "free available vacant empty",
-  LIBRARY: "library lib", RENEW: "renew renewal extend", RETURN: "return returned", BORROWED: "borrowed took taken issued i_took",
+  ROOM: "staff_room room rooms classroom rm", HALL: "hall seminar_hall auditorium audi conference_room", FREE: "free available vacant empty",
+  LIBRARY: "library_desk library lib", RENEW: "renew renewal extend", RETURN: "return returned", BORROWED: "borrowed took taken issued i_took",
   NOTICE: "notice notices notification circular circulars announcement announcements news", HOLIDAY: "holiday holidays vacation", CALENDAR: "calendar academic_calendar important_dates calendar_of_events", EVENT: "event events fest programme program",
   FEES: "fee fees payment dues challan", SCHOLARSHIP: "scholarship scholarships", FINANCE: "finance accounts",
   CLUB: "club clubs society chapter", SPORTS: "sports sport cricket_team football volleyball kabaddi match ground gym", VOLUNTEER: "volunteer volunteering nss ncc",
-  MENTOR: "mentor mentors mentee mentees mentoring proctor proctee", SUPPORT: "counsellor counselor counselling counseling support stressed stress depressed anxiety mental", HELP: "help guide tutorial_for how_to_use use_this madad manual tour",
+  MENTOR: "mentor mentors mentee mentees mentoring proctor proctee", SUPPORT: "counsellor counselor counselling counseling support stressed stress feeling_stressed depressed anxiety mental", HELP: "help guide tutorial_for how_to_use use_this madad manual tour",
   SETTINGS: "settings setting dark_mode light_mode theme language bhasha big_letters bigger_text text_size font big_text password notification_settings alerts", PROFILE: "profile my_details details skills", PARENT: "parent parents guardian guardians father mother papa mummy",
   GROUP: "study_group study_groups group groups", POLICY: "policy policies rule rules regulation regulations", AURA: "aura ai_assistant assistant", QUESTION: "question questions doubt", BANK: "bank",
   STUDENT: "student students learners children", TEACHER: "teacher teachers faculty staff lecturer professor", HOD: "hod head_of_department", JOIN: "join joining admission admissions signup", IMPORT: "import excel csv bulk_add sheet", DEPARTMENT: "department departments dept branch", SECTION: "section sections",
@@ -54,7 +55,7 @@ const english: Record<string, string> = {
 };
 
 /** Meanings that only shape a sentence: they count little when a meaning is weighed, but two asks can differ by them. */
-const light = new Set(["WANT", "SHOW", "WHERE", "WHEN", "HOW", "HOWMUCH", "WHAT", "WHO", "MY", "NEXT", "ALL", "REACH", "PERCENT", "PEOPLE", "PREVIOUS", "SECTION", "SUBJECT", "PROBLEM"]);
+const light = new Set(["WANT", "SHOW", "WHERE", "WHEN", "HOW", "HOWMUCH", "WHAT", "WHO", "MY", "NEXT", "ALL", "REACH", "PERCENT", "PEOPLE", "PREVIOUS", "SECTION", "SUBJECT", "PROBLEM", "AGAINST", "FOLDER", "PRACTICE", "WISE", "ARRANGE", "START", "COMPANY", "FORMS"]);
 const medium = new Set(["APPLY", "ADD", "SEND", "ENTER", "TAKE", "STATUS", "UPLOAD", "SUBMIT", "REPORT", "CHANGE", "REQUEST", "STUDENT", "CLASS"]);
 export const weight = (meaning: string) => light.has(meaning) ? 0.25 : medium.has(meaning) ? 0.6 : 1;
 

@@ -108,7 +108,7 @@ export function understand(text: string, setting: Setting): Understanding {
   const shown = ranked.filter(c => !(otherDay && (c.key === "answer:absent_today" || c.key === "answer:next_class")));
   const unique = shown.filter((c, i) => shown.findIndex(o => o.key === c.key) === i);
   const [first, second] = unique;
-  const close = second && first.score - second.score < 0.02 && second.explained >= first.explained && first.type !== "answer";
+  const close = second && first.score - second.score < 0.025 && second.explained >= first.explained && first.type !== "answer" && second.path !== first.path;
   // A short word read as a slip of the pen ("mach" for "match") is only ever a suggestion.
   const guess = words.some((x, i) => x.slip && x.word.length < 6 && weight(x.meaning!) === 1 && !used.has(i));
   const sure = Boolean(first) && !turned && first.score >= 0.78 && !close && !(guess && first.type !== "answer" && first.score < 1.2);
