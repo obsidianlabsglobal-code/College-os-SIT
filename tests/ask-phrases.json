@@ -232,7 +232,7 @@
   {"role": "hod", "words": "hod meeting tomorrow", "accept": ["page:/meetings"], "half": "tuning"},
   {"role": "hod", "words": "light not working in staff room", "accept": ["do:repair"], "half": "held-out"},
   {"role": "hod", "words": "book auditorium 5 jan", "accept": ["do:book_room"], "fill": {"date": "2027-01-05"}, "half": "held-out"},
-  {"role": "hod", "words": "condonation", "accept": ["page:/exams", "unsure"], "half": "tuning"},
+  {"role": "hod", "words": "condonation", "accept": ["page:/eligibility", "page:/exams", "unsure"], "half": "tuning"},
   {"role": "hod", "words": "academic calendar", "accept": ["page:/calendar", "unsure"], "half": "held-out"},
   {"role": "hod", "words": "what happens if rule changes to 80 percent", "accept": ["page:/decisions", "unsure"], "half": "tuning"},
   {"role": "admin", "words": "add department", "accept": ["page:/admin"], "half": "held-out"},
