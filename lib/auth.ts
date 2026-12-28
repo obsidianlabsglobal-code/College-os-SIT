@@ -84,8 +84,9 @@ export const auth = betterAuth({
   // Local/demo only (empty in production and the fictional pilot): localhost and 127.0.0.1 both sign in.
   trustedOrigins: loopbackTrustedOrigins(process.env),
   advanced: {
-    // The session and its account are read with one request, on every page.
-    database: { joins: true },
+    // The session and its account are read with one request, on every page. The library's own schema check stays off: a server that started
+    // moments before a release's migrations would keep its first answer and refuse every sign-in and every page until it was restarted.
+    database: { joins: true, validateSchema: false },
     ipAddress: {
       // The small fictional pilot uses Better Auth's database-backed shared
       // path bucket rather than interpreting externally supplied proxy headers.
