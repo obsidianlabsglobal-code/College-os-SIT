@@ -294,6 +294,23 @@ test("retiring a service can cancel its coming trips and tell the riders; adding
   for (const departure of ["07:20", "16:30"]) await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(3), departure });
 });
 
+test("a service added back brings no trip back onto a day that became a holiday; the trip is made when the holiday is taken back", async () => {
+  await night();
+  const service = (await q<{ id: string }>("SELECT id FROM transport_schedule WHERE route_id=$1 AND weekday=$2 AND departure='07:20' AND active", [route, weekday(3)]))[0]!.id;
+  const planned = async () => (await trips()).filter(t => t.day === day(3) && t.state === "scheduled").map(t => t.departs);
+  await retireService(T, { schedule: service, trips: "cancel" });
+  const entry = await holiday("Late holiday", 3);
+  await changeWeekTrips(T, { operation: "cancel-holiday-trips", entry });
+  const before = (await q<{ n: number }>("SELECT count(*)::int AS n FROM notification WHERE title LIKE '%runs after all%'"))[0]!.n;
+  await changeTransportCatalog(T, { operation: "create-schedule", route, vehicle, weekday: weekday(3), departure: "07:20" });
+  assert.deepEqual(await planned(), [], "no bus on a holiday");
+  assert.equal((await q<{ n: number }>("SELECT count(*)::int AS n FROM notification WHERE title LIKE '%runs after all%'"))[0]!.n, before, "and nobody is told that it runs");
+  await withdrawCalendarEntry(admin, entry);
+  await night();
+  assert.deepEqual(await planned(), ["07:20", "16:30"]);
+  await wipe();
+});
+
 test("a retired bus or route makes no trips, a waiting draft changes nothing, and a changed service gets no second trip", async () => {
   await owner.query("UPDATE transport_vehicle SET active=false WHERE id=$1", [vehicle]);
   assert.equal(await night(), 0);

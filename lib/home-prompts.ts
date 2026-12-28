@@ -50,6 +50,8 @@ export const heldClasses = (classes: readonly ComingClass[], now: Date) =>
  * the college saved). The number is the one My academics and the ask box give: how many of the classes left this term can be missed, or how
  * many in a row while the term's timetable is not published to its end. No class counted yet: just that, no figure. Null when there is
  * nothing to say: a settled list, or no class left. A class whose attendance is saved is in the figures, so the words are then about the next one.
+ * The number says what it takes for granted: that the student attends the rest, and how many classes are over but not marked yet. A class
+ * inside an approved exception never raises it, because an absence there is not counted.
  */
 export function missWords(p: AttendancePlan | undefined, c: { live: boolean; marked?: boolean }): { text: string; tone: "ok" | "warn" | "plain" } | null {
   if (!p || p.frozen) return null;
@@ -62,10 +64,11 @@ export function missWords(p: AttendancePlan | undefined, c: { live: boolean; mar
   const stand = attendanceStand(present, counted, left, minimum);
   if (stand === "below" && p.status === "eligible") return null;  // condoned
   if (stand === "below" || stand === "edge") return { text: `Don't miss ${it}: ${percent}% now`, tone: "warn" };
-  const spare = left === null ? classesSpare(present, counted, minimum) : termPlan(present, counted, left, minimum).miss;
+  const spare = left === null ? classesSpare(present, counted, minimum) : termPlan(present, counted, Math.max(0, left - (p.excused_ahead ?? 0)), minimum).miss;
   // Nothing missed yet, but too few classes held for a miss to be free.
   if (!spare) return { text: `Missing ${it} takes you to ${attendancePercentage(present, counted + 1)}%`, tone: "warn" };
-  return { text: `You can miss ${spare} more${left === null ? "" : " this term"}`, tone: "ok" };
+  const unmarked = p.unmarked ? `. ${p.unmarked === 1 ? "1 class is" : `${p.unmarked} classes are`} not marked yet` : "";
+  return { text: `You can miss ${spare} more${left === null ? "" : " this term if you attend the rest"}${unmarked}`, tone: "ok" };
 }
 
 /** The same for a list of subjects, where the figure stands beside it: what to do from now on. */

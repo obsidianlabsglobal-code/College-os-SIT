@@ -60,7 +60,7 @@ So deleted or expired personal data never survives in a backup for more than 35 
 A restored database holds rows that were deleted after the backup was taken. Before anyone uses it:
 
 1. Run the worker once (`node --import tsx scripts/worker.ts --once` with `WORKER_DATABASE_URL`). The retention clean-up is due straight away, because its schedule comes from the backup, and it deletes everything past its period.
-2. Re-apply every deletion approved after the backup's time. Keep a register of approved deletions (date, record, who approved) outside the database for this. No deletion tool exists yet, so these are done by hand with a second person checking.
+2. Re-apply every deletion approved after the backup's time. Keep a register of approved deletions (date, request, who approved) outside the database for this, because the restored database does not know what was carried out after the backup. A deletion of everything is carried out again by two people under Privacy and staff sign-in (`lib/erasure.ts`); an agreed part is done by hand with a second person checking.
 
 ## Who may restore
 

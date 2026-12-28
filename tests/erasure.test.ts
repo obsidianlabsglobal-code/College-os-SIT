@@ -89,8 +89,8 @@ test("a made-up student with a record in every table: nothing of theirs is left 
     const special: Record<string, Record<string, string>> = { membership: { role: "student" }, person_detail: { phone, usn: "4ZZ26EE001" }, signup_request: { name, phone, institution_id: i }, record_name: { name }, custody_loan: { returned_at: "2026-01-05T10:00:00Z" }, ragging_report: { state: "closed" },
       certificate: { body: `This certifies that ${name} ${secret}` }, guardian_link: { guardian_id: one("tenant").account }, transport_bus_rider: { name } };
     const found: Record<string, Record<string, string>> = { "notification|title": { title: `${name}'s bus is late` }, "push_message|body": { body: `${name}'s bus is late` }, "roster_import|rows": { rows: JSON.stringify([{ name, email }]) }, "transport_bus|import_notes": { import_notes: `{"${name} moved"}` },
-      "person_detail_change|usn": { field: "usn", account_id: person }, "person_detail_change|account_id": { field: "phone" }, "fee_record|decision_reason": { student_id: person }, "team_player|reason": { student_id: person }, "alumni_record|contact_email": { contact_email: email, name },
-      "student_admission|email": { email }, "import_reconciliation_row|outside_email": { outside_email: email }, "sign_in_code_request|email": { email }, "sign_in_failure|email": { email }, "sign_in_lock|email": { email }, "dev_mailbox|to_email": { to_email: email }, "verification|identifier": { identifier: email }, "dev_sms|to_phone": { to_phone: phone } };
+      "person_detail_change|usn": { field: "usn", account_id: person }, "person_detail_change|account_id": { field: "phone" }, "fee_record|decision_reason": { student_id: person }, "team_player|reason": { student_id: person }, "service_request|handled_by": { student_id: person }, "alumni_record|contact_email": { contact_email: email, name },
+      "student_admission|email": { email }, "import_reconciliation_row|outside_email": { outside_email: email }, "sign_in_code_request|email": { email }, "sign_in_failure|email": { email }, "sign_in_lock|email": { email: `${email} password code` }, "dev_mailbox|to_email": { to_email: email }, "verification|identifier": { identifier: `sign-in-otp-${email}` }, "dev_sms|to_phone": { to_phone: phone } };
     let rows = 0;
     const filled = new Set<string>();
     for (const rule of c.rules) {
@@ -237,4 +237,68 @@ test("what has to be finished first is said, staff work is never taken away, and
   await carryOutErasure(admin2, { request: a.request, name });
   const left = await kept(a.who.account);
   assert.deepEqual([left.name, left.goals, left.phone, left.current], [a.name, 0, null, true], "the shared sign-in account and the other college stay");
+});
+
+test("only this person's lines go: another person's alerts, the rest of an uploaded list and the notes about other riders stay", async () => {
+  // A short name whose letters also stand inside ordinary words.
+  const a = await student(3, "Third one."), name = `Arti`, email = `${a.who.account}@nexus.example.invalid`, i2 = randomUUID(), bus = randomUUID();
+  await owner.query('UPDATE "user" SET name=$2 WHERE id=$1', [a.who.account, name]);
+  await a.agree();
+  const { rows: [event] } = await owner.query<{ id: string }>("INSERT INTO audit_event (institution_id,actor_id,entity_id,action) VALUES ($1,$2,$1,'erase.test') RETURNING id", [i, admin2.account]);
+  const alert = async (kind: string, title: string) => { await owner.query("INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title) VALUES ($1,$2,$3,$4,$1,$5)", [i, one("outsider").account, event.id, kind, title]);
+    await owner.query("INSERT INTO push_message (institution_id,account_id,title,body,url) VALUES ($1,$2,$3,'Class cancelled today','/x')", [i, one("outsider").account, title]); };
+  await alert("class", "Class moved: Artificial Intelligence"); await alert("notice", "New notice: Arti, please come to the office");
+  const line = (n: number, who: string, mail: string) => ({ line: n, name: who, email: mail, usn: `4ER26EE00${n}`, errors: [] });
+  await owner.query("INSERT INTO roster_import (institution_id,id,kind,mode,rows,created_by) VALUES ($1,$2,'students','pending',$3,$4)", [i, i2, JSON.stringify([line(2, "Uma", "uma@nexus.example.invalid"), line(3, name, email), line(4, "Ravi", `x${email}`)]), admin2.account]);
+  await owner.query("INSERT INTO transport_bus (institution_id,id,code,area,import_notes) VALUES ($1,$2,$3,'Fictional area',$4)", [i, bus, `E${tag.slice(0, 3)}`, ["Row 4: Arti moved to stop 2", "Row 5: Bharti has no stop"]]);
+  try {
+    await prepareErasure(one("admin"), { request: a.request, name });
+    await carryOutErasure(admin2, { request: a.request, name });
+    const titles = async (table: string) => (await owner.query<{ title: string }>(`SELECT title FROM ${table} WHERE institution_id=$1 AND title LIKE '%Arti%'`, [i])).rows.map(r => r.title);
+    for (const table of ["notification", "push_message"]) assert.deepEqual(await titles(table), ["Class moved: Artificial Intelligence"], table);
+    assert.deepEqual((await owner.query("SELECT rows FROM roster_import WHERE id=$1", [i2])).rows[0].rows.map((r: { name: string }) => r.name), ["Uma", "Ravi"]);
+    assert.deepEqual((await owner.query("SELECT import_notes FROM transport_bus WHERE id=$1", [bus])).rows[0].import_notes, ["Row 5: Bharti has no stop"]);
+  } finally {
+    await owner.query("DELETE FROM push_message WHERE title LIKE '%Artificial Intelligence'"); await owner.query("DELETE FROM notification WHERE event_id=$1", [event.id]);
+    await owner.query("DELETE FROM audit_event WHERE id=$1", [event.id]);
+    await owner.query("DELETE FROM roster_import WHERE id=$1", [i2]); await owner.query("DELETE FROM transport_bus WHERE id=$1", [bus]);
+  }
+});
+
+test("a person of two colleges who is deleted in both keeps no sign-in account; codes that wait for them go too", async () => {
+  const a = await student(4, "Fourth one."), other = f.otherInstitution, account = a.who.account, email = `${account}@nexus.example.invalid`, admins = [1, 2].map((n): Scope => ({ institution: other, account: `erase-other-${n}-${tag}`, role: "admin" }));
+  made.push(...admins.map(x => x.account));
+  for (const x of admins) { await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,'Other Office',$2,true)`, [x.account, `${x.account}@nexus.example.invalid`]); await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'admin')", [other, x.account]); }
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'student')", [other, account]);
+  const there = await askDeletion({ ...a.who, institution: other }, { what: "everything", details: "There too." });
+  await answerDeletion(admins[0], { request: there, decision: "agreed", answer: "Agreed." });
+  await a.agree();
+  await prepareErasure(one("admin"), { request: a.request, name: a.name });
+  await carryOutErasure(admin2, { request: a.request, name: a.name });
+  assert.equal((await kept(account)).name, a.name, "the other college still uses the account");
+  await owner.query(`INSERT INTO verification (id,identifier,value,"expiresAt") VALUES ($1,$2,'x',now()+interval '10 minutes')`, [randomUUID(), `sign-in-otp-${email}`]);
+  await owner.query("INSERT INTO sign_in_lock (email,tries) VALUES ($1,1),($2,1)", [email, `${email} password code`]);
+  assert.equal((await erasures(admins[0]))!.find(x => x.request === there)!.elsewhere, false);
+  await prepareErasure(admins[0], { request: there, name: a.name });
+  await carryOutErasure(admins[1], { request: there, name: a.name });
+  assert.equal((await kept(account)).name, "Deleted person");
+  for (const word of [a.name, email]) assert.deepEqual(await tablesWith(owner, word), [], word);
+});
+
+test("a student who took back a request or ran a club's volunteering can be deleted; somebody else's request that they handled still stops it", async () => {
+  const a = await student(5, "Fifth one."), who = a.who.account, activity = randomUUID(), foreign = randomUUID();
+  await a.agree();
+  await owner.query(`INSERT INTO service_request (institution_id,student_id,description,status,handled_by,outcome,closed_at,withdrawn_at) VALUES ($1,$2,'My words','declined',$2,'Taken back by the student.',now(),now())`, [i, who]);
+  await owner.query(`INSERT INTO service_activity (institution_id,id,title,description,location,starts_on,ends_on,coordinator_id,coordinator_role,published_by) VALUES ($1,$2,'Clean lake day','My words','Lake',current_date,current_date,$3,'faculty',$3)`, [i, activity, who]);
+  await owner.query(`INSERT INTO service_request (institution_id,id,student_id,description,status,handled_by) VALUES ($1,$2,$3,'Not theirs','in_progress',$4)`, [i, foreign, one("outsider").account, who]);
+  try {
+    await assert.rejects(prepareErasure(one("admin"), { request: a.request, name: a.name }), /staff post/);
+    await owner.query("DELETE FROM service_request WHERE id=$1", [foreign]);
+    await prepareErasure(one("admin"), { request: a.request, name: a.name });
+    await carryOutErasure(admin2, { request: a.request, name: a.name });
+    assert.equal((await kept(who)).name, "Deleted person");
+    assert.deepEqual(await tablesWith(owner, "My words"), []);
+  } finally {
+    await owner.query("DELETE FROM service_request WHERE student_id=$1 OR id=$2", [who, foreign]); await owner.query("DELETE FROM service_activity WHERE id=$1", [activity]);
+  }
 });

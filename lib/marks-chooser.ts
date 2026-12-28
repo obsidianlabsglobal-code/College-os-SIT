@@ -55,7 +55,8 @@ export async function classStatuses(scope: Scope): Promise<Map<string, ClassStat
   }));
 }
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+// "IA 1", "IA-1" and "ia1" are one test.
+const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), same = (a: string, b: string) => plain(a) === plain(b);
 /**
  * The class to open when the teacher named none: one with a test still being marked, then one of their own classes that lacks a test
  * another of their classes already has, then the one worked on last. Their timetable classes come before the rest of their list.
@@ -76,13 +77,18 @@ function missingTest(offering: string, courses: readonly TeacherCourse[], status
 
 /**
  * What a new test in this class is probably called and out of, and where the maximum comes from (`from`, words for the page). Only a start:
- * the teacher sees both and can change them. The maximum is the one of the same test in another class, else of this class's last test, else
- * of the approved plan for internal marks, else of the last test this teacher made anywhere.
+ * the teacher sees both and can change them. The name is the test another class had and this one did not, else the next in this class. The
+ * maximum is that test's in this class's approved plan, else of this class's last test, else of the same test in the other class, else of the
+ * plan's first test, else of the last test this teacher made anywhere.
  */
 export function suggestedTest(offering: string, courses: readonly TeacherCourse[], statuses: ReadonlyMap<string, ClassStatus>): { name: string; max?: number; from?: string } {
-  const other = missingTest(offering, courses, statuses);
-  if (other) return { name: other.name, max: other.max_marks, from: "as in your other class" };
-  const here = statuses.get(offering), last = here?.assessments.at(-1), number = last && /^(.*?)(\d{1,2})$/.exec(last.name.trim());
+  const other = missingTest(offering, courses, statuses), here = statuses.get(offering), last = here?.assessments.at(-1);
+  if (other) {
+    // The other class may be another subject: what this class's own plan or last test says about the maximum goes first.
+    const own = here?.plan.find(c => same(c.name, other.name));
+    return { name: other.name, ...own ? { max: own.max_marks, from: "as in the approved plan" } : last ? { max: last.max_marks, from: `as in ${last.name}` } : { max: other.max_marks, from: "as in your other class" } };
+  }
+  const number = last && /^(.*?)(\d{1,2})$/.exec(last.name.trim());
   const next = number ? `${number[1]}${Number(number[2]) + 1}` : "IA-1", name = here?.assessments.some(a => same(a.name, next)) ? "" : next;
   if (last) return { name, max: last.max_marks, from: `as in ${last.name}` };
   const planned = here?.plan.find(c => same(c.name, name)) ?? here?.plan[0];

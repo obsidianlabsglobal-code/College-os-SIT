@@ -170,6 +170,10 @@ test("save and publish is one step: all of it or none, once, and never a colleag
   assert.equal((await go(asha)).published, true);
   assert.equal((await saveMarks(asha(), { assessment, entries: [{ student: a, value: "13", was: "12" }], publish: { confirm: "yes", seen: old } })).published, true);
   await rejects(() => saveMarks(vikram(), { assessment, entries: [], publish: { confirm: "yes" } }), /already published/);
+  // Asha published it first and Vikram's older page asks to publish too: what he adds is seen at once, so it is not called unpublished.
+  const live = await saveMarks(vikram(), { assessment, entries: [{ student: a, value: "9", was: "12" }], publish: { confirm: "yes", seen: old } });
+  assert.deepEqual([live.saved, live.conflicts.length, live.published], [0, 1, undefined]);
+  assert.doesNotMatch(savedWords(live), /Not published/);
   await owner.query("DELETE FROM internal_mark WHERE assessment_id=ANY($1)", [made]);
   await owner.query("DELETE FROM internal_assessment WHERE id=ANY($1)", [made]);
 });
@@ -195,6 +199,8 @@ test("the marks page opens on the likely class and names the next test", async (
   const planned = new Map([...next, status("C", [], null)]);
   planned.get("C")!.plan = [{ name: "IA 1", max_marks: 50 }, { name: "IA 2", max_marks: 50 }];
   assert.deepEqual(suggestedTest("C", [course("C")], planned), { name: "IA 1", max: 50, from: "as in the approved plan" });
+  assert.deepEqual(suggestedTest("C", courses, planned), { name: "IA-1", max: 50, from: "as in the approved plan" }, "this class's plan goes before another subject's test");
+  assert.deepEqual(suggestedTest("C", courses, new Map([...next, status("C", [["Quiz", true, 60, 20]], "2026-12-01")])), { name: "IA-1", max: 20, from: "as in Quiz" }, "and so does its own last test");
   assert.deepEqual(suggestedTest("C", [course("C")], new Map([status("C", [], null)])), { name: "IA-1", max: undefined }, "no guess at the maximum when there is nothing to go by");
   assert.equal(likelyClass(courses, new Map([status("A", [], null, false), status("B", [], null, true)]))?.offering_id, "B");
 });

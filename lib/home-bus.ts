@@ -13,8 +13,10 @@ export type RiderStop = {
   /** The next bus to college at their stop, also while the trip home is the next one. */ pickup: Date | null };
 
 const zone = "'Asia/Kolkata'";
-/** SQL: service `x` runs on day `d.day`: its weekday, no holiday (left out in `days`), and its trip of that day not cancelled. */
-const runs = `x.active AND x.weekday=EXTRACT(ISODOW FROM d.day) AND NOT EXISTS (SELECT 1 FROM transport_trip t WHERE t.institution_id=x.institution_id
+/** SQL: service `x` runs on day `d.day`: its weekday, no holiday (left out in `days`), and its trip of that day not cancelled. A service that
+ * was retired still runs on the days its trips were left to run (lib/transport/retire-service.ts). */
+const runs = `(x.active OR EXISTS (SELECT 1 FROM transport_trip t WHERE t.institution_id=x.institution_id AND t.schedule_id=x.id AND t.service_on=d.day
+  AND t.mode='live' AND t.state IN ('scheduled','active'))) AND x.weekday=EXTRACT(ISODOW FROM d.day) AND NOT EXISTS (SELECT 1 FROM transport_trip t WHERE t.institution_id=x.institution_id
   AND t.schedule_id=x.id AND t.service_on=d.day AND t.state='cancelled')`;
 /** SQL: route `r` is open to riders, and `x` one of its services as it is published now. */
 const service = `r.active AND r.published_revision IS NOT NULL AND x.revision=r.published_revision`;
@@ -35,9 +37,10 @@ export async function riderStop(scope: Scope): Promise<RiderStop | null> {
       JOIN transport_route_stop t ON (t.institution_id,t.route_id,t.revision,t.stop_id)=(r.institution_id,r.id,r.published_revision,p.stop_id)
       WHERE p.institution_id=$1 AND p.student_id=$2 AND NOT EXISTS (SELECT 1 FROM listed) AND ${accountInActiveDepartmentSql("$2")}),
     buses AS (
-      -- The list's own pickup time: on the days the bus runs as a route, or Monday to Saturday while the office has no weekly service for it.
+      -- The list's own pickup time: on the days the bus runs as a route, or Monday to Saturday while the office never made a weekly service for it.
+      -- Once its services are retired, the time on the list promises no bus.
       SELECT false AS home,(d.day+l.pickup_time) AT TIME ZONE ${zone} AS at FROM listed l CROSS JOIN days d WHERE l.pickup_time IS NOT NULL
-        AND CASE WHEN EXISTS (SELECT 1 FROM transport_schedule x WHERE x.institution_id=$1 AND x.route_id=l.route_id AND x.active)
+        AND CASE WHEN EXISTS (SELECT 1 FROM transport_schedule x WHERE x.institution_id=$1 AND x.route_id=l.route_id)
           THEN EXISTS (SELECT 1 FROM transport_schedule x WHERE x.institution_id=$1 AND x.route_id=l.route_id AND ${runs}) ELSE EXTRACT(ISODOW FROM d.day)<7 END
       UNION ALL SELECT true,(d.day+x.departure) AT TIME ZONE ${zone} FROM listed l JOIN transport_route r ON (r.institution_id,r.id)=($1,l.return_route_id)
         JOIN transport_schedule x ON (x.institution_id,x.route_id)=(r.institution_id,r.id) CROSS JOIN days d WHERE ${service} AND ${runs}

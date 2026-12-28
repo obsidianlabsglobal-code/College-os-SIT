@@ -180,7 +180,8 @@ async function writeAndPublish(client: PoolClient, scope: Scope, input: z.infer<
   const row = await lockAssessment(client, scope, input.assessment);
   const behind = !row.published && input.publish.seen !== undefined && input.publish.seen !== await savedFingerprint(client, scope, input.assessment, row.offering_id);
   const result = await writeMarks(client, scope, input, replace);
-  if (behind || result.conflicts.length) return { ...result, published: false };
+  // A colleague may have published it a moment ago: what was saved is then seen by students already, so it is not called unpublished.
+  if (behind || result.conflicts.length) return row.published ? result : { ...result, published: false };
   await publishLocked(client, scope, input.assessment, row);
   return { ...result, published: true };
 }

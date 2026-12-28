@@ -85,11 +85,17 @@ test("an exam within three days, with the student's own seat only when it is rea
 test("can I miss it: the number My academics gives, a warning on the edge and below, nothing without attendance", () => {
   const say = (p: AttendancePlan | undefined, c = { live: false } as { live: boolean; marked?: boolean }) => missWords(p, c)?.text ?? null;
   // 20 of 20 with 40 to come: the rest of the term decides, and My academics says the same number.
-  assert.equal(say(plan("a", 20, 20)), "You can miss 9 more this term");
+  assert.equal(say(plan("a", 20, 20)), "You can miss 9 more this term if you attend the rest");
   assert.match(plan("a", 20, 20).advice, /You are safe even if you miss 9\.$/);
   // The timetable is not published to the end: how many in a row.
   assert.equal(say(plan("a", 20, 20, { remaining: null })), "You can miss 3 more");
   assert.ok(meetsMinimum(20, 23, 85) && !meetsMinimum(20, 24, 85));
+  // Ten of the 40 fall inside an approved leave: absences there are not counted, so 7 of the other 30 are the most. 9 would end below.
+  assert.equal(say(plan("a", 20, 20, { excused_ahead: 10 })), "You can miss 7 more this term if you attend the rest");
+  assert.ok(meetsMinimum(20 + 23, 50, 85) && !meetsMinimum(20 + 21, 50, 85));
+  // A class that is over but not marked is in no figure: said beside the number, because the student may have missed it.
+  assert.equal(say(plan("a", 20, 20, { unmarked: 2 })), "You can miss 9 more this term if you attend the rest. 2 classes are not marked yet");
+  assert.equal(say(plan("a", 20, 20, { remaining: null, unmarked: 1 })), "You can miss 3 more. 1 class is not marked yet");
   assert.equal(say(plan("a", 17, 20)), "Don't miss it: 85.0% now", "exactly at the minimum");
   assert.equal(say(plan("a", 14, 20, { minimum: 75 })), "Don't miss it: 70.0% now", "the class's own minimum, not a built-in one");
   assert.equal(say(plan("a", 3, 3, { remaining: null })), "Missing it takes you to 75.0%", "nothing missed yet, but no room either");
