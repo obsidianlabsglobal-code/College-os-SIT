@@ -1,0 +1,119 @@
+import { kannadaLatin, kannadaScript } from "./kannada-words";
+
+// The words people use for things in College OS: English as typed in Indian colleges, short forms, and Hindi in English letters.
+// Kannada words are in kannada-words.ts. One meaning per line; "_" joins the words of a phrase. Longer phrases are read first.
+const english: Record<string, string> = {
+  TODAY: "today tdy 2day todays aaj", TOMORROW: "tomorrow tmrw tmr tmw 2moro 2morrow tomorrows", DAYAFTER: "day_after_tomorrow overmorrow parso", YESTERDAY: "yesterday",
+  MONDAY: "monday mon somvar", TUESDAY: "tuesday tue tues mangalvar", WEDNESDAY: "wednesday wed budhvar", THURSDAY: "thursday thu thur thurs guruvar", FRIDAY: "friday fri shukravar", SATURDAY: "saturday shanivar", SUNDAY: "sunday ravivar",
+  // Hindi "kal" is tomorrow or yesterday; an ask to do something can only mean tomorrow.
+  KAL: "kal",
+  FILLER: `talk speak contact a an the this that these those it is am are was were be been being i we me mine you your u of on at to in for from by with and or n as if so then than
+    do does did can could may might shall should will would have has had having get got please pls plz plss kindly hey hi hello hii bro sir madam mam maam yaar bhai da dude ok okay or or_not
+    hai hain ho hu hun hoon hoga ka ki ke ko mein se tak bhi aur na toh to ji karna karne karo karni kar de do dijiye batao bata kya there any some also just only now abhi here
+    im ive id its wanna want_to about regarding related us our ours one ones really actually college app nexus until till upto up new sem semester term`,
+  WANT: "want need needed require required chahiye chaiye chahie", SHOW: "show search see view open check find go_to goto list display dikhao dikha dekhna dekho look give get_me tell",
+  WHERE: "where wheres kahan kaha kidhar", WHEN: "when whens kab", HOW: "how why kaise", HOWMUCH: "how_much how_many kitna kitni kitne", WHAT: "what whats which wat", WHO: "who whos whom kaun kon",
+  MY: "my mera meri mere mujhe", NEXT: "next upcoming coming agla", ALL: "all every whole entire", STATUS: "status progress track",
+  NOT: "not dont don't doesnt cant cannot no never nahi mat without except", CANCEL: "cancel cancelled withdraw revoke undo", DELETE: "delete remove erase clear", REJECT: "reject decline refuse deny",
+  APPLY: "apply applying request ask raise submit_a", ADD: "add put_up create new_ make prepare draft write start_a register", SEND: "send declare put_out post publish announce tell_students inform share message msg", BOOK: "book books bk reserve booking bookings kitab",
+  UPLOAD: "upload attach put", ENTER: "enter entry update fill edit", CHANGE: "change switch modify shift", APPROVE: "approve approval approvals accept waiting pending_students", TAKE: "take mark taking lena lo", REPORT: "report reporting",
+  PENDING: "pending due overdue incomplete remaining left deadline deadlines", SUBMIT: "submit submission submissions submitted hand_in turn_in",
+  ATTENDANCE: "attendance attendence attendace attandance attn att atd atten present percentage_of_attendance upasthiti", ROLL: "roll_call rollcall roll", MISS: "miss bunk skip",
+  ABSENT: "absent absentees absentee absents not_come not_came didnt_come gair_hazir", SHORTAGE: "shortage below less short defaulters detained", PERCENT: "percentage percent pct", NOTMARKED: "not_marked are_not_marked not_yet_marked has_not_marked not_taken unmarked",
+  TIMETABLE: "timetable time_table tt routine", SCHEDULE: "schedule", CLASS: "class classes clas lecture lectures period periods session", LAB: "lab labs laboratory practical",
+  IA: "ia cie internal internals internal_assessment internal_test", MARKS: "marks mark_list score scores", RESULT: "result results sgpa cgpa gpa grade grades see_result", VTU: "vtu university",
+  EXAM: "exam date_sheet exams examination examinations test tests see", HALLTICKET: "hall_ticket hallticket admit_card", SEATING: "seating seat_allotment exam_seat seat", INVIGILATION: "invigilation invigilator exam_duty", QUESTIONPAPER: "question_paper question_papers qp qps previous_paper previous_papers old_papers", PREVIOUS: "previous prev old last_year year",
+  NOTES: "notes note_s material materials study_material study_materials slides ppt ppts pdf textbook", SYLLABUS: "syllabus curriculum", COURSE: "course courses subject subjects sub paper",
+  ACTIVITYPOINTS: "activity_points activity_point aicte aicte_points points", INTERNSHIP: "internship internships intern", PROJECT: "project projects mini_project major_project final_year_project",
+  PLACEMENT: "placement placements job jobs company_drive drives drive career careers", OPPORTUNITY: "hackathon hackathons competition competitions opportunity opportunities contest workshop workshops",
+  ASSIGNMENT: "assignment assignments homework hw asgmt assgn", START: "start started starting starts begin", COMPANY: "company companies", WORK: "what_should_i_do what_to_do have_to_do work task tasks todo to_do", ARRANGE: "arrange", FORMS: "applications", WISE: "wise", GRADE: "correct correction evaluate evaluation grading valuation evaluate_papers correct_papers check_work to_correct",
+  FEEDBACK: "feedback comments remarks", LEARNING: "study_plan learning_plan goals planner", REVISION: "revision revise practice_questions",
+  LEAVE: "leave leaves leav chutti chhutti chuti", CASUAL: "casual cl", EARNED: "earned el", MEDICAL: "sick medical ml sl fever unwell ill bimar", DUTY: "duty od on_duty", HALF: "half_day halfday half aadha", SUBSTITUTE: "substitute substitution cover_class arrange_cover replacement",
+  PERMISSION: "permission permit", LETTER: "letter application", FOLDER: "file files desk_page", AGAINST: "against", PRACTICE: "practice training coaching",
+  BONAFIDE: "bonafide bonafied bonofide bona_fide study_certificate enrollment_letter enrolment_letter enrollment enrolment", CERTIFICATE: "certificate certificates cert", ISSUE: "issued_certificate",
+  REQUEST: "requests request_status service_request service", CASES: "cases case ticket tickets", COMPLAINT: "complaint complaints complain grievance grievances shikayat",
+  BROKEN: "broken broke flickering dirty smelling jammed not_cooling not_opening not_closing not_charging blocked choked not_working isnt_working not_work damaged damage repair repairs kharab toota tuta leaking leakage leak fused stopped_working spoiled spoilt burnt fault faulty no_power no_water",
+  THING: "fan fans light lights tube_light bulb projector ac switch plug socket bench benches desk chair chairs table door window tap water washroom toilet wifi wi_fi internet network_connection computer pc monitor board smartboard equipment oscilloscope printer lift water_cooler",
+  LOST: "lost missing_my found_a misplaced kho_gaya gum", BELONGING: "item items things id_card idcard umbrella bag wallet bottle keys phone mobile laptop watch charger tiffin", RAGGING: "ragging ragged ragg bullying bullied", SENIORS: "seniors senior",
+  INJURY: "hurt injured injury accident fire shock gas_leak hazard unsafe bleeding fell", RASH: "rash_driving puncture tyre rash overspeeding over_speeding speeding overcrowded late_daily skipped_my_stop breakdown", PROBLEM: "problem problems issue issues",
+  BUS: "bus buses transport van", STOP: "stop stops route routes", PASS: "pass", LATE: "late delay delayed", REACH: "reach arrive arrival come timing timings time times", DRIVER: "driver drivers", TRIP: "trip trips",
+  ROOM: "staff_room room rooms classroom rm", HALL: "hall seminar_hall auditorium audi conference_room", FREE: "free available vacant empty",
+  LIBRARY: "library_desk library lib", RENEW: "renew renewal extend", RETURN: "return returned", BORROWED: "borrowed took taken issued i_took",
+  NOTICE: "notice notices notification circular circulars announcement announcements news", HOLIDAY: "holiday holidays vacation", CALENDAR: "calendar academic_calendar important_dates calendar_of_events", EVENT: "event events fest programme program",
+  FEES: "fee fees payment dues challan", SCHOLARSHIP: "scholarship scholarships", FINANCE: "finance accounts",
+  CLUB: "club clubs society chapter", SPORTS: "sports sport cricket_team football volleyball kabaddi match ground gym", CAMP: "camp", VOLUNTEER: "volunteer volunteering nss ncc",
+  MENTOR: "mentor mentors mentee mentees mentoring proctor proctee", SUPPORT: "counsellor counselor counselling counseling support stressed stress feeling_stressed depressed anxiety mental", HELP: "help guide tutorial_for how_to_use use_this madad manual tour",
+  SETTINGS: "settings bigger_font font_bigger turn_off_alerts turn_on_alerts setting dark_mode light_mode theme language bhasha big_letters bigger_text text_size font big_text password notification_settings alerts", PROFILE: "profile my_details details skills", PARENT: "parent parents guardian guardians father mother papa mummy",
+  GROUP: "study_group study_groups group groups", POLICY: "policy policies rule rules regulation regulations", AURA: "aura ai_assistant assistant", QUESTION: "question questions doubt", BANK: "bank",
+  STUDENT: "student students learners children", TEACHER: "teacher teachers faculty staff lecturer professor", HOD: "hod head_of_department", JOIN: "join joining admission admissions signup", IMPORT: "import excel csv bulk_add sheet", DEPARTMENT: "department departments dept branch", SECTION: "section sections",
+  SETUP: "setup set_up configure", AUDIT: "audit audit_log log logs who_changed history_of_changes changed", AUTOMATION: "automation automatic scheduled_messages", ASSIGN: "assign allot allocate teaches",
+  MEETING: "meeting meetings mom minutes_of_meeting minutes", RESEARCH: "research funding grant grants publication publications patent", OUTCOMES: "outcomes outcome co_po co_po_mapping copo po co attainment", PURCHASE: "purchase buy procurement quotation indent", BUDGET: "budget budgets spending expense expenses",
+  ACCREDITATION: "naac nba accreditation evidence iqac", INDICATORS: "indicators key_numbers statistics stats analytics dashboard", RESOURCE: "electricity electricity_bill water_usage power_usage energy waste usage", PARTNER: "mou partnership partnerships industry", DECISION: "simulation simulate what_happens_if rule_changes", INNOVATION: "innovation", IMPROVEMENT: "improvement action_plan",
+  COMPARE: "compare comparison", INVENTORY: "inventory", CONDONE: "condonation condone eligibility eligible detention", EXCEPTION: "attendance_exception exception excuse", ACCESS: "access",
+  SALARY: "salary payslip pay_slip salary_slip", HISTORY: "history past",
+  PURPOSE: "bank loan passport visa", PEOPLE: "people persons members seats",
+};
+
+/** Meanings that only shape a sentence: they count little when a meaning is weighed, but two asks can differ by them. */
+const light = new Set(["WANT", "SHOW", "WHERE", "WHEN", "HOW", "HOWMUCH", "WHAT", "WHO", "MY", "NEXT", "ALL", "REACH", "PERCENT", "PEOPLE", "PREVIOUS", "SECTION", "SUBJECT", "PROBLEM", "AGAINST", "FOLDER", "PRACTICE", "WISE", "ARRANGE", "START", "COMPANY", "FORMS"]);
+const medium = new Set(["APPLY", "ADD", "SEND", "ENTER", "TAKE", "STATUS", "UPLOAD", "SUBMIT", "REPORT", "CHANGE", "REQUEST", "STUDENT", "CLASS"]);
+export const weight = (meaning: string) => light.has(meaning) ? 0.25 : medium.has(meaning) ? 0.6 : 1;
+
+type Entry = { words: string[]; meaning: string };
+const entries: Entry[] = [], single = new Map<string, string>(), script: [string, string][] = [];
+const phrases = new Map<string, Entry[]>();
+for (const source of [english, kannadaLatin, kannadaScript]) for (const [meaning, list] of Object.entries(source)) for (const item of list.split(/\s+/).filter(Boolean)) {
+  const words = item.split("_").filter(Boolean);
+  if (words.length === 1) { if (!single.has(words[0])) single.set(words[0], meaning); if (source === kannadaScript) script.push([words[0], meaning]); }
+  else { const entry = { words, meaning }; entries.push(entry); phrases.set(words[0], [...(phrases.get(words[0]) ?? []), entry]); }
+}
+for (const list of phrases.values()) list.sort((a, b) => b.words.length - a.words.length);
+script.sort((a, b) => b[0].length - a[0].length);
+const spellable = [...single.keys()].filter(word => word.length >= 5 && /^[a-z]+$/.test(word) && single.get(word) !== "FILLER");
+// Everyday words that are one letter from a College OS word and are not a slip for it.
+const realWords = new Set(`those there their about after where which while close light night right might sight fight early daily ready party paper power tower lower water later latter letter better matter master
+  leaves other mother brother father board stage price place space track truck trick three these theme large merge class glass grass plant plans point paint print pound found round sound bound house horse course
+  math maths mathematics signals signal networks network machine machines control controls digital power electronics electrical science engineering system systems communication design circuit circuits logic analog python java`.split(/\s+/));
+
+/** Letters changed, added, dropped or swapped between two words, up to `most`. */
+export function distance(a: string, b: string, most: number) {
+  if (Math.abs(a.length - b.length) > most) return most + 1;
+  let before: number[] = [], last = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(row[j - 1] + 1, last[j] + 1, last[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], before[j - 2] + 1);
+    }
+    before = last; last = row;
+  }
+  return last[b.length];
+}
+
+function meaningOf(word: string): { meaning: string; slip: boolean } | null {
+  const exact = single.get(word);
+  if (exact) return { meaning: exact, slip: false };
+  if (/\p{Script=Kannada}/u.test(word)) { const hit = script.find(([start]) => start.length >= 3 && word.startsWith(start)); return hit ? { meaning: hit[1], slip: false } : null; }
+  if (word.length < 4 || realWords.has(word) || !/^[a-z]+$/.test(word)) return null;
+  const most = word.length >= 8 ? 2 : 1;
+  const near = spellable.filter(w => w[0] === word[0] && distance(word, w, most) <= most);
+  const meanings = [...new Set(near.map(w => single.get(w)!))];
+  return meanings.length === 1 ? { meaning: meanings[0], slip: true } : null;
+}
+
+export type Read = { word: string; meaning: string | null; slip?: boolean };
+export const normal = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'").replace(/n't\b/g, "nt").replace(/'(s|re|m|ll|ve|d)\b/g, " ")
+  .replace(/[^\p{L}\p{M}\p{N}:./-]+/gu, " ").replace(/[./:-]+(?=\s|$)|(?<=^|\s)[./:-]+/g, " ").replace(/(\d)(am|pm|st|nd|rd|th)\b/g, "$1 $2").replace(/\s+/g, " ").trim();
+
+/** Every word with its meaning, phrases first; a word nobody listed keeps no meaning. */
+export function read(text: string): Read[] {
+  const words = normal(text).split(" ").flatMap(word => /^[\d./:-]+$/.test(word) ? [word] : word.split(/[./:-]+/)).filter(Boolean).slice(0, 40), out: Read[] = [];
+  for (let i = 0; i < words.length;) {
+    const phrase = phrases.get(words[i])?.find(entry => entry.words.every((w, k) => words[i + k] === w));
+    if (phrase) { out.push({ word: phrase.words.join(" "), meaning: phrase.meaning }); i += phrase.words.length; continue; }
+    const hit = meaningOf(words[i]);
+    out.push({ word: words[i], meaning: hit?.meaning ?? null, ...(hit?.slip ? { slip: true } : {}) });
+    i++;
+  }
+  return out;
+}

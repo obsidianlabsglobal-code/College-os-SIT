@@ -3,6 +3,8 @@ import { LabSafety } from "./lab-safety";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { prefill } from "../../lib/ask/prefill";
+import { FilledNote } from "../search/filled-note";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { allocationOptions, bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, releasedHolds, roomUse } from "../../lib/operations";
@@ -39,6 +41,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [bookingSteps, loanSteps, requestSteps, itemSteps] = await Promise.all([recordHistories(current, "booking", booked.map(b => b.id)),
     recordHistories(current, "loan", myLoans.map(l => l.id)), recordHistories(current, "equipment_request", equipmentAsks.map(r => r.id)),
     recordHistories(current, "equipment", register.map(e => e.id))]);
+  const asked = prefill(params, "book"), askedRoom = asked.asked ? choices.rooms.find(r => r.id === params.room)?.id : undefined;
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   // OP-001/OP-008: requesters see room cards and, for the checked room, its week with a request drawer beside each free time.
@@ -62,21 +65,22 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <h2 id="book-title">Request a room or lab</h2>
       <form className="form" aria-label="Check when a room is free">
         <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
-        <label>Check room<select name="room" defaultValue={check?.room}>{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-        <label>On<input type="date" name="date" required defaultValue={check?.date} /></label>
+        <label>Check room<select name="room" defaultValue={check?.room ?? askedRoom}>{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <label>On<input type="date" name="date" required defaultValue={check?.date ?? asked.date} /></label>
         <div><button className="button secondary">Show taken times</button></div>
       </form>
       {check && <div role="status" aria-label="Taken times">{busy === null ? <p>Choose a room and a valid date.</p> : !busy.length ? <p>Free all day.</p> :
         <><p>Taken (classes and approved bookings):</p><ul className="items">{busy.map((b, n) =>
           <li key={n}>{time.format(b.starts_at)} – {time.format(b.ends_at)} <span className="meta">· {b.kind === "class" ? "Class" : "Booked"}</span></li>)}</ul></>}</div>}
-      <ActionForm action={operationsAction} context={current} operation="book" label="Request booking">
-        <label>Room or lab<select name="room" required>{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-        <label>Purpose<input name="purpose" required maxLength={300} /></label>
-        <label>People expected<input type="number" name="attendance" min={1} max={5000} required /></label>
+      <FilledNote show={asked.asked} button="Request booking" />
+      <ActionForm key={JSON.stringify([asked, askedRoom])} action={operationsAction} context={current} operation="book" label="Request booking">
+        <label>Room or lab<select name="room" required defaultValue={asked.asked ? askedRoom ?? "" : undefined}>{asked.asked && <option value="" disabled>Choose</option>}{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        <label>Purpose<input name="purpose" required maxLength={300} defaultValue={asked.purpose} /></label>
+        <label>People expected<input type="number" name="attendance" min={1} max={5000} required defaultValue={asked.people} /></label>
         {current.role === "student" && <label>Supervising teacher<select name="supervisor" required defaultValue=""><option value="" disabled>Choose</option>
           {choices.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-        <label>Starts<input type="datetime-local" name="start" required /></label>
-        <label>Length in minutes<input type="number" name="minutes" min={15} max={600} defaultValue={60} required /></label>
+        <label>Starts<input type="datetime-local" name="start" required defaultValue={asked.date && `${asked.date}T${asked.time ?? "09:00"}`} />{asked.date && !asked.time && <span className="meta">You didn&apos;t say a time, so this starts at 9:00 am. Change it if you need another.</span>}</label>
+        <label>Length in minutes<input type="number" name="minutes" min={15} max={600} defaultValue={asked.minutes ?? 60} required /></label>
       </ActionForm>
     </section>}
 

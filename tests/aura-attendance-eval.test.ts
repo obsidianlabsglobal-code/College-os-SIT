@@ -8,7 +8,7 @@ import { attendanceQuestion } from "../lib/aura/attendance-question";
 import { capabilitiesFor } from "../lib/aura/capabilities";
 import { routeMessage } from "../lib/aura/router";
 import { db } from "../lib/db";
-import { asked, askedAmounts, askedAmountsLater, askedLast, askedLater, nearMisses, nearMissesLast, nearMissesLater } from "./aura-attendance-questions";
+import { asked, askedAmounts, askedAmountsLater, askedLast, askedLater, askedSpans, nearMisses, nearMissesLast, nearMissesLater } from "./aura-attendance-questions";
 import { classroom, type Classroom } from "./aura-attendance-support";
 
 // Accuracy of "Can I miss this class?" on the wordings in aura-attendance-questions.ts, through the real router and PostgreSQL.
@@ -16,8 +16,8 @@ import { classroom, type Classroom } from "./aura-attendance-support";
 // `firstRun` is each batch before any correction for it (batch one after the fixture itself was corrected). Wordings still failing are listed in
 // `stillWrong`, not removed. The third batch is the fairest estimate: it was written after the reader had been corrected on the other two.
 const firstRun = { asked: "66 of 67", nearMisses: "25 of 25", askedLater: "26 of 32", nearMissesLater: "14 of 15", askedLast: "22 of 24", nearMissesLast: "9 of 12",
-  askedAmounts: "19 of 20", askedAmountsLater: "33 of 35" };
-const stillWrong: Record<keyof typeof firstRun, string[]> = { asked: [], nearMisses: [], askedLater: [], nearMissesLater: [], askedLast: [], nearMissesLast: [], askedAmounts: [], askedAmountsLater: ["is it ok if i never go to maths again this sem", "chuck networks for the remaining term ok?"] };
+  askedAmounts: "19 of 20", askedAmountsLater: "33 of 35", askedSpans: "26 of 28" };
+const stillWrong: Record<keyof typeof firstRun, string[]> = { asked: [], nearMisses: [], askedLater: [], nearMissesLater: [], askedLast: [], nearMissesLast: [], askedAmounts: [], askedSpans: [], askedAmountsLater: ["is it ok if i never go to maths again this sem", "chuck networks for the remaining term ok?"] };
 
 const keys = ["SIG", "NET", "MATH", "DC", "DCL", "PE"];
 let room: Classroom;
@@ -54,7 +54,8 @@ async function wronglyTaken(set: string[]) {
 
 for (const [name, set, first, known] of [["first batch", asked, firstRun.asked, stillWrong.asked], ["second batch", askedLater, firstRun.askedLater, stillWrong.askedLater],
   ["third batch", askedLast, firstRun.askedLast, stillWrong.askedLast], ["how many and which dates", askedAmounts, firstRun.askedAmounts, stillWrong.askedAmounts],
-  ["how many and which dates, unseen", askedAmountsLater, firstRun.askedAmountsLater, stillWrong.askedAmountsLater]] as const)
+  ["how many and which dates, unseen", askedAmountsLater, firstRun.askedAmountsLater, stillWrong.askedAmountsLater],
+  ["length elsewhere, joined days and shared numbers", askedSpans, firstRun.askedSpans, stillWrong.askedSpans]] as const)
   test(`attendance questions in students' own words, ${name}: intent, subject and figures`, async () => {
     const wrong = await wrongAnswers(set);
     console.log(`${name}: ${set.length - wrong.length} of ${set.length} right (first run ${first})${wrong.length ? `\n${wrong.join("\n")}` : ""}`);
@@ -94,5 +95,5 @@ test("a question about several classes is counted in full or asked back, never a
 
 test("the evaluation set keeps its size", () => {
   assert.ok(asked.length >= 60 && nearMisses.length >= 20, "wordings are never removed because they fail");
-  assert.equal(new Set([...asked, ...askedLater, ...askedLast, ...askedAmounts, ...askedAmountsLater].map(([q]) => q)).size, asked.length + askedLater.length + askedLast.length + askedAmounts.length + askedAmountsLater.length);
+  assert.equal(new Set([...asked, ...askedLater, ...askedLast, ...askedAmounts, ...askedAmountsLater, ...askedSpans].map(([q]) => q)).size, asked.length + askedLater.length + askedLast.length + askedAmounts.length + askedAmountsLater.length + askedSpans.length);
 });

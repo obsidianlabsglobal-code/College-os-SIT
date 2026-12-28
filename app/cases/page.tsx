@@ -2,6 +2,8 @@ import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { prefill } from "../../lib/ask/prefill";
+import { FilledNote } from "../search/filled-note";
 import { caseAction } from "../actions/cases";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
@@ -43,6 +45,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const canOpen = kind === "letter" ? false : kind === "facility" || kind === "safety" || kind === "transport_incident" || kind === "lost_and_found" ? current.role !== "principal" : kind === "support" ? (current.role === "hod" || current.role === "faculty") && students.length > 0
     : current.role === "student" && (kind !== "integrity" || !!policy) && (kind !== "department" || departments.length > 0);
   const base = `/cases?${query}&kind=${kind}`;
+  const asked = prefill(kind === "facility" ? params : {}, "case");
   // ID-015: ?item=<id> opens one case beside the list on laptops, and on its own on phones.
   const selected = params.item === undefined ? undefined : selectedItem(rows, params.item);
   const caseArticle = (row: (typeof rows)[number], open = false) =>
@@ -132,7 +135,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
     {canOpen && <section className="panel stack" aria-labelledby="open-title">
       <h2 id="open-title">{{ support: "Open a support case", grievance: "Raise a grievance", facility: "Report a repair", integrity: "Appeal an integrity decision", department: "Request from a department", representation: "Raise an issue for students", letter: "", transport_incident: "Report a transport incident", lost_and_found: "Report a lost or found item", safety: "Report a safety incident" }[kind]}</h2>
       {kind === "integrity" && policy && <p className="meta">Your appeal will cite {policy.title}, version {policy.version}.</p>}
-      <ActionForm action={caseAction} context={current} operation="open" label={{ support: "Open case", grievance: "Submit grievance", facility: "Report repair", integrity: "Submit appeal", department: "Send request", representation: "Raise issue", letter: "", transport_incident: "Send report", lost_and_found: "Send report", safety: "Send report" }[kind]}>
+      <FilledNote show={asked.asked} button="Report repair" />
+      <ActionForm key={`${kind}|${asked.title}`} action={caseAction} context={current} operation="open" label={{ support: "Open case", grievance: "Submit grievance", facility: "Report repair", integrity: "Submit appeal", department: "Send request", representation: "Raise issue", letter: "", transport_incident: "Send report", lost_and_found: "Send report", safety: "Send report" }[kind]}>
         <input type="hidden" name="kind" value={kind} />
         {kind === "support" && <label>Student<select name="subject" required defaultValue=""><option value="" disabled>Choose a student</option>
           {students.map(s => <option key={`${s.id}|${s.department}`} value={`${s.id}|${s.department}`}>{s.name} · {s.department_name}</option>)}</select></label>}
@@ -140,7 +144,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
         {kind === "integrity" && <label>Assessment<select name="assignment" required defaultValue=""><option value="" disabled>Choose</option>
           {assessments.map(a => <option key={a.id} value={a.id}>{a.course} · {a.title}</option>)}</select></label>}
-        <label>Subject<input name="title" required maxLength={160} /></label>
+        <label>Subject<input name="title" required maxLength={160} defaultValue={asked.title} /></label>
         <label>Details<textarea name="body" required maxLength={4000} /></label>
         {evidenceKinds.includes(kind) && <label>Photos (optional, JPEG or PNG, up to 3, 4 MiB in total)
           <input name="photo" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple /></label>}
