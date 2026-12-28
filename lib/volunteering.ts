@@ -36,9 +36,10 @@ export type Entry = { id: string; activity_id: string; activity: string; student
   summary: string; state: "submitted" | "verified" | "declined"; review_note: string | null; reviewer: string | null };
 export type ManagedActivity = Activity & { pending: number; verified_hours: number; entries: Entry[] };
 
-const entryColumns = `c.id,c.activity_id,a.title AS activity,s.name AS student,c.student_id=$2 AS mine,to_char(c.served_on,'DD Mon YYYY') AS served_on,
+// Its own short name for the activity (ea), so that a query around it can say which activity it means (a).
+const entryColumns = `c.id,c.activity_id,ea.title AS activity,s.name AS student,c.student_id=$2 AS mine,to_char(c.served_on,'DD Mon YYYY') AS served_on,
   c.hours::float8 AS hours,c.summary,c.state,c.review_note,r.name AS reviewer`;
-const entryJoins = `FROM service_contribution c JOIN service_activity a ON (a.institution_id,a.id)=(c.institution_id,c.activity_id)
+const entryJoins = `FROM service_contribution c JOIN service_activity ea ON (ea.institution_id,ea.id)=(c.institution_id,c.activity_id)
   JOIN "user" s ON s.id=c.student_id LEFT JOIN "user" r ON r.id=c.reviewed_by`;
 
 /** What the caller sees on the volunteering page. Students: current activities and their own entries. Coordinators: their
@@ -65,7 +66,7 @@ export async function volunteeringView(scope: Scope) {
         WHERE (c.institution_id,c.activity_id)=(a.institution_id,a.id)) e),'[]')`) : { rows: [] },
     scope.role === "admin" ? managed("true", "'[]'::json") : { rows: [] },
     scope.role === "admin" ? db.query<Entry>(`SELECT ${entryColumns} ${entryJoins}
-      WHERE c.institution_id=$1 AND c.state='submitted' AND c.student_id=a.coordinator_id AND ${active("$2", "$3")} ORDER BY c.logged_at,c.id LIMIT 100`, values) : { rows: [] },
+      WHERE c.institution_id=$1 AND c.state='submitted' AND c.student_id=ea.coordinator_id AND ${active("$2", "$3")} ORDER BY c.logged_at,c.id LIMIT 100`, values) : { rows: [] },
   ]);
   return { activities: activities.rows, mine: mine.rows, coordinating: coordinating.rows, office: office.rows, ownQueue: ownQueue.rows };
 }
@@ -189,7 +190,7 @@ export type ServiceRecord = { source: "service"; source_id: string; title: strin
 /** Verified service entries for the student's own profile, or for a reader the profile is visible to (readProfile); null otherwise. */
 export async function verifiedService(scope: Scope, student: string): Promise<{ entries: ServiceRecord[]; hours: number } | null> {
   if (student === scope.account ? scope.role !== "student" : !(await readProfile(scope, student))) return null;
-  const { rows } = await db.query<ServiceRecord>(`SELECT 'service' AS source,c.id AS source_id,'Volunteering: '||a.title AS title,
+  const { rows } = await db.query<ServiceRecord>(`SELECT 'service' AS source,c.id AS source_id,'Volunteering: '||ea.title AS title,
       c.hours::float8||' hours on '||to_char(c.served_on,'DD Mon YYYY')||' · verified by '||r.name AS detail,c.hours::float8 AS hours
     ${entryJoins.replace("LEFT JOIN", "JOIN")}
     WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND ${active("$2", "'student'")}

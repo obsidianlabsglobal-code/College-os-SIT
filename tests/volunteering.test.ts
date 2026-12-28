@@ -209,3 +209,22 @@ test("a club officer publishes and coordinates, never verifying their own hours;
   assert.deepEqual((await volunteeringView(mateScope)).mine, []);
   await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2", [f.institution, mate]);
 });
+
+test("a coordinator sees the entries of the activity itself, nothing else", async () => {
+  const mineId = await publishActivity(admin, activity({ title: `Fictional tree count ${tag}`, coordinator: teacher.account }));
+  const otherId = await publishActivity(admin, activity({ title: `Fictional reading hour ${tag}`, coordinator: peer.account }));
+  activities.push(mineId, otherId);
+  const log = (who: Scope, id: string) => logHours(who, { activity: id, served: day(-1), hours: 1, summary: "Counted fictional trees." });
+  const here = await log(mateScope, mineId), there = await log(asha, otherId), far = randomUUID();
+  try {
+    await owner.query(`INSERT INTO service_activity (institution_id,id,title,description,location,coordinator_id,coordinator_role,starts_on,ends_on,published_by)
+      VALUES ($1,$2,$3,'Fictional','Fictional gate',$4,'faculty',$5,$6,$4)`, [f.otherInstitution, far, `Fictional far away ${tag}`, tenant.account, day(-3), day(3)]);
+    await owner.query("INSERT INTO service_contribution (institution_id,activity_id,student_id,served_on,hours,summary) VALUES ($1,$2,$3,$4,1,'Another college')", [f.otherInstitution, far, mate, day(-1)]);
+    const seen = async (who: Scope) => (await volunteeringView(who)).coordinating.find(a => a.id === (who === teacher ? mineId : otherId))!.entries.map(e => e.id);
+    assert.deepEqual(await seen(teacher), [here]);
+    assert.deepEqual(await seen(peer), [there]);
+  } finally {
+    await owner.query("DELETE FROM service_contribution WHERE institution_id=$1 AND activity_id=$2", [f.otherInstitution, far]);
+    await owner.query("DELETE FROM service_activity WHERE institution_id=$1 AND id=$2", [f.otherInstitution, far]);
+  }
+});
