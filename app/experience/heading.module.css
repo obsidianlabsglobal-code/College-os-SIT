@@ -1,12 +1,3 @@
-/* NEXUS Ink page header: a big display title on the paper, one quiet line of context, a hairline under both. */
-.heading { position: relative; margin-block: clamp(1.5rem, 4vw, 2.75rem) 1.5rem; padding-block: 0 1.25rem; border-bottom: 1px solid var(--border); }
-.heading h1 { margin: 0; font-size: var(--text-hero); line-height: .98; letter-spacing: -.045em; }
-.heading p { margin: .875rem 0 0; max-width: 62ch; color: var(--muted); font-size: var(--text-md); line-height: 1.5; }
-.heading nav { margin-bottom: .75rem; font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
-.heading nav a { color: var(--muted); text-decoration: none; }
-.heading nav a::before { content: "\2190  "; }
-.heading nav a:hover { color: var(--ink); }
 .status[data-tone="attention"] { background: var(--peach); color: var(--warning); }
 .status[data-tone="complete"] { background: var(--sage); color: var(--success); }
 .status[data-tone="neutral"] { background: var(--sunken); color: var(--ink); }
-.greeting { margin: 0 0 .5rem !important; color: var(--muted); font: 400 var(--text-xl)/1.1 var(--font-serif) !important; font-style: italic !important; letter-spacing: -.01em; }

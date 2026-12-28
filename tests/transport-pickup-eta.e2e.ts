@@ -40,7 +40,7 @@ test("phone-width Chromium shows the estimated time to the student's pickup stop
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/transport?institution=${f.institution}&role=student`);
     const sheet = page.getByRole("region", { name: "Active bus trip" });
     const stopName = pickup.label.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");

@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { createAssignment, publishAssignment } from "../lib/assignments";
 import { runJobs } from "../lib/automation";
+import { signOut } from "./sign-out";
 
 test.beforeEach(async ({ page }) => {
   const bytes = Buffer.from(randomUUID().replaceAll("-", ""), "hex");
@@ -18,7 +19,7 @@ async function signIn(page: Page, persona: string) {
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("a published assignment reaches the student inbox through the worker, and admins govern the rule", async ({ page }) => {
@@ -48,7 +49,7 @@ test("a published assignment reaches the student inbox through the worker, and a
   await page.reload();
   await expect(inbox.getByRole("listitem").filter({ hasText: title })).toContainText("Read");
   await expect(inbox.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Mark read" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
 
   await signIn(page, "admin");
   await openWorkflow(page, "Automation");

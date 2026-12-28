@@ -3,6 +3,7 @@ import { openWorkflow, openOverview } from "./workspace-navigation";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
+import { signOut as pressSignOut } from "./sign-out";
 
 function testClientHeaders() {
   const bytes = Buffer.from(randomUUID().replaceAll("-", ""), "hex");
@@ -18,11 +19,11 @@ async function signIn(page: Page, persona: string) {
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 async function signOut(page: Page) {
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await pressSignOut(page);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 }
 
@@ -160,7 +161,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await page.getByRole("link",{name:title,exact:true}).click();
   await expect(page).toHaveURL(/#notice-/);
   await expect(page.getByRole("heading",{ name:title })).toBeVisible();
-  await page.getByRole("navigation",{ name:"Breadcrumb" }).getByRole("link",{ name:"Today" }).click();
+  await openWorkflow(page, "Today");
   await openWorkflow(page,"Service requests");
   await page.getByLabel("Purpose and delivery needs").fill(request);
   await page.getByRole("button",{ name:"Submit request" }).click();
@@ -319,7 +320,9 @@ test("workspace navigation is scoped, keyboard-operable and responsive", async (
   await openWorkflow(page, "Service requests");
   await expect(page).toHaveURL(/\/requests\?/);
   await expect(navigation.getByRole("button", { name: "More" })).toHaveAttribute("data-current", "true");
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+  // The menu leads back to Today, so the page does not repeat that link above its name; help and the person's own menu are one tap away.
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Help", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 

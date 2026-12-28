@@ -12,7 +12,7 @@ test("the office records seats per section in the catalog from a phone or a lapt
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height, seats] of [[390, 844, "60"], [1366, 768, "75"]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/catalog?institution=${f.institution}&role=admin`);

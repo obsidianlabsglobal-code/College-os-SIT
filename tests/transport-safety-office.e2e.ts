@@ -10,20 +10,21 @@ import {changeTransportTrip} from "../lib/transport/trips";
 import {changeMaintenance} from "../lib/transport/maintenance";
 import {assignCase,closeCase,openCase} from "../lib/cases";
 import {clearTransportFixture,grantFakeTransportOffice} from "./transport-fixture";
+import { signOut } from "./sign-out";
 
 async function visit(page:Page,alias:string,role:Scope["role"],path:string){
-  const signOut=page.getByRole("button",{name:"Sign out"});
-  if(await signOut.isVisible()){
+  const account=page.getByRole("button", { name: "Your account" });
+  if(await account.isVisible()){
     // The sign-out action clears the session and redirects; don't navigate in parallel.
-    await Promise.all([page.waitForURL(url=>url.pathname==="/login"),signOut.click()]);
+    await Promise.all([page.waitForURL(url=>url.pathname==="/login"),signOut(page)]);
   }else{
     await page.goto("/login",{waitUntil:"networkidle"});
   }
-  await expect(signOut).toHaveCount(0);
+  await expect(account).toHaveCount(0);
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(signOut).toBeVisible();
+  await expect(account).toBeVisible();
   const join=path.includes("?")?"&":"?";
   await page.goto(`${path}${join}institution=${f.institution}&role=${role}`,{waitUntil:"networkidle"});
 }

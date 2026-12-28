@@ -7,7 +7,7 @@ async function signIn(page:Page,person:string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const fees=(role:string,institution=fixtures.institution)=>`/fees?institution=${institution}&role=${role}`;
 const enabled=process.env.NEXUS_FEES_PREVIEW==="true";

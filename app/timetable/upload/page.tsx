@@ -7,6 +7,7 @@ import { accepted } from "../../../lib/timetable-file";
 import { photoReaderOn } from "../../../lib/timetable-photo";
 import { pendingTeachers, savers, uploadClasses, uploadContext, uploads, waitingDraft } from "../../../lib/timetable-upload";
 import { Chrome } from "../../chrome";
+import { PageHeader } from "../../page-header";
 import { ActionForm } from "../../forms";
 import { timetableUploadAction } from "./actions";
 import { UploadFlow } from "./upload-flow";
@@ -39,12 +40,9 @@ export default async function TimetableUpload({ searchParams }: { searchParams: 
   const done = (saver ? recent.filter(u => u.state !== "waiting") : recent).slice(0, 8);
 
   return <Chrome user={user} current={current} section="/timetable" title="Upload a timetable"><div className={styles.page}>
-    <header className={styles.hero}>
-      <p className={styles.eyebrow}>Timetable</p>
-      <h1>Upload a timetable</h1>
-      <p className="meta">Upload the timetable file for one class. College OS reads it, you check it, and {saver ? "saving puts it on the class's weekly timetable." : "it goes to your HOD and the college office to save."}
-        {saver && <> <Link href={grid}>Open the weekly timetable</Link></>}</p>
-    </header>
+    <PageHeader title="Upload a timetable" parent={{ href: grid, label: "Weekly timetable" }}
+      context={<>Upload the timetable file for one class. College OS reads it, you check it, and {saver ? "saving puts it on the class's weekly timetable." : "it goes to your HOD and the college office to save."}
+        {saver && <> <Link href={grid}>Open the weekly timetable</Link></>}</>} />
 
     {saver && waiting.length > 0 && !opened && <section className="panel" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Sent by teachers ({waiting.length})</h2>

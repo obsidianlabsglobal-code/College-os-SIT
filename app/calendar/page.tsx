@@ -11,6 +11,7 @@ import { planningAction } from "../actions/planning";
 import { offerings } from "../../lib/assignments";
 import { viewerLocale } from "../../lib/locale-format";
 import { MonthGrid } from "../experience/design-charts";
+import { subjectHue } from "../../lib/areas";
 import { GroupedList, ListGroup, ListRow, RowNote, SlotRow, TimeSlot, supersede, type ListTone } from "../experience/list-kit";
 
 const kindLabel = { deadline: "Deadline", class: "Class", event: "Campus event", exam: "Examination", institution: "Institution", opportunity: "Apply by" } as const;
@@ -61,7 +62,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   // One row per subject in a time slot: the same course for several classes shares a row with a chip per class.
   const rows = (slot: Entry[]) => [...Map.groupBy(slot, ({ item }) => item.kind === "class" && item.course
     ? `class|${item.course}|${item.finish?.getTime()}` : `${item.kind}|${item.id}`).values()];
-  const entry = ({ item, replaces }: Entry) => <ListRow key={`${item.kind}:${item.id}`} href={href(item) ?? undefined} tone={tone[item.kind]}
+  const entry = ({ item, replaces }: Entry) => <ListRow key={`${item.kind}:${item.id}`} href={href(item) ?? undefined} tone={item.kind === "class" && item.course ? subjectHue(item.course) : tone[item.kind]}
     cancelled={item.state === "cancelled"} title={item.kind === "class" && item.course ? item.course : item.title}
     subtitle={item.kind === "opportunity" ? "Last day to apply, at the official source"
       : [kindLabel[item.kind], item.kind === "class" ? section(item) : item.course].filter(Boolean).join(" · ")}
@@ -102,7 +103,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           const end = !whole && ends.size === 1 && slot[0].item.finish ? time.format(slot[0].item.finish) : undefined;
           return <TimeSlot key={key} start={whole ? "All day" : time.format(slot[0].item.at)} end={end} dateTime={whole ? undefined : slot[0].item.at.toISOString()}>
             {rows(slot).map(row => row.length > 1
-              ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} tone="sky" title={row[0].item.course}
+              ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} tone={subjectHue(row[0].item.course!)} title={row[0].item.course}
                   subtitle={["Class", new Set(row.map(r => section(r.item))).size > 1 && `${new Set(row.map(r => section(r.item))).size} sections`].filter(Boolean).join(" · ")}
                   chips={row.map(({ item }) => ({ key: item.id, href: href(item)!, label: section(item), cancelled: item.state === "cancelled" }))
                     .sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }))}

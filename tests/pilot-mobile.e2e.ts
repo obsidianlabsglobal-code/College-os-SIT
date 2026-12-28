@@ -2,6 +2,7 @@
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // Slow 3G as Chrome DevTools defines it: 400 ms latency, about 400 kbit/s down.
 async function slow3g(page: Page) {
@@ -13,7 +14,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible({ timeout: 30_000 });
 }
 const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBe(390);
 
@@ -40,7 +41,7 @@ test("pilot pages fit a phone (Chromium also uses slow 3G)", async ({ page, brow
   await page.goto(`/settings?institution=${f.institution}&role=student`);
   await expect(page.getByRole("button", { name: "End sessions on all devices" })).toBeVisible({ timeout: 30_000 });
   await fits(page, "settings");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login$/, { timeout: 30_000 });
   await signIn(page, "faculty");
   await page.goto(`/approvals/students?institution=${f.institution}&role=faculty`);

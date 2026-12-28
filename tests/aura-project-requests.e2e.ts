@@ -22,7 +22,7 @@ test("a student sends a mentor request from project discovery only after confirm
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/aura/agents/project-discovery?institution=${f.institution}&role=student`);
     await page.getByRole("combobox", { name: /^Join a team or ask a mentor/ }).selectOption({ label: "Ask mentor: Riya Rao" });
     await page.getByRole("button", { name: "Prepare" }).click();

@@ -20,7 +20,7 @@ test("the supervising teacher sees a student's lab request waiting for them and 
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height] of [[390, 844], [1366, 768]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/facilities?institution=${f.institution}&role=faculty`);

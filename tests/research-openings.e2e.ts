@@ -9,7 +9,7 @@ async function signIn(page:Page,role:"hod"|"student",path:string) {
   await page.getByLabel("Email").fill(demoEmail(role));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`${path}?institution=${f.institution}&role=${role}`);
 }
 

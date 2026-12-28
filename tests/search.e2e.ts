@@ -20,7 +20,7 @@ test("a student searches once across notices, college dates and opportunities", 
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student`);
     const field = page.getByRole("main").getByRole("textbox", { name: "Ask or search in your own words" });
     await field.fill(`circular ${tag}`);
@@ -74,7 +74,7 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(routeLabel)}`, { waitUntil: "networkidle" });
     const match = page.getByRole("group", { name: "Bus route", exact: true }).getByRole("link", { name: routeLabel, exact: true });
     await expect(match).toHaveAttribute("href", new RegExp(`#route-${route}$`));
@@ -115,7 +115,7 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [kind, name, anchor] of [["Bus route", title, `route-${route}`], ["Bus stop", stopLabel, `stop-${route}-${first.stop_id}`]] as const) {
       await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(name)}`, { waitUntil: "networkidle" });
       const hit = page.getByRole("group", { name: kind, exact: true }).getByRole("link", { name, exact: true });

@@ -9,6 +9,7 @@ import { inRollOrder, pickClass, rollSheetHref } from "../../../lib/roll-entry";
 import { waitingClasses } from "../../../lib/roll-sheet";
 import { account, scope, workspaceQuery, workspaces } from "../../../lib/scope";
 import { Chrome } from "../../chrome";
+import { PageHeader } from "../../page-header";
 import { HeldClassForm } from "../held-class-form";
 import { nextWaiting } from "../next-waiting";
 import { RollSheet } from "../roll-sheet";
@@ -34,8 +35,7 @@ export default async function TakeAttendance({ searchParams }: { searchParams: P
     const [upcoming, taught] = await Promise.all([waiting.length ? null : nextClass(current), offerings(current)]);
     const teaching = taught.filter(c => !c.retired);
     return <Chrome user={user} current={current} section="/timetable" title="Take attendance" onAction><div className={styles.page}>
-      <header className={styles.head}><h1>Take attendance</h1>
-        <p className="meta">{waiting.length ? "Choose the class. These have started in the last 7 days and still need attendance." : "No class is waiting for attendance."}</p></header>
+      <PageHeader title="Take attendance" context={waiting.length ? "Choose the class. These have started in the last 7 days and still need attendance." : "No class is waiting for attendance."} />
       {waiting.length > 0 && <ul className={styles.list} aria-label="Classes waiting for attendance">{[...waiting].sort((a, b) => Number(b.finish > now) - Number(a.finish > now)).map(c => <li key={c.id}>
         <Link href={rollSheetHref(current, c.id)} data-live={c.finish > now || undefined}><span><strong>{c.course} · {c.section}</strong><small>{when.format(c.start)} · {c.room}</small></span>
           {c.finish > now && <span className={styles.now}>Now</span>}</Link></li>)}</ul>}

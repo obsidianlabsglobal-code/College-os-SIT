@@ -5,14 +5,15 @@ import {randomUUID} from "node:crypto";
 import {Pool} from "pg";
 import {demoEmail,demoPassword,fixtures as f} from "../scripts/fixtures";
 import {clearTransportFixture,grantFakeTransportOffice} from "./transport-fixture";
+import { signOut } from "./sign-out";
 
 async function signIn(page:Page,person:string,role:string,institution=f.institution as string){
-  if(await page.getByRole("button",{name:"Sign out"}).isVisible()) await page.getByRole("button",{name:"Sign out"}).click();
+  if(await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/transport?institution=${institution}&role=${role}`);
 }
 

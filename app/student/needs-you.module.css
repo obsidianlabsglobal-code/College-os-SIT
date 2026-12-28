@@ -7,9 +7,7 @@
 .what svg { flex: none; width: 1rem; height: 1rem; color: var(--muted); }
 .list .why { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .list .when { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin: .25rem 0 0; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
-.list[data-lead] li:first-child .what { font: 700 var(--text-xl)/1.12 var(--font-display); letter-spacing: -.03em;
-  background: linear-gradient(transparent 62%, light-dark(var(--volt), transparent) 62%, light-dark(var(--volt), transparent) 92%, transparent 92%) no-repeat 0 0 / 100% 100%,
-    linear-gradient(transparent 92%, light-dark(transparent, var(--volt)) 92%, light-dark(transparent, var(--volt)) 98%, transparent 98%) no-repeat 0 0 / 100% 100%; }
+.list[data-lead] li:first-child .what { font: 700 var(--text-xl)/1.12 var(--font-display); letter-spacing: var(--track-display); }
 .list[data-lead] li:first-child .what svg { width: 1.125rem; height: 1.125rem; color: var(--ink); }
 @media (min-width: 55rem) {
   .list li:not(:first-child), .list:not([data-lead]) li { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }

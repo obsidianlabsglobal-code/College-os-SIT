@@ -66,7 +66,7 @@ async function softwareQrJourney(page: Page, info: TestInfo, engine: "webkit"|"c
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await saveTransportPreferences(student,{locale:"en",phoneAlerts:false,arrivalReminders:true});
     const approach=fictionalTransportRoutes[0].stops[0];
     await publishFictionalTransportPosition(office,{trip,fix:{observedAt:new Date().toISOString(),lat:approach.lat,lon:approach.lon,accuracy:8,speedKmh:0}});

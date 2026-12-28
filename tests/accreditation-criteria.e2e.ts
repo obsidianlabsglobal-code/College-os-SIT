@@ -11,7 +11,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("the office proposes a criterion, the principal approves it, and department heads can then cite against it", async ({ page }, info) => {

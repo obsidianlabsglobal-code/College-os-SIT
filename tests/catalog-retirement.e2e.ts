@@ -16,7 +16,7 @@ test("the office retires an unused course and restores it, on a laptop and a pho
     await page.getByLabel("Email").fill(demoEmail("admin"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height] of [[1366, 768], [390, 844]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/admin?institution=${f.institution}&role=admin&view=subjects`);

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // Live pilot: the principal posts to one class, the class is told in the app (unread badge on Notices), opening Notices reads
 // it and the principal sees the reach count; each role's phone dock holds at most four places plus More.
@@ -10,12 +11,12 @@ const evidence = "docs/evidence/notices-nav-2026-12-07";
 mkdirSync(evidence, { recursive: true });
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 async function shots(page: Page, name: string) {
   for (const [width, height] of [[390, 844], [1366, 768]]) {

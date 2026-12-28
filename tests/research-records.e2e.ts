@@ -10,7 +10,7 @@ async function open(page: Page, alias: "faculty" | "student", route: string) {
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`${route}${route.includes("?") ? "&" : "?"}institution=${f.institution}&role=${alias}`);
 }
 

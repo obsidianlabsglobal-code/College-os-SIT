@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 async function signIn(page: Page, alias: string) {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -11,7 +12,7 @@ async function signIn(page: Page, alias: string) {
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 async function noOverflow(page: Page, name: string, path: (name: string) => string) {
   for (const [width, height] of [[390, 844], [1366, 768]]) {
@@ -52,7 +53,7 @@ test("a student maps concepts, keeps a knowledge hub, corrects a suggestion and 
     await page.getByRole("button", { name: `Tag ${code}` }).click();
     await expect(page.getByRole("button", { name: `Untag ${code}` })).toBeVisible();
     await noOverflow(page, "quiz-outcomes", n => info.outputPath(n));
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
 
     await signIn(page, "student");
     // Concept map (PL-009)

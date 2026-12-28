@@ -2,13 +2,13 @@
    red only for "over the limit" and always with words. */
 .figure { display: grid; gap: .625rem; margin: 0; min-width: 0; }
 .title { margin: 0; font-weight: 600; font-size: var(--text-base); color: var(--ink); }
-.unit { margin-inline-start: .375rem; color: var(--muted); font: 600 var(--text-xs)/1 var(--font-mono); }
+.unit { margin-inline-start: .375rem; color: var(--muted); font: 600 var(--text-xs)/1 var(--font-body); }
 .note { margin: 0; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
 .base { stroke: var(--chart-grid); stroke-width: 1; }
 .grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 3 3; }
-.axis { fill: var(--muted); font: 600 var(--text-xs) var(--font-mono); }
-.ends { display: flex; justify-content: space-between; color: var(--muted); font: 500 var(--text-xs)/1.2 var(--font-mono); }
+.axis { fill: var(--muted); font: 600 var(--text-xs) var(--font-body); }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font: 500 var(--text-xs)/1.2 var(--font-body); }
 .scroll { overflow-x: auto; }
 
 /* Key */
@@ -31,13 +31,13 @@
 .wallet[data-tone="waiting"] { filter: saturate(.5); }
 .wallet[data-tone="ended"] { filter: grayscale(1); opacity: .85; }
 .wallet p { margin: 0; }
-.wallet > p:first-of-type { font: 650 var(--text-xl)/1.25 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; }
-.walletTop { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font: 600 var(--text-xs)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.wallet > p:first-of-type { font: 650 var(--text-xl)/1.25 var(--font-display); letter-spacing: var(--track-display); overflow-wrap: anywhere; }
+.walletTop { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font: 600 var(--text-xs)/1 var(--font-body); }
 .walletChip { inline-size: 2rem; block-size: 1.5rem; border-radius: 6px; background: linear-gradient(135deg, var(--apricot-strong), color-mix(in srgb, var(--apricot-strong) 50%, var(--surface))); opacity: .85; }
 .walletUse { display: grid; gap: .25rem; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .walletTrack { display: block; block-size: .375rem; border-radius: 999px; background: var(--chart-track); overflow: hidden; }
 .walletTrack span { display: block; block-size: 100%; border-radius: 999px; background: var(--mint-strong); }
-.walletEnds { display: flex; justify-content: space-between; padding-block-start: .5rem; border-block-start: 1px dashed var(--border-strong); color: var(--muted); font: 600 var(--text-xs)/1 var(--font-mono); }
+.walletEnds { display: flex; justify-content: space-between; padding-block-start: .5rem; border-block-start: 1px dashed var(--border-strong); color: var(--muted); font: 600 var(--text-xs)/1 var(--font-body); }
 
 /* ETA history */
 .etaHistory { display: grid; gap: .5rem; }
@@ -49,7 +49,7 @@
 .etaSteps li[data-kind="plan"]::after { background: var(--surface); outline: 2px solid var(--border-strong); }
 .etaSteps li[data-kind="later"]::after { background: var(--apricot-strong); }
 .etaSteps li[data-kind="earlier"]::after { background: var(--mint-strong); }
-.etaSteps time { font: 600 var(--text-sm)/1.4 var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.etaSteps time { font: 600 var(--text-sm)/1.4 var(--font-body); color: var(--ink); font-variant-numeric: tabular-nums; }
 .etaSteps span { color: var(--muted); }
 
 /* Horizontal bars (capacity, buildings) */
@@ -61,7 +61,7 @@
 .barRow[data-over] .fill { background: var(--rose-strong); }
 .seatMark { position: absolute; inset-block: -3px; margin-inline-start: -1px; border-inline-start: 2px dashed var(--ink); opacity: .6; }
 .limitMark { position: absolute; inset-block: -4px; inline-size: 2px; margin-inline-start: -1px; background: var(--rose-strong); }
-.value { grid-area: value; justify-self: end; display: inline-flex; gap: .375rem; align-items: baseline; font: 600 var(--text-sm)/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.value { grid-area: value; justify-self: end; display: inline-flex; gap: .375rem; align-items: baseline; font: 600 var(--text-sm)/1.2 var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .value em { font: 650 var(--text-xs)/1 var(--font-body); font-style: normal; color: var(--rose-text); }
 
 /* Repair timeline */
@@ -82,7 +82,7 @@
 .dayTable th, .dayTable td { padding: .25rem .625rem; text-align: start; border-block-end: 1px solid var(--border); }
 
 /* Week grid */
-.weekHours { position: relative; block-size: .875rem; color: var(--muted); font: 500 var(--text-xs)/1 var(--font-mono); }
+.weekHours { position: relative; block-size: .875rem; color: var(--muted); font: 500 var(--text-xs)/1 var(--font-body); }
 .weekHours span { position: absolute; inset-block-start: 0; transform: translateX(-50%); white-space: nowrap; }
 .weekHours span:first-child { transform: none; }
 .weekHours span:last-child { transform: translateX(-100%); }
@@ -102,7 +102,7 @@
 .col { fill: var(--chart-1); opacity: .55; }
 .colNow { fill: var(--chart-1); }
 .months { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--muted);
-  font: 500 var(--text-xs)/1.2 var(--font-mono); text-align: center; overflow: hidden; }
+  font: 500 var(--text-xs)/1.2 var(--font-body); text-align: center; overflow: hidden; }
 .months li { overflow: hidden; white-space: nowrap; }
 
 /* Resource cards */

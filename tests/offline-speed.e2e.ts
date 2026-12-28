@@ -1,6 +1,7 @@
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // The service worker is what keeps and serves the last-seen copies, so this file lets it run (the config blocks it).
 test.use({ serviceWorkers: "allow" });
@@ -11,7 +12,7 @@ async function signIn(page: Page, alias: string) {
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 const copies = (page: Page) => page.evaluate(async () =>
@@ -40,7 +41,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const)
     await expect(page.locator("h1").first()).toBeVisible();
     await noSidewaysScroll(page, width);
     await page.screenshot({ path: info.outputPath(`offline-copy-${width}.png`) });
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await expect(page.getByRole("alert")).toContainText("Nothing was sent");
     await expect(page).toHaveURL(/\/timetable/);
 
@@ -51,10 +52,10 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const)
     // Live page, then the connection drops: a calm note, and a form is stopped with a plain message instead of failing.
     await context.setOffline(false);
     await page.goto(timetable);
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await context.setOffline(true);
     await expect(page.getByRole("status").filter({ hasText: "You're offline. You can keep reading" })).toBeVisible();
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await expect(page.getByRole("alert").filter({ hasText: "Nothing was sent; what you typed is still here" })).toBeVisible();
     await noSidewaysScroll(page, width);
     await page.screenshot({ path: info.outputPath(`offline-form-${width}.png`) });
@@ -65,7 +66,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const)
     await context.setOffline(false);
     await page.goto(timetable);
     await expect.poll(() => copies(page)).toContain("/timetable");
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await signOut(page);
     await expect(page).toHaveURL(/\/login/);
     await expect.poll(() => copies(page)).toEqual([]);
     await context.setOffline(true);

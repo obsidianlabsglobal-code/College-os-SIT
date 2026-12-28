@@ -22,7 +22,7 @@ test("a student moves a portfolio entry up and the saved order stays after reloa
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const order = async () => (await page.getByRole("region", { name: "Portfolio", exact: true }).getByRole("listitem").filter({ hasText: /^Certificate: (bonafide|attendance)/ })
       .locator("strong").allTextContents());
     for (const [width, height, first] of [[390, 844, "Certificate: attendance"], [1366, 768, "Certificate: bonafide"]] as const) {

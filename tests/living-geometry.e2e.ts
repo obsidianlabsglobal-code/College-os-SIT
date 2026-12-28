@@ -15,7 +15,7 @@ async function signIn(page:Page, persona:string){
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 for (const [persona,sizes] of [["student",[[390,844],[1366,768]]],["principal",[[390,844],[1366,768],[1440,900],[1920,1080]]]] as const)

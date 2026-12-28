@@ -17,7 +17,7 @@ test("a project lead adds and removes a reference on a phone and a laptop", asyn
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const citation = `Fictional, A. (2025). Printed antennas for campus sensors ${tag}.`;
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });

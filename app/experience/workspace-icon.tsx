@@ -69,3 +69,6 @@ export function Icon({name, size = 20}: {name: IconName; size?: number}) {
   // The line style is in app/nexus.css: a page shows about a hundred icons, and each one repeated it twice.
   return <svg className="nx-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
+
+/** The same drawing as a picture for a style sheet: the black icon on a page's bright tile (.hero in app/nexus.css). */
+export const iconImage = (name: IconName) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#0c0c0e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${paths[name]}'/></svg>`)}")`;

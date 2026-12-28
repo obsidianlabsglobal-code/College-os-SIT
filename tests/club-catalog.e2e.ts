@@ -10,7 +10,7 @@ for (const width of [390, 1366]) {
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Sign out",exact:true})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/clubverse?institution=${fixtures.institution}&role=faculty&q=Catalog+rehearsal`);
     const form = page.locator("section").filter({has:page.getByRole("heading",{name:"Create club",exact:true})});
     await expect(form).toBeVisible();

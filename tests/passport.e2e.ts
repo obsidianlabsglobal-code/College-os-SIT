@@ -9,7 +9,7 @@ async function signIn(page: Page, role: "student") {
   await page.getByLabel("Email").fill(demoEmail(role));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 async function noOverflow(page: Page, name: string, outputPath: (name: string) => string) {
@@ -54,7 +54,7 @@ test("a student issues a passport, a verifier checks it without signing in, and 
     await expect(verifier.getByText(purpose)).toBeVisible();
     await expect(verifier.getByRole("heading", { name: "Bonafide (enrollment) certificate" })).toBeVisible();
     await expect(verifier.getByText("Valid", { exact: true })).toBeVisible();
-    await expect(verifier.getByRole("button", { name: "Sign out" })).toHaveCount(0);
+    await expect(verifier.getByRole("button", { name: "Your account" })).toHaveCount(0);
     await noOverflow(verifier, "passport-check", info.outputPath.bind(info));
 
     await student.reload();

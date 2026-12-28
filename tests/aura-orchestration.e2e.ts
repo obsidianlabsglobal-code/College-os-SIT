@@ -11,7 +11,7 @@ test("a student's “Brief me” runs a multi-step plan, and a grade change is r
   await page.getByLabel("Email").fill(demoEmail("student"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/aura?institution=${f.institution}&role=student`);
   await page.getByRole("button", { name: "Brief me" }).click();
   const card = page.getByRole("listitem", { name: "Request: Brief me" }).first();

@@ -3,16 +3,16 @@ import { Brand } from "./experience/brand";
 import { ThemePicker } from "./experience/theme";
 import { InstallApp } from "./experience/app-shell";
 import { AskAnywhere } from "./search/ask-anywhere";
-import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { themePreference } from "./experience/theme-preference";
-import { Icon } from "./experience/workspace-icon";
+import { Icon, iconImage, type IconName } from "./experience/workspace-icon";
 import { ForgetDraftsOnSignOut, StatusMorph, TabGlide } from "./experience/ui-kit";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { signOut } from "./actions/session";
 import { WorkspaceNavigation } from "./workspace-navigation";
 import { chooseWorkspace } from "./actions/workspace";
 import { workspaces, workspaceQuery, type Scope } from "../lib/scope";
+import { areaOf, type Area, type Hue } from "../lib/areas";
 import { menuPages, workspaceMenu, type MenuItem, type PagePath } from "../lib/workspace-menu";
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
@@ -60,56 +60,66 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   // answers 404 for them), so their menus leave it out.
   const menu = current ? workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }) : null;
   const badges: Partial<Record<PagePath, number>> = { "/notices": unread, "/approvals/students": studentsWaiting, "/approvals/staff": staffWaiting };
-  const link = ({ path, href, label, short, icon, hint }: MenuItem) => ({ href, label, short, icon, hint, active: path === section && !onAction,
+  const link = ({ path, href, label, short, icon, hint }: MenuItem) => ({ href, label, short, icon, hint, area: areaOf(path), active: path === section && !onAction,
     badge: badges[path], badgeLabel: path.startsWith("/approvals/") ? "waiting" : undefined });
+  // The page's part of the college: one colour and one icon, in the menu and at the top of the page alike.
+  const area: Area = onAction ? "attendance" : areaOf(section), mark: IconName = onAction ? "check" : menuPages[section].icon;
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const colleges = new Set(options.map(option => option.id)).size;
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
-  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`} data-sign-out>
-    <button className="button secondary sign-out" aria-label="Sign out"><Icon name="logout" size={18} /><span>Sign out</span></button>
-  </form>;
+  const pageName = title ?? menuPages[section].label;
+  // What people look for behind their own picture. Settings holds the date and number choices; the words on screen are in English. Only a
+  // student has a profile page of their own.
+  const mine: { path: string; label: string; hint: string; icon: IconName; hue: Hue }[] = [
+    ...current?.role === "student" ? [{ path: `/profile?${query}`, label: "Your profile", hint: "What others can see about you", icon: "user", hue: "lavender" } as const] : [],
+    { path: `/settings?${query}`, label: "Settings", hint: "Alerts, text size and sign-in", icon: "gear", hue: "sky" },
+    { path: `/help?${query}`, label: "Help", hint: "How to do things here", icon: "help", hue: "teal" },
+    { path: `/settings?${query}#settings-title`, label: "Language and dates", hint: "English", icon: "scroll", hue: "gold" },
+  ];
 
-  return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
+  return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-area={area} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
       {current && menu && <WorkspaceNavigation role={roleLabels[current.role]}
         action={current.role === "faculty" ? { href: `/attendance?institution=${current.institution}`, label: "Take attendance", hint: "Mark who is present in your class", active: onAction } : undefined}
         dock={menu.dock.map(link)} groups={menu.groups.map(g => ({ name: g.name, items: g.items.map(link) }))} />}
-      <div className="nx-account">
-        <PhoneMoreSlot>
-          <div className="nx-person"><span className="nx-avatar" aria-hidden="true">{initials}</span>
-            <span className="nx-person-text"><span className="account-name">{user.name}</span>
-              {selected && <span className="nx-person-role">{roleLabels[selected.role]}</span>}</span></div>
-          {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">
-            <label><span className="sr-only">Workspace</span>
-              <select name="workspace" defaultValue={query} key={query}>
-                {options.map(option => {
-                  const value = new URLSearchParams({ institution: option.id, role: option.role }).toString();
-                  return <option key={value} value={value}>{option.name} · {roleLabels[option.role]}</option>;
-                })}
-              </select>
-            </label>
-            <button className="button secondary">Switch</button>
-          </form>}
-          <InstallApp />
-          <ThemePicker initial={themePreference(cookieJar.get("nexus_theme")?.value)} />
-        </PhoneMoreSlot>
-        {signOutForm("rail")}
-      </div>
     </aside>
     <div className="nx-stage">
       <header className="app-top">
-        {selected && <span className="institution-label" data-page={title ?? menuPages[section].label}>
-          <span className="workspace-crumb" title={title ?? menuPages[section].label}><span>{title ?? menuPages[section].label}</span></span>
+        {/* The college at rest; the page's name takes its place once the headline has scrolled away (app/nexus.css), so it is never said twice. */}
+        {selected && <span className="institution-label" data-page={pageName}>
           {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
-          <span className="nx-college">
+          <span className="nx-college" title={selected.name}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
-            <span className="nx-college-name" title={branding?.short_name ? selected.name : undefined}>{collegeName}</span> <span className="institution-role">· {roleLabels[selected.role]}</span>
-          </span></span>}
+            <span className="nx-college-name">{collegeName}</span> <span className="institution-role">· {roleLabels[selected.role]}</span>
+          </span>
+          <span className="workspace-crumb" title={pageName}><span>{pageName}</span></span></span>}
         {current && <AskAnywhere institution={current.institution} role={current.role} account={current.account} />}
-        <div className="account-tools">{signOutForm("top")}</div>
+        {current && <Link className="nx-top-button" href={`/help?${query}`} aria-label="Help" aria-current={section === "/help" ? "page" : undefined}><Icon name="help" size={22} /></Link>}
+        {/* The person's own menu. A native popover: it opens, closes on Escape or a tap outside, and gives the focus back without any script. */}
+        <button type="button" className="nx-top-button" popoverTarget="nx-account" aria-haspopup="dialog" aria-label="Your account"><span className="nx-avatar" aria-hidden="true">{initials}</span></button>
       </header>
+      <div id="nx-account" className="nx-account" popover="auto" role="dialog" aria-label="Your account">
+        <div className="nx-person"><span className="nx-avatar" aria-hidden="true">{initials}</span>
+          <span className="nx-person-text"><span className="account-name">{user.name}</span>
+            {selected && <span className="nx-person-role">{roleLabels[selected.role]} · {collegeName}</span>}</span></div>
+        {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">
+          <label><span className="sr-only">Workspace</span>
+            <select name="workspace" defaultValue={query} key={query}>
+              {options.map(option => {
+                const value = new URLSearchParams({ institution: option.id, role: option.role }).toString();
+                return <option key={value} value={value}>{option.name} · {roleLabels[option.role]}</option>;
+              })}
+            </select>
+          </label>
+          <button className="button secondary">Switch</button>
+        </form>}
+        {current && <nav aria-label="You">{mine.map(item => <Link key={item.label} href={item.path} data-hue={item.hue}>
+          <i className="nx-tile"><Icon name={item.icon} /></i><span><strong>{item.label}</strong><small>{item.hint}</small></span><Icon name="chevron" size={16} /></Link>)}</nav>}
+        <ThemePicker initial={themePreference(cookieJar.get("nexus_theme")?.value)} />
+        <form action={signOut} className="sign-out-form" data-sign-out><button className="button secondary sign-out"><Icon name="logout" size={18} />Sign out</button></form>
+      </div>
       {/* Bible p13 role carousel: an account with two or more roles switches with one tap, through the same switch as the
           Workspace list (each chip is a plain form, so it works before the page's scripts load). */}
       {options.length > 1 && <nav className="nx-roles" aria-label="Your roles">
@@ -122,8 +132,8 @@ export async function Chrome({ user, current, section = "/", title, children, sk
               <input type="hidden" name="workspace" value={value} /><button className="nx-role-chip">{name}</button></form>;
         })}
       </nav>}
-      <ForgetDraftsOnSignOut /><StatusMorph /><TabGlide />
-      <main className="app-main" id="main" tabIndex={-1}>{children}</main>
+      <InstallApp /><ForgetDraftsOnSignOut /><StatusMorph /><TabGlide />
+      <main className="app-main" id="main" tabIndex={-1} style={{ "--area-icon": iconImage(mark) } as CSSProperties}>{children}</main>
     </div>
   </div>;
 }

@@ -26,7 +26,7 @@ test("a student compares a private goal with their own portfolio evidence on mob
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/careers?institution=${institution}&role=student`);
     const goals = page.getByRole("region",{name:"My skill goals"});
     await goals.getByLabel("Skill to develop").fill(skill);

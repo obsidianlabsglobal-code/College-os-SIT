@@ -68,7 +68,7 @@
 .driver-console .driver-seat-count { margin-bottom: 0; }
 .driver-console .driver-trip-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-2); }
 :root .driver-console .driver-trip-tile { flex-wrap: wrap; justify-content: start; text-align: left; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
-:root .driver-console .driver-trip-warn { background: var(--warning-solid); color: light-dark(#101828,#090b10); }
+:root .driver-console .driver-trip-warn { background: var(--warning-solid); color: var(--on-status); }
 :root .driver-console .driver-trip-neutral { background: var(--surface); color: var(--ink); border: 2px solid var(--control-border); }
 :root .driver-console .driver-trip-tile:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
 :root .driver-console .driver-sos { position: fixed; z-index: 5; inset: auto 0 0; width: min(100%,52rem); margin: 0 auto; padding: var(--space-2) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom)); background: var(--canvas); border: 0; border-radius: 0; box-shadow: 0 -6px 18px light-dark(#10182814,#00000040); }
@@ -95,29 +95,29 @@
 /* NEXUS Ink (4 Dec): the bus phone. Ink and paper, one volt signal for "go" and the next stop, status colours only for checks
    and danger. 64 px targets, Kannada sizes and the no-motion rule are unchanged. */
 :root .driver-console { background: var(--canvas); }
-:root .driver-console h1 { font: 700 var(--text-title)/1.02 var(--font-display); letter-spacing: -.04em; }
+:root .driver-console h1 { font: 700 var(--text-title)/1.02 var(--font-display); letter-spacing: var(--track-display); }
 :root .driver-console:lang(kn) h1 { font-family: var(--font-kannada); letter-spacing: 0; line-height: 1.3; }
 :root .driver-console section { border-radius: 22px; box-shadow: none; }
-.driver-console .driver-top p, .driver-console .driver-kicker { color: var(--muted); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .08em; }
+.driver-console .driver-top p, .driver-console .driver-kicker { color: var(--muted); font: 600 var(--text-xs)/1.3 var(--font-body); }
 .driver-console:lang(kn) .driver-top p, .driver-console:lang(kn) .driver-kicker { font-family: var(--font-kannada); letter-spacing: 0; }
 :root .driver-console .driver-action { border-radius: 18px; }
 :root .driver-console .driver-action:not(.driver-danger, .driver-check-ok, .driver-check-issue, .driver-trip-warn, .driver-trip-neutral, .driver-go, :disabled) { background: var(--ink); color: var(--canvas); }
-:root .driver-console .driver-action:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 7px var(--volt); }
+:root .driver-console .driver-action:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 7px var(--halo); }
 :root .driver-console .driver-go, :root .driver-console .driver-check-ok[aria-pressed="true"] { background: var(--volt); color: var(--volt-ink); border-color: var(--volt); }
 :root .driver-console .driver-duty { background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px; border-color: transparent; color: var(--slab-text); }
 :root .driver-console .driver-duty :is(h1, h2, strong, p) { color: var(--slab-text); }
-:root .driver-console .driver-duty .driver-kicker { color: var(--volt); }
+:root .driver-console .driver-duty .driver-kicker { color: var(--apricot-solid); }
 :root .driver-console .driver-duty .driver-action:not(.driver-danger) { background: var(--volt); color: var(--volt-ink); }
-.driver-console .driver-chip { background: var(--sunken); color: var(--ink); font-family: var(--font-mono); }
+.driver-console .driver-chip { background: var(--sunken); color: var(--ink); font-family: var(--font-body); }
 :root .driver-console .driver-trip-summary { background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px; border-radius: 28px; }
-:root .driver-console .driver-trip-summary h2 { color: var(--volt); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
-.driver-console .driver-trip-summary .driver-next { font: 700 var(--text-title)/1.1 var(--font-display); letter-spacing: -.035em; color: var(--slab-text); }
+:root .driver-console .driver-trip-summary h2 { color: var(--apricot-solid); font: 600 var(--text-xs)/1.3 var(--font-body); }
+.driver-console .driver-trip-summary .driver-next { font: 700 var(--text-title)/1.1 var(--font-display); letter-spacing: var(--track-display); color: var(--slab-text); }
 .driver-console:lang(kn) .driver-trip-summary .driver-next { font-family: var(--font-kannada); letter-spacing: 0; line-height: 1.4; }
 .driver-console .driver-trip-metrics { border-top-color: var(--slab-line); }
-.driver-console .driver-trip-metrics time { font-family: var(--font-display); font-weight: 700; letter-spacing: -.04em; color: var(--volt); }
+.driver-console .driver-trip-metrics time { font-family: var(--font-display); font-weight: 700; letter-spacing: var(--track-display); color: var(--apricot-solid); }
 .driver-console .driver-trip-summary .driver-chip { background: #FFFFFF14; color: var(--slab-text); }
 :root .driver-console .driver-trip-neutral { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
-.driver-console .driver-stops li[data-next="true"] { background: var(--volt-tint); box-shadow: inset 4px 0 0 var(--volt-strong); }
+.driver-console .driver-stops li[data-next="true"] { background: var(--apricot-tint); box-shadow: inset 4px 0 0 var(--apricot-strong); }
 .driver-console .driver-stop-icon { color: var(--ink); }
 .driver-console .driver-progress::-webkit-progress-value { background: var(--ink); }
 .driver-console .driver-progress::-moz-progress-bar { background: var(--ink); }
@@ -130,10 +130,10 @@
 .driver-console .driver-rail li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 44px; padding: var(--space-1) var(--space-2);
   border-radius: 14px; background: var(--sunken); color: var(--muted); font-weight: 650; font-size: var(--text-base); overflow-wrap: anywhere; }
 .driver-console .driver-rail li span { display: inline-grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%;
-  border: 2px solid var(--border-strong); font: 700 var(--text-sm)/1 var(--font-mono); }
+  border: 2px solid var(--border-strong); font: 700 var(--text-sm)/1 var(--font-body); }
 .driver-console .driver-rail li[data-step="done"] { color: var(--ink); }
 .driver-console .driver-rail li[data-step="done"] span { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
-.driver-console .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
+.driver-console .driver-rail li[data-step="now"] { background: var(--apricot-solid); color: var(--volt-ink); }
 .driver-console .driver-rail li[data-step="now"] span { border-color: var(--volt-ink); }
 @media (max-width: 420px) { .driver-console .driver-rail li { flex-direction: column; justify-content: center; text-align: center; font-size: var(--text-sm); gap: 2px; } }
 
@@ -146,8 +146,8 @@
 :root .driver-console[data-locked] h1 { font-size: var(--text-lg); }
 :root .driver-console[data-locked] section:not(.driver-journey, .driver-sos) { background: var(--slab); border-color: var(--slab-line); color: var(--slab-text); }
 :root .driver-console[data-locked] .driver-rail li { background: var(--slab); color: var(--slab-muted); }
-:root .driver-console[data-locked] .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
-:root .driver-console[data-locked] .driver-lockbar { background: var(--slab); color: var(--volt); border-inline-start-color: var(--volt); font-weight: 700; }
+:root .driver-console[data-locked] .driver-rail li[data-step="now"] { background: var(--apricot-solid); color: var(--volt-ink); }
+:root .driver-console[data-locked] .driver-lockbar { background: var(--slab); color: var(--apricot-solid); border-inline-start-color: var(--apricot-solid); font-weight: 700; }
 :root .driver-console[data-locked] .driver-trip-summary { padding: var(--space-6) var(--space-5); border: 1px solid var(--slab-line); }
 .driver-console[data-locked] .driver-trip-summary .driver-next { font-size: var(--text-hero); line-height: 1.05; margin-block-end: var(--space-5); }
 .driver-console[data-locked]:lang(kn) .driver-trip-summary .driver-next { line-height: 1.3; }
@@ -173,7 +173,7 @@
   border-radius: 18px; border-inline-start: 6px solid var(--warning-solid); background: var(--peach); color: var(--ink); }
 .driver-console .driver-alert .driver-both { flex: 1 1 12rem; }
 .driver-console .driver-alert .driver-action { flex: none; }
-:root .driver-console .driver-setup { border: 2px solid var(--volt-strong); background: var(--volt-tint); }
+:root .driver-console .driver-setup { border: 2px solid var(--apricot-strong); background: var(--apricot-tint); }
 .driver-console .driver-setup h2 { margin-block-end: var(--space-2); }
 .driver-console .driver-wide { width: 100%; justify-content: start; margin-block-start: var(--space-2); }
 .driver-console .driver-get-app { margin: var(--space-2) 0; }
@@ -182,10 +182,10 @@
 .driver-console .driver-get-app a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .driver-console .driver-get-app .driver-icon { font-size: var(--text-xl); }
 .driver-console .driver-get-app small { display: block; color: var(--muted); }
-.driver-console .driver-home .driver-bus { margin: var(--space-1) 0 0; font: 800 var(--text-title)/1.05 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.driver-console .driver-home .driver-bus { margin: var(--space-1) 0 0; font: 800 var(--text-title)/1.05 var(--font-display); letter-spacing: var(--track-display); overflow-wrap: anywhere; }
 .driver-console .driver-home .driver-route { margin: var(--space-1) 0; font-size: var(--text-xl); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .driver-console .driver-home .driver-when { margin: 0; font-size: var(--text-lg); }
-.driver-console .driver-home .driver-when time { font-weight: 800; color: var(--volt); }
+.driver-console .driver-home .driver-when time { font-weight: 800; color: var(--apricot-solid); }
 :root .driver-console .driver-home .driver-ready { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: 12px; background: var(--volt); color: var(--volt-ink); font-weight: 750; }
 :root .driver-console .driver-pill { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; margin: var(--space-3) 0; padding: var(--space-3) var(--space-4);
   border-radius: 20px; background: var(--sunken); color: var(--ink); border: 2px solid var(--border-strong); }
@@ -209,13 +209,13 @@
 .driver-console .driver-tool .driver-action-label { text-align: center; justify-items: center; }
 .driver-console .driver-tool-icon { font-size: var(--text-title); line-height: 1; }
 :root .driver-console .driver-action.driver-tool[data-tool="emergency"] { background: var(--danger-solid); border-color: var(--danger-solid); color: light-dark(white, #090b10); }
-:root .driver-console .driver-action.driver-tool[aria-expanded="true"] { box-shadow: inset 0 0 0 4px var(--volt); }
+:root .driver-console .driver-action.driver-tool[aria-expanded="true"] { box-shadow: inset 0 0 0 4px var(--apricot-solid); }
 :root .driver-console .driver-action.driver-tool:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
 .driver-console .driver-panel h2 { margin-block-end: var(--space-2); }
 .driver-console .driver-panel h3 { margin: var(--space-4) 0 var(--space-1); }
 .driver-console .driver-report-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 @media (min-width: 720px) { .driver-console .driver-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-:root .driver-console .driver-action.driver-report { justify-content: start; gap: var(--space-3); min-height: 84px; border-radius: 20px; background: var(--warning-solid); color: light-dark(#101828, #090b10); }
+:root .driver-console .driver-action.driver-report { justify-content: start; gap: var(--space-3); min-height: 84px; border-radius: 20px; background: var(--warning-solid); color: var(--on-status); }
 :root .driver-console .driver-action.driver-report[data-kind^="accident"] { background: var(--danger-solid); color: light-dark(white, #090b10); }
 :root .driver-console .driver-action.driver-report:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); }
 .driver-console .driver-optional { margin-block-start: var(--space-3); }
@@ -226,7 +226,7 @@
 .driver-console .driver-today { display: grid; gap: var(--space-1); list-style: none; padding: 0; margin: 0; }
 .driver-console .driver-today li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 56px;
   padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.driver-console .driver-today li[data-current] { background: var(--volt-tint); border-radius: 14px; }
+.driver-console .driver-today li[data-current] { background: var(--apricot-tint); border-radius: 14px; }
 .driver-console .driver-today li[data-state="completed"], .driver-console .driver-today li[data-state="cancelled"] { color: var(--muted); }
 .driver-console .driver-today time { font: 800 var(--text-xl)/1.1 var(--font-display); }
 .driver-console .driver-today small { display: block; color: var(--muted); }

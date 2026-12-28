@@ -15,7 +15,7 @@ test("a teacher records a question's difficulty and changes it in a new version,
     await page.getByLabel("Email").fill(demoEmail("faculty"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     for (const [width, height, level] of [[390, 844, "Hard"], [1366, 768, "Easy"]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(`/questions?institution=${f.institution}&role=faculty`);

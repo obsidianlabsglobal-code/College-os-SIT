@@ -4,17 +4,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out", exact: true }).isVisible()) {
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) {
+    await signOut(page);
     await expect(page).toHaveURL(/\/login$/);
   }
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("the office corrects a student's phone with a reason and the student sees it on their profile", async ({ page }) => {

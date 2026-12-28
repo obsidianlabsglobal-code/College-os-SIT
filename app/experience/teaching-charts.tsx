@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import type { ClassroomConceptEvidence } from "../../lib/concepts";
 import { levelRanges, rubricLevels, type ReportPreview, type RubricMatrixRow, type OutcomeEvidenceCell } from "../../lib/teaching-visuals";
+import { subjectHue } from "../../lib/areas";
 import styles from "./teaching-charts.module.css";
 
 // Teaching visuals from the Design Bible (p17 Faculty Intelligence OS, p18 Department OS, Boards 03, 06 and 13). Real records only:
@@ -234,16 +235,15 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
   const groups = prefer && named.includes(prefer) ? [prefer, ...named.filter(g => g !== prefer)] : named;
   const multi = groups.length > 1 && groups.length <= MAX_GROUPS;
   const g = (e: { group?: string }) => (e.group ? groups.indexOf(e.group) : -1);
-  const kinds = [...new Set(placed.map(e => e.kind))];
   const kindWords: Record<string, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
   const name = `cal-${days[0]}-${days.length}`;
   const byColumns = multi && days.length === 1;
   const block = (e: (typeof placed)[number], lane: number, lanes: number, glane: number, glanes: number) =>
     <Link key={e.id} href={e.href} className={styles.block} data-g={multi ? g(e) : undefined}
-      data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
+      data-hue={subjectHue(e.title)} data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
       style={{ "--top": (e.from - first * 60) / 60, "--len": (e.to - e.from) / 60, "--lane": lane, "--lanes": lanes, "--glane": glane, "--glanes": glanes } as CSSProperties}>
       <small className={styles.blockTime}>{time.format(e.start)}–{time.format(e.finish)}{e.cancelled ? " · cancelled" : ""}</small>
-      <strong>{e.title}</strong><small>{e.detail}</small>{e.who && <small>{e.who}</small>}
+      <strong>{e.title}</strong><small>{[e.kind !== "class" && kindWords[e.kind], e.detail].filter(Boolean).join(" · ")}</small>{e.who && <small>{e.who}</small>}
     </Link>;
   const columns = byColumns ? groups.map((name, i) => ({ key: `g${i}`, head: name, g: i, list: placed.filter(e => g(e) === i), today: true }))
     : days.map(d => ({ key: d, head: head.format(new Date(`${d}T00:00:00Z`)), g: undefined, list: placed.filter(e => e.day === d), today: d === today }));
@@ -270,8 +270,7 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
       </div>
     </div>
     {/* Key words drawn by CSS so they never repeat a status word the page already shows. */}
-    <p className={styles.legend} role="img" aria-label={`Colour key: ${kinds.map(k => kindWords[k] ?? k).join(", ")}; a rose outline marks a clash; cancelled classes are struck through.`}>
-      {kinds.map(k => <span key={k} data-kind={k} data-name={kindWords[k] ?? k} />)}
+    <p className={styles.legend} role="img" aria-label="Colour key: each subject keeps its own colour; an outline marks a clash; cancelled classes are struck through.">
       <span data-mark="clash" data-name="Clash" /><span data-mark="cancelled" data-name="Cancelled" /></p>
   </div>;
 }

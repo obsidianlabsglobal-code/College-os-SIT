@@ -8,7 +8,7 @@ async function office(page: Page) {
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const at = (rest = "") => `/admin?institution=${f.institution}&role=admin${rest}`;
 

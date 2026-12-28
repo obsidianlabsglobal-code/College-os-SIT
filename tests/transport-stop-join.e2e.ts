@@ -40,7 +40,7 @@ test("office joins two spellings of one stop after a finished trip used it",asyn
     await page.getByLabel("Email").fill(demoEmail("replacement"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/transport/buses/places?institution=${i}&role=transport&route=${bus.route}`);
     const row=page.getByRole("listitem").filter({has:page.getByRole("button",{name:"Move Mil Pond one stop later"})});
     await row.getByRole("button",{name:"Same place as 2"}).focus();

@@ -3,12 +3,13 @@ import "../../scripts/environment";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../../scripts/fixtures";
 import { openWorkflow } from "../workspace-navigation";
+import { signOut } from "../sign-out";
 
 const demoBaseURL = `http://127.0.0.1:${process.env.NEXUS_DEMO_PORT ?? 3000}`;
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) {
-    await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) {
+    await signOut(page);
     await page.waitForURL(url => url.pathname.startsWith("/login"));
   }
   await page.goto("/login");
@@ -16,7 +17,7 @@ async function signIn(page: Page, person: string) {
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(url => !url.pathname.startsWith("/login"));
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 // At 1366, after several steps in one tab, the development server's in-page navigation has stalled after a link click
 // (the same click on a fresh page opens in seconds). Follow the link, and open its own address if it has not moved in 20 s;

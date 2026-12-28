@@ -23,7 +23,7 @@ test("teacher proposes a class move and the office approves it in the single cla
       FROM offering WHERE institution_id=$1 AND id=$6`,[f.institution,session,faculty.id,room,day,f.offering]);
     for(const [page,alias,role] of [[teacher,"faculty","faculty"],[office,"admin","admin"]] as const){
       await page.goto('/login');await page.getByLabel('Email').fill(demoEmail(alias));await page.getByLabel('Password').fill(demoPassword);
-      await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
       await page.goto(`/timetable?${query}&role=${role}&day=${day}&session=${session}`);
     }
     const summary=teacher.getByText('Propose a time change',{exact:true});await summary.focus();await summary.press('Enter');

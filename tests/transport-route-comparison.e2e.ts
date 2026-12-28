@@ -15,7 +15,7 @@ test("office compares cost and warns of insufficient capacity at phone and lapto
     await page.getByLabel("Email").fill(demoEmail("replacement"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible({timeout:25_000});
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible({timeout:25_000});
     await page.goto(`/transport?institution=${f.institution}&role=transport`,{waitUntil:"networkidle"});
     await page.getByText("Route insights, last 30 days",{exact:true}).click();
     await page.getByText("Compare two route plans",{exact:true}).click();

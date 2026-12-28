@@ -36,7 +36,7 @@ async function signIn(page: Page) {
   await page.getByLabel("Email").fill(demoEmail("faculty"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 for (const [width, height] of [[390, 844], [1366, 768]] as const) {

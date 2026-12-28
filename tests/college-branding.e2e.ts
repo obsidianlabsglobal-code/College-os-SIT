@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { crc32, deflateSync } from "node:zlib";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 // A real, decodable PNG of one colour, so the header can show it.
 function png(width: number, height: number) {
@@ -21,15 +22,15 @@ function png(width: number, height: number) {
 }
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) {
-    await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) {
+    await signOut(page);
     await expect(page.getByLabel("Email")).toBeVisible();
   }
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 const logoUrl = (role: string, institution: string = f.institution) => `/college-logo?institution=${institution}&role=${role}`;
@@ -109,7 +110,7 @@ test("the office uploads the college logo and picks the date format; members see
     }
 
     // Signed out, nothing is served.
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
     await expect(page.getByLabel("Email")).toBeVisible();
     expect((await page.request.get(logoUrl("student"))).status()).toBe(404);
 

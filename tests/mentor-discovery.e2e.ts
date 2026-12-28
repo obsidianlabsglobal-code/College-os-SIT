@@ -9,7 +9,7 @@ async function openMentoring(page: Page, role: "faculty"|"student"|"admin") {
   await page.getByLabel("Email").fill(demoEmail(role));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
   await page.goto(`/mentoring?institution=${fixtures.institution}&role=${role}`);
 }
 

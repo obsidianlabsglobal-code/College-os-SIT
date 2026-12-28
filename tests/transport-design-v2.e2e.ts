@@ -50,7 +50,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.208.161"});
     await page.goto("/login",{waitUntil:"networkidle"});await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible({timeout:25_000});
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible({timeout:25_000});
     const path=`/transport?institution=${f.institution}&role=student`;
     await page.goto(path);
     for (const width of [390,1366]) {
@@ -349,7 +349,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await desk.getByLabel("Email").fill(demoEmail("principal"));
       await desk.getByLabel("Password").fill(demoPassword);
       await desk.getByRole("button",{name:"Sign in"}).click();
-      await expect(desk.getByRole("button",{name:"Sign out"})).toBeVisible({timeout:25_000});
+      await expect(desk.getByRole("button", { name: "Your account" })).toBeVisible({timeout:25_000});
       await desk.goto(`/transport?institution=${f.institution}&role=principal`);
       for (const width of [390,1366]) {
         await desk.setViewportSize({width,height:width===390?844:768});

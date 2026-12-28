@@ -28,7 +28,7 @@ test("a student schedules revision from a weak practice-quiz try and sees it mar
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(learning);
     await expect(page.getByRole("heading", { name: "My learning", level: 1 })).toBeVisible();
 

@@ -17,7 +17,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) test(`a studen
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/learning?institution=${f.institution}&role=student`);
     // Open a disclosure only if it is closed (a saved form may keep it open).
     const open = async (text: string) => {

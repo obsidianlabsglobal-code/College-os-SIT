@@ -9,7 +9,7 @@ async function signIn(page:Page,alias:string){
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("Campus Change Brief offers only eligible rooms, confirms one move and shows a private student receipt",async ({page,browser})=>{

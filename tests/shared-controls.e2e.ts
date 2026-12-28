@@ -18,10 +18,10 @@ test("shared controls are readable and keyboard-operable on five fictional role 
       await page.getByLabel("Password").fill(demoPassword);
       await signIn.press("Enter");
       await expect(page.getByRole("heading",{name:heading,exact:true})).toBeVisible();
-      const signOut=page.getByRole("button",{name:"Sign out"});
-      await signOut.focus();
-      await expect(signOut).toBeFocused();
-      expect(await signOut.evaluate(button=>{
+      const account=page.getByRole("button", { name: "Your account" });
+      await account.focus();
+      await expect(account).toBeFocused();
+      expect(await account.evaluate(button=>{
         const css=getComputedStyle(button);return css.outlineStyle==="solid" && parseFloat(css.outlineWidth)>=2;
       })).toBe(true);
       for(const width of [320,1440]){

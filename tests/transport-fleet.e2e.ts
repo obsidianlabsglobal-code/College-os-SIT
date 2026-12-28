@@ -22,7 +22,7 @@ test("office reviews a CSV, imports once, and checks the bus at phone and laptop
     await page.getByLabel("Email").fill(demoEmail("replacement"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in",exact:true}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/transport?institution=${f.institution}&role=transport`);
     const csv=[fleetHeader,...["Depot","Demo square"].map((stop,i)=>[bus,36,40,code,"Fictional route","inbound","2026-12-02",email,stop,12.25+i*.01,76.62,`07:${20+i*5}`].join(","))].join("\n");
     const input=page.getByLabel("Fleet CSV");

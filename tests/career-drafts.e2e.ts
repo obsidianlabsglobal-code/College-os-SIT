@@ -11,7 +11,7 @@ async function signIn(page:Page,role:"student"|"faculty") {
   await page.getByLabel("Email").fill(demoEmail(role));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 test("a student saves private materials and revokes a teacher’s portfolio link",async({browser,baseURL},info)=>{

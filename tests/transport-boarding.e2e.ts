@@ -50,7 +50,7 @@ test("a simulated bus screen shows a trip QR and the student records boarding at
     await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.208.85"});
     await page.goto("/login");await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/transport?institution=${f.institution}&role=student`);
     await expect(page.getByLabel("Active bus trip")).toContainText("Simulated");
     // Mint only when the control is open; the door proof and boarding location both expire.

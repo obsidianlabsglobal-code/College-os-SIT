@@ -4,10 +4,11 @@ import "../scripts/environment";
 import { test,expect,type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail,demoPassword } from "../scripts/fixtures";
+import { signOut } from "./sign-out";
 
 async function login(page:Page,alias:string) {
-  const logout=page.getByRole("button",{name:"Sign out"});
-  if (await logout.isVisible()) await logout.click();
+  const logout=page.getByRole("button", { name: "Your account" });
+  if (await logout.isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);

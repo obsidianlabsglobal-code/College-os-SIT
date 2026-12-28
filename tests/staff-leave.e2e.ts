@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 import { openWorkflow } from "./workspace-navigation";
+import { signOut } from "./sign-out";
 
 // Staff leave and cover: a teacher asks for a day off, the HOD approves and picks a free substitute, the substitute sees the
 // class they cover, and the class's students see who takes it. At phone and laptop sizes.
@@ -14,12 +15,12 @@ mkdirSync(evidence, { recursive: true });
 const at = (role: string, path: string) => `${path}${path.includes("?") ? "&" : "?"}institution=${f.institution}&role=${role}`;
 
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).first().isVisible()) await page.getByRole("button", { name: "Sign out" }).first().click();
+  if (await page.getByRole("button", { name: "Your account" }).isVisible()) await signOut(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 const noOverflow = async (page: Page, width: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 

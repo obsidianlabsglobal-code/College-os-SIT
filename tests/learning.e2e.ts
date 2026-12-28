@@ -15,7 +15,7 @@ test("a student keeps goals, flashcards and a shared reflection in My learning a
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/learning?institution=${f.institution}&role=student`);
     await expect(page.getByRole("heading", { name: "My learning", level: 1 })).toBeVisible();
 

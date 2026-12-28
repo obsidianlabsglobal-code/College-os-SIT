@@ -91,7 +91,7 @@ test("a driver runs a live trip from the phone's location and the student sees t
     await sp.getByLabel("Email").fill(demoEmail("student"));
     await sp.getByLabel("Password").fill(demoPassword);
     await sp.getByRole("button",{name:"Sign in",exact:true}).click();
-    await expect(sp.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(sp.getByRole("button", { name: "Your account" })).toBeVisible();
     await sp.goto(`/transport?institution=${f.institution}&role=student`);
     const sheet=sp.getByRole("region",{name:"Active bus trip"});
     const stopName=pickup.label.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");

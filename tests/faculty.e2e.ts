@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
+import { signOut as pressSignOut } from "./sign-out";
 
 // Fictional personas from the seed. Assertions target this run's assignment, because the
 // shared local database accumulates records from earlier runs.
@@ -17,11 +18,11 @@ async function signIn(page: Page, persona: string) {
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 
 async function signOut(page: Page) {
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await pressSignOut(page);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 }
 

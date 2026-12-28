@@ -14,7 +14,7 @@ async function signIn(page: Page, alias: string) {
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
 }
 async function noOverflow(page: Page, width: number) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });

@@ -1,7 +1,7 @@
 /* Shared shell kit (Design Bible p6-p9). Colours only from app/tokens.css. */
 
 /* Row 377: provenance line under a home card's content. */
-.provenance { grid-column: 1 / -1; margin: .5rem 0 0; color: var(--muted); font: 500 var(--text-xs)/1.35 var(--font-mono); letter-spacing: .02em; }
+.provenance { grid-column: 1 / -1; margin: .5rem 0 0; color: var(--muted); font: 500 var(--text-xs)/1.35 var(--font-body); }
 
 /* Row 382: draft status under a long form. */
 .draft { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; margin: 0; color: var(--muted); font-size: var(--text-sm); }
@@ -13,7 +13,7 @@
 /* Row 376: filter box above a long native list. */
 .filter { display: flex; align-items: center; gap: .5rem; min-width: 0; margin-bottom: -.25rem; }
 .filter input { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; }
-.filterCount { flex: none; color: var(--muted); font: 500 var(--text-xs)/1 var(--font-mono); white-space: nowrap; }
+.filterCount { flex: none; color: var(--muted); font: 500 var(--text-xs)/1 var(--font-body); white-space: nowrap; }
 
 /* Row 380: column picker above a long table. */
 .columns { display: grid; gap: .5rem; min-width: 0; }
@@ -24,7 +24,7 @@
 .columnMenu[open] > fieldset { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-start: calc(100% + .375rem); display: grid; gap: .125rem;
   min-width: 14rem; max-width: min(20rem, 85vw); margin: 0; padding: .5rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
   box-shadow: var(--elevation-overlay); }
-.columnLegend { padding: .25rem .5rem; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.columnLegend { padding: .25rem .5rem; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-body); }
 .columnChoice { display: flex; align-items: center; gap: .625rem; min-height: 40px; padding: 0 .5rem; border-radius: 10px; font-size: var(--text-sm); }
 .columnChoice:hover { background: var(--sunken); }
 .columnNote { position: absolute; z-index: 5; inset-inline-end: 0; inset-block-start: calc(100% + .375rem); width: max-content; max-width: min(18rem, 85vw); margin: 0;
@@ -32,8 +32,8 @@
 
 /* Row 376: how many are chosen, and the chosen ones as chips, under a group of ticked choices. */
 .chips { box-sizing: border-box; max-inline-size: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; min-width: 0; margin: .25rem 0 .5rem; }
-.chipCount { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 .625rem; border-radius: 999px; background: var(--volt);
-  color: var(--volt-ink); font: 650 var(--text-xs)/1 var(--font-mono); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.chipCount { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 .625rem; border-radius: 999px; background: var(--area-solid);
+  color: var(--volt-ink); font: 650 var(--text-xs)/1 var(--font-body); font-variant-numeric: tabular-nums; }
 .chips[data-empty="true"] .chipCount { background: var(--sunken); color: var(--muted); }
 .chipList { display: contents; }
 .chip { display: inline-flex; align-items: center; max-width: min(100%, 18rem); min-width: 0; overflow: hidden; min-height: 26px; padding: 0 .625rem; border: 1px solid var(--border-strong); border-radius: 999px;

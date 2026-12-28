@@ -1,7 +1,8 @@
-/* NEXUS Ink (4 Dec 2026): ink, paper and one highlighter.
-   Ink is the brand colour, matching the black hexagon mark. Paper is the canvas. Volt is the single signal colour: it marks
-   "now", "needs you" and the current place, and is only ever used as a fill under ink text (never as text on paper).
-   Status colours (success, warning, danger, info) carry a word and a mark, never decoration.
+/* NEXUS Ink: black, paper, one lime button and nine colours of college life (28 Dec 2026).
+   Ink is the brand colour, matching the black hexagon mark. Paper is the canvas. Volt (lime) means one thing: this is the page's one main action.
+   It is only a fill under ink text, never text on paper, never the menu, a status or a count.
+   Each part of college life (classes, attendance, marks, exams, bus, money, notices, clubs, help) has its own colour family, set at the end of
+   this file by [data-area] and chosen in lib/areas.ts. Status colours (success, warning, danger, info) carry a word and a mark, never decoration.
    The names on the left are the app's existing token names, so every component and CSS module picks up the new values. */
 :root {
   color-scheme: light dark;
@@ -20,7 +21,7 @@
   --border-strong: light-dark(#CBC8BE, #36363C);
   --control-border: light-dark(#7E7C76, #6E6E76);
 
-  /* The single signal: a highlighter. Fill only, always under ink. */
+  /* The one main action of a page. Fill only, always under ink. */
   --volt: #D4FF3F;
   --volt-strong: #C2F21C;
   --volt-ink: #0C0C0E;
@@ -45,8 +46,8 @@
   --rail-muted: var(--slab-muted);
   --rail-hover: #FFFFFF12;
   --rail-line: var(--slab-line);
-  --lilac: var(--volt-tint);
-  --tint: var(--volt-tint);
+  --lilac: var(--steel-tint);
+  --tint: var(--steel-tint);
   --tint-strong: light-dark(#DDF78A, #28310B);
   --sage: light-dark(#E3F4EA, #12291D);
   --peach: light-dark(#FCEFD9, #2D2210);
@@ -56,35 +57,41 @@
   /* Status */
   --success: light-dark(#0F7748, #5DD39C);
   --warning: light-dark(#94560A, #F2BB55);
-  --warning-solid: light-dark(#B0751A, #F2BB55);
+  --warning-solid: light-dark(#99630E, #F2BB55);
   --danger: light-dark(#B4241B, #FF8E84);
   --danger-solid: light-dark(#C92A20, #FF8E84);
   --info: light-dark(#2453B8, #93B4FF);
   --on-status: light-dark(#FFFFFF, #0A0A0B);
+  /* A count waiting: unread notices, people to approve. Ink on it. */
+  --badge: #FF9A8F;
 
   /* Data graphics: ink scale plus status. */
   --chart-1: var(--ink);
   --chart-2: light-dark(#6E6E76, #9A9AA2);
   --chart-3: light-dark(#868272, #6E6E77);
   --chart-success: light-dark(#1D925C, #5DD39C);
-  --chart-warning: light-dark(#B0751A, #F2BB55);
+  --chart-warning: light-dark(#A56C14, #F2BB55);
   --chart-alert: light-dark(#D5483C, #FF8E84);
   --chart-grid: light-dark(#E6E4DD, #242428);
   --chart-track: light-dark(#E6E4DD, #242428);
 
-  /* Focus: an ink outline with a highlighter halo. */
+  /* Focus: an ink outline with a soft blue halo. */
   --focus: var(--ink);
   --focus-width: 2px;
-  --halo: #D4FF3F;
-  --ring-focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink), 0 0 0 7px #D4FF3F99;
+  --halo: #6FA8F5;
+  --ring-focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink), 0 0 0 7px #6FA8F599;
 
-  /* Type */
+  /* Type: two families. Geist for everything that is read, Bricolage Grotesque for headlines and big figures. Both narrow to Kannada when needed.
+     --track-display is the one letter spacing of headlines: tight enough to hold together, never so tight that letters touch. */
   --font-body: var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
   --font-display: var(--font-bricolage-basic, "Bricolage Grotesque"), var(--font-bricolage, "Bricolage Grotesque"), var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
-  --font-serif: var(--font-instrument, "Instrument Serif"), Georgia, serif;
-  --font-editorial: var(--font-serif);
   --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-geist, "Geist"), sans-serif;
-  --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
+  /* Older names for the same two families, so no third one can come back by accident. */
+  --font-mono: var(--font-body); --font-serif: var(--font-body); --font-editorial: var(--font-body);
+  /* A printed letter or certificate, and code: fonts the phone already has, nothing to download. */
+  --font-letter: Georgia, "Times New Roman", serif;
+  --font-code: ui-monospace, "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+  --track-display: -.018em;
   /* The eight text sizes, and the only ones (tests/text-sizes.test.ts). Nothing is smaller than 12 px; fields are 16 px so a phone does not zoom in.
      xs labels and marks, sm supporting text and tables, base reading text and buttons, md fields, lg section headings, xl figures and
      sheet titles, title page titles and big figures, hero the one large line of a page. */
@@ -113,15 +120,15 @@
   --control-shadow: none;
   --radius-tag: 999px;
   --radius-control: 14px;
-  --radius-panel: 18px;
+  --radius-panel: 22px;
   --radius-card: var(--radius-panel);
   --radius-focus: 28px;
   --radius-sheet: 28px;
   --radius-pill: 999px;
   --header-height: 4rem;
-  --rail-width: 17rem;
+  --rail-width: 16.5rem;
   /* Cards: a hairline border plus a barely-there lift (Stripe-style), so surfaces separate from paper without looking heavy. */
-  --elevation-panel: 0 1px 2px light-dark(#0C0C0E0A, #00000000), 0 1px 1px light-dark(#0C0C0E05, #00000000);
+  --elevation-panel: inset 0 1px 0 light-dark(#FFFFFF, #FFFFFF0D), 0 1px 2px light-dark(#0C0C0E0D, #00000000), 0 10px 26px -20px light-dark(#0C0C0E29, #00000000);
   --elevation-raised: 0 1px 2px light-dark(#0C0C0E0D, #00000080), 0 12px 32px -12px light-dark(#0C0C0E29, #000000B3);
   --elevation-overlay: 0 2px 6px light-dark(#0C0C0E14, #00000080), 0 32px 80px -16px light-dark(#0C0C0E47, #000000E6);
   --glass-fill: light-dark(#F2F1ECD9, #0A0A0BD9);
@@ -159,8 +166,8 @@
   --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
 
   /* Premium colour families (Design Bible p4, Krishna 10 Dec: "keep black style ... add many colors too premium").
-     Ink stays the base. Each family has a tint (backgrounds), a strong (fills, edges, chart marks) and a text tone that
-     passes 4.5:1 on its tint. Learning = lavender, progress = mint, schedule = sky, tasks = apricot, community = rose. */
+     Ink stays the base. Each family has a tint (backgrounds), a strong (fills, edges, chart marks), a text tone that passes 4.5:1 on its tint and on
+     every paper, and a solid: the bright tile under a black icon, the same in dark and light. */
   --lavender-tint: light-dark(#EFEAFB, #221D35);
   --lavender-strong: light-dark(#7A5BD3, #8C76E0);
   --lavender-text: light-dark(#4E3796, #CBBEFA);
@@ -176,12 +183,60 @@
   --rose-tint: light-dark(#F8E2E9, #2D1520);
   --rose-strong: light-dark(#C9466F, #E0789A);
   --rose-text: light-dark(#8C2747, #F5B5C8);
+  --teal-tint: light-dark(#D7F4F1, #07272A);
+  --teal-strong: light-dark(#0A8F8A, #1B9C97);
+  --teal-text: light-dark(#025D59, #8CE3DD);
+  --cyan-tint: light-dark(#D8F2FB, #072431);
+  --cyan-strong: light-dark(#038DAB, #1E98BA);
+  --cyan-text: light-dark(#045B6F, #8FDFF8);
+  --gold-tint: light-dark(#F9EDC8, #292108);
+  --gold-strong: light-dark(#967807, #B0921F);
+  --gold-text: light-dark(#665102, #E9D27F);
+  --fuchsia-tint: light-dark(#F9E6F7, #2C182B);
+  --fuchsia-strong: light-dark(#B455AC, #C56ABD);
+  --fuchsia-text: light-dark(#7F387A, #F2BDEC);
+  --steel-tint: light-dark(#E7E8ED, #1F2026);
+  --steel-strong: light-dark(#6E717C, #8B8E99);
+  --steel-text: light-dark(#43464F, #D3D5DD);
+  --sky-solid: #8CC2FE;
+  --mint-solid: #5DDA99;
+  --lavender-solid: #BFB1FE;
+  --rose-solid: #FE9DB3;
+  --apricot-solid: #FFA753;
+  --teal-solid: #2FD9D1;
+  --gold-solid: #E9C445;
+  --fuchsia-solid: #F29AEA;
+  --cyan-solid: #4DD2F7;
+  --steel-solid: #C9CCD6;
+  --paper-solid: #F4F4F1;
   /* Categorical order for charts (validated for colour-blind separation, light and dark): sky, apricot, lavender, mint. */
   --cat-1: var(--sky-strong);
   --cat-2: var(--apricot-strong);
   --cat-3: var(--lavender-strong);
   --cat-4: var(--mint-strong);
+
+  /* The colour of the part of the college a page or a line belongs to; steel until a [data-area] or [data-hue] says otherwise. */
+  --area-tint: var(--steel-tint);
+  --area-strong: var(--steel-strong);
+  --area-text: var(--steel-text);
+  --area-solid: var(--steel-solid);
 }
+/* The system: one family per part of college life (lib/areas.ts). data-hue gives a subject its own colour from the same families. */
+[data-area="classes"], [data-hue="sky"] { --area-tint: var(--sky-tint); --area-strong: var(--sky-strong); --area-text: var(--sky-text); --area-solid: var(--sky-solid); }
+[data-area="attendance"], [data-hue="mint"] { --area-tint: var(--mint-tint); --area-strong: var(--mint-strong); --area-text: var(--mint-text); --area-solid: var(--mint-solid); }
+[data-area="marks"], [data-hue="lavender"] { --area-tint: var(--lavender-tint); --area-strong: var(--lavender-strong); --area-text: var(--lavender-text); --area-solid: var(--lavender-solid); }
+[data-area="exams"], [data-hue="rose"] { --area-tint: var(--rose-tint); --area-strong: var(--rose-strong); --area-text: var(--rose-text); --area-solid: var(--rose-solid); }
+[data-area="bus"], [data-hue="apricot"] { --area-tint: var(--apricot-tint); --area-strong: var(--apricot-strong); --area-text: var(--apricot-text); --area-solid: var(--apricot-solid); }
+[data-area="money"], [data-hue="teal"] { --area-tint: var(--teal-tint); --area-strong: var(--teal-strong); --area-text: var(--teal-text); --area-solid: var(--teal-solid); }
+[data-area="notices"], [data-hue="gold"] { --area-tint: var(--gold-tint); --area-strong: var(--gold-strong); --area-text: var(--gold-text); --area-solid: var(--gold-solid); }
+[data-area="clubs"], [data-hue="fuchsia"] { --area-tint: var(--fuchsia-tint); --area-strong: var(--fuchsia-strong); --area-text: var(--fuchsia-text); --area-solid: var(--fuchsia-solid); }
+[data-area="help"], [data-hue="cyan"] { --area-tint: var(--cyan-tint); --area-strong: var(--cyan-strong); --area-text: var(--cyan-text); --area-solid: var(--cyan-solid); }
+[data-area="college"], [data-hue="steel"] { --area-tint: var(--steel-tint); --area-strong: var(--steel-strong); --area-text: var(--steel-text); --area-solid: var(--steel-solid); }
+[data-area="today"] { --area-tint: var(--steel-tint); --area-strong: var(--steel-strong); --area-text: var(--steel-text); --area-solid: var(--paper-solid); }
+/* Charts draw their first line in the page's colour. */
+[data-area]:not([data-area="today"]) { --chart-1: var(--area-strong); }
+[data-area] { --lilac: var(--area-tint); --tint: var(--area-tint); --color-accent-subtle: var(--area-tint); }
+
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) {

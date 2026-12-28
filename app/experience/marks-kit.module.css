@@ -3,7 +3,7 @@
 
 .tools { display: grid; gap: .75rem; min-width: 0; }
 .switcher { display: flex; flex-wrap: wrap; gap: .375rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.legend { float: left; margin: 0 .25rem 0 0; padding: 0; color: var(--muted); font: 600 var(--text-xs)/44px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.legend { float: left; margin: 0 .25rem 0 0; padding: 0; color: var(--muted); font: 600 var(--text-xs)/44px var(--font-body); }
 /* The radio fills its chip, so the whole chip is the touch target and nothing sits outside the page width. */
 .switch { position: relative; display: inline-flex; align-items: center; gap: 0; min-height: 44px; padding: 0 .875rem; border: 1px solid var(--border-strong);
   border-radius: 999px; background: var(--surface); color: var(--ink); font: 600 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; }
@@ -15,7 +15,7 @@
 .group { display: grid; gap: .625rem; min-width: 0; }
 .group:not(:has(.card:not([data-filtered]))) { display: none; }
 .groupHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
-.groupHead h3 { margin: 0; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.groupHead h3 { margin: 0; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-body); }
 .groupHead p { margin: 0; }
 
 .cards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -37,9 +37,9 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent); position: relative; }
 .mark::after { content: ""; position: absolute; inset: .625rem; background: var(--fam); clip-path: var(--nx-hex-shape, circle(50%)); }
 .titles { display: grid; gap: .125rem; min-width: 0; }
-.code { justify-self: start; color: var(--fam-text); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .06em; }
+.code { justify-self: start; color: var(--fam-text); font: 600 var(--text-xs)/1.3 var(--font-body); }
 .subject { margin: 0; font-size: var(--text-md); font-weight: 640; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: normal; word-break: normal; hyphens: manual; }
-.count { color: var(--muted); font: 500 var(--text-xs)/1.6 var(--font-mono); white-space: nowrap; }
+.count { color: var(--muted); font: 500 var(--text-xs)/1.6 var(--font-body); white-space: nowrap; }
 
 .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
 .chip { position: relative; display: grid; gap: .3rem; align-content: start; min-width: 0; min-height: 44px; padding: .625rem .75rem;
@@ -52,8 +52,8 @@
 /* The whole chip opens the class. */
 .link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .link:focus-visible { outline: none; box-shadow: none; }
-.open { padding: .125rem .5rem; border-radius: 999px; background: var(--volt); color: var(--volt-ink); font: 650 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
-.retired { padding: .125rem .5rem; border-radius: 999px; background: var(--surface); color: var(--muted); font: 600 var(--text-xs)/1.3 var(--font-mono); text-transform: uppercase; }
+.open { padding: .125rem .5rem; border-radius: 999px; background: var(--lavender-solid); color: var(--volt-ink); font: 650 var(--text-xs)/1.3 var(--font-body); }
+.retired { padding: .125rem .5rem; border-radius: 999px; background: var(--surface); color: var(--muted); font: 600 var(--text-xs)/1.3 var(--font-body); }
 .progress { display: grid; min-width: 0; }
 .line { color: var(--muted); font-size: var(--text-xs); line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tags { display: flex; flex-wrap: wrap; gap: .25rem; }
@@ -66,7 +66,7 @@
 .search { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .75rem; min-width: 0; }
 .search label { flex: 1 1 14rem; min-width: 0; }
 .search input { min-width: 0; min-height: 44px; box-sizing: border-box; }
-.searchCount { color: var(--muted); font: 500 var(--text-xs)/44px var(--font-mono); white-space: nowrap; }
+.searchCount { color: var(--muted); font: 500 var(--text-xs)/44px var(--font-body); white-space: nowrap; }
 .none { margin: 0; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { .chip { transition: none; } }

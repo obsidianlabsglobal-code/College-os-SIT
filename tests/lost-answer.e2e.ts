@@ -17,7 +17,7 @@ test("a request whose answer is lost keeps its words and is stored once", async 
     await page.getByLabel("Email").fill(demoEmail("student"));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     await page.goto(`/requests?institution=${f.institution}&role=student`);
     const box = page.getByLabel("Purpose and delivery needs");
     await box.fill(words);
