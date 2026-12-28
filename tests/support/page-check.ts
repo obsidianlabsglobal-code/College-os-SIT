@@ -126,7 +126,7 @@ export function judgePage(page: PageFacts, { visual, phone = false }: { visual: 
     if (n.focus && !off) { if (!n.focus.ring) add("focus-not-shown", i); else if (!n.focus.seen) add("focus-covered", i); }
     // A box inside its label is pressed anywhere on the label. A link inside a sentence is as high as its line.
     const label = [...up(i)].find(at => nodes[at].tag === "label") ?? nodes.findIndex(l => l.tag === "label" && !!n.a.id && l.a.for === n.a.id), box = ["checkbox", "radio"].includes(n.a.type) && label >= 0 && nodes[label].box ? nodes[label].box! : n.box;
-    if (n.inline) return;
+    if (n.inline || n.a.class?.split(/\s+/).includes("skip")) return; // the skip link has its size when it is shown
     const [, , w, h] = box, least = Math.min(w, h);
     if (least < 23.5) add("target-under-24", i, `${Math.round(w)} x ${Math.round(h)} px`);
     else if (phone && box[3] < 43.5 && ((label >= 0 ? nodes[label].box?.[3] : 0) ?? 0) < 43.5 && !(n.tag === "a" && !/\bbutton\b/.test(n.a.class ?? "") && !within(i, x => x.tag === "nav"))) add("main-target-under-44", i, `${Math.round(w)} x ${Math.round(h)} px`);
@@ -179,7 +179,8 @@ export function collectPage({ focus }: { focus: boolean }): PageFacts {
     if (s.display === "inline" && el.parentElement && !/flex|grid/.test(getComputedStyle(el.parentElement).display)) node.inline = true;
     const field = ["input", "select", "textarea"].includes(tag) && !["checkbox", "radio", "range", "color", "file", "hidden"].includes(a.type ?? "");
     if (node.v && !node.sr && (own || field && ((el as HTMLInputElement).value || a.placeholder))) {
-      const back = paper(el), front = colour(s.webkitTextFillColor && s.webkitTextFillColor !== s.color ? s.webkitTextFillColor : s.color), o = strength(el);
+      const back = paper(el), words = field && !(el as HTMLInputElement).value ? getComputedStyle(el, "::placeholder") : s, o = strength(el) * (words === s ? 1 : Number(words.opacity));
+      const front = colour(words.webkitTextFillColor && words.webkitTextFillColor !== words.color ? words.webkitTextFillColor : words.color);
       if (front[3] === 0 || s.backgroundClip === "text") node.ink = { ratio: null, px: parseFloat(s.fontSize), bold: Number(s.fontWeight) >= 700, front: "clear", back: "" };
       else {
         const shown = back && over([front[0], front[1], front[2], front[3] * o], back), [x, y] = shown && back ? [light(shown), light(back)] : [0, 0];
