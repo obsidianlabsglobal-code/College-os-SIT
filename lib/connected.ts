@@ -282,6 +282,8 @@ export const desks = ["general", "examinations", "accounts", "library", "transpo
 export type Desk = typeof desks[number];
 export const requestCategories = ["enrollment_letter", "examinations", "fees", "library", "transport", "other"] as const;
 export type RequestCategory = typeof requestCategories[number];
+/** What each kind of request is called on every page. */
+export const requestNames: Record<RequestCategory, string> = { enrollment_letter: "Bonafide certificate", examinations: "Examinations", fees: "Fees and payments", library: "Library", transport: "Transport", other: "Something else" };
 /** OP-012 / OP-013: `account` may own and act on a request on `desk` while a current office member and, for any desk but the
  * general office, a current member of that desk. */
 const deskStaff = (desk: string, account: string) => `(EXISTS (SELECT 1 FROM membership dm WHERE dm.institution_id=$1 AND dm.account_id=${account}
@@ -446,7 +448,7 @@ export async function takeLetterRequest(client: PoolClient, current: Scope, id: 
     `SELECT student_id,status FROM service_request WHERE institution_id=$1 AND id=$2 AND category='enrollment_letter'
        AND status IN ('submitted','in_progress') AND (assigned_to=$3 OR (assigned_to IS NULL AND ${deskStaff("desk", "$3")})) FOR UPDATE`,
     [current.institution,id,current.account]);
-  if (!request) throw new WorkflowError("Only an open enrollment-letter request that you handle can become a certificate.");
+  if (!request) throw new WorkflowError("Only an open bonafide certificate request that you handle can become a certificate.");
   if (request.status === "submitted") await moveRequest(client,current,id,"in_progress");
   return request.student_id;
 }

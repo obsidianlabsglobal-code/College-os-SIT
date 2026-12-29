@@ -54,7 +54,7 @@ test("a student's letter request becomes an issued certificate that resolves the
   await rejects(() => draftCertificateFromRequest(as.get("principal")!, id));
   await rejects(() => draftCertificateFromRequest({ ...admin, institution: fixtures.otherInstitution }, id));
   const library = await ask("library");
-  await rejects(() => draftCertificateFromRequest(admin, library), /enrollment-letter request/);
+  await rejects(() => draftCertificateFromRequest(admin, library), /bonafide certificate request/);
   const elsewhere = await ask();
   await owner.query("UPDATE service_request SET assigned_to=$2,assigned_at=now() WHERE id=$1", [elsewhere, as.get("principal")!.account]);
   await rejects(() => draftCertificateFromRequest(admin, elsewhere), /that you handle/);
@@ -76,14 +76,14 @@ test("a student's letter request becomes an issued certificate that resolves the
   assert.equal(closed.status, "resolved");
   assert.match(closed.outcome!, new RegExp(`certificate is ready.*${code}`));
   await rejects(() => issueCertificate(admin, certificate), /not a draft/);
-  await rejects(() => draftCertificateFromRequest(admin, id), /open enrollment-letter request/);
+  await rejects(() => draftCertificateFromRequest(admin, id), /open bonafide certificate request/);
   const steps = (await owner.query("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, id])).rows.map(r => r.action);
   assert.deepEqual(steps, ["service_request.submitted", "service_request.in_progress", "service_request.resolved"]);
   assert.equal((await verifyCertificate(code))?.state, "issued");
 
   // The student is told in the app, once, even when the job runs again.
   await drain();
-  assert.deepEqual((await inbox("student", id)).map(n => [n.kind, n.title]), [["request", "Your enrollment letter request has been resolved"]]);
+  assert.deepEqual((await inbox("student", id)).map(n => [n.kind, n.title]), [["request", "Your bonafide certificate request has been resolved"]]);
   await owner.query("UPDATE job SET status='queued',run_after=now() WHERE rule_key='request-resolved-notify' AND event_id IN (SELECT id FROM audit_event WHERE entity_id=$1)", [id]);
   await drain();
   assert.equal((await inbox("student", id)).length, 1, "a retried job does not tell the student twice");
@@ -131,7 +131,7 @@ test("a request closed another way discards its draft, and a declined request al
   assert.equal((await request(id)).status, "declined");
   assert.equal((await requests(admin)).find(r => r.id === id)?.certificate_id, null);
   await drain();
-  assert.deepEqual((await inbox("student", id)).map(n => n.title), ["Your enrollment letter request has been declined"]);
+  assert.deepEqual((await inbox("student", id)).map(n => n.title), ["Your bonafide certificate request has been declined"]);
 
   // Resolved by hand without the certificate: the draft is discarded too.
   const other = await ask();

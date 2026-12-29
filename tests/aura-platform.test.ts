@@ -159,15 +159,15 @@ test("the knowledge assistant explains the letter process from approved sources 
   const quoted = run.preview!.sections[0].items.find(item => item.title === `Enrollment letters ${tag}`)!;
   assert.match(quoted.detail, /submit a service request/);
   assert.match(quoted.source, /^S\d · Enrollment letters .*, version 1, approved /);
-  assert.equal(run.draft!.fields.description, "Enrollment letter request. Purpose: Scholarship application");
+  assert.equal(run.draft!.fields.description, "Bonafide certificate request. Purpose: Scholarship application");
   assert.equal((await owner.query("SELECT 1 FROM service_request WHERE institution_id=$1 AND student_id=$2 AND description LIKE '%Scholarship application%' AND created_at >= $3", [i, student.account, started])).rowCount, 0, "nothing is sent before confirmation");
   // Another student cannot decide this run; confirming twice replays the first outcome.
   await assert.rejects(() => decideAgentRun(outsider, runId, "confirmed"), /unavailable|out of date|can do this/);
-  const saved = await decideAgentRun(student, runId, "confirmed", { description: `Enrollment letter request. Purpose: scholarship ${tag}` });
+  const saved = await decideAgentRun(student, runId, "confirmed", { description: `Bonafide certificate request. Purpose: scholarship ${tag}` });
   created.requests.push(saved!.entity);
   assert.equal(saved!.href, "/requests");
   const { rows: [request] } = await owner.query("SELECT student_id,description,status FROM service_request WHERE institution_id=$1 AND id=$2", [i, saved!.entity]);
-  assert.deepEqual(request, { student_id: student.account, description: `Enrollment letter request. Purpose: scholarship ${tag}`, status: "submitted" });
+  assert.deepEqual(request, { student_id: student.account, description: `Bonafide certificate request. Purpose: scholarship ${tag}`, status: "submitted" });
   assert.deepEqual(await decideAgentRun(student, runId, "confirmed"), saved);
   // With a letter request open, no second one is prepared.
   const again = (await agentRun(student, await runAgent(student, "knowledge-assistant", { question }, { model: null })))!;

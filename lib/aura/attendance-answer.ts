@@ -5,7 +5,7 @@ import { attendanceExceptions } from "../attendance-exceptions";
 import { studentAttendancePlans, type AttendancePlan } from "../attendance-insights";
 import { attendancePercentage, classesNeeded, classesSpare, meetsMinimum, termPlan } from "../attendance-math";
 import { db } from "../db";
-import { localeDateFormat } from "../locale-format";
+import { dayWriter } from "../ask/dates";
 import type { Scope } from "../scope";
 import { namesMatching } from "../search";
 import { attendanceQuestion, type AttendanceQuestion } from "./attendance-question";
@@ -80,7 +80,10 @@ async function findSubjects(scope: Scope, subjects: Subject[], q: AttendanceQues
     if (last && both.length) { last.ids = both; last.text.push(word); } else if (!/^\d+$/.test(word)) groups.push({ ids: now, text: [word] });
   }
   const mentions = groups.map(g => {
-    const text = g.text.join(""), candidates = q.lab && g.ids.some(i => isLab(subjects[i].course)) ? g.ids.filter(i => isLab(subjects[i].course)) : g.ids;
+    const bare = (i: number) => subjects[i].course.replace(/\b(lab|laboratory|practicals?)\b/ig, "").trim().toLowerCase();
+    // "Physics" where both Applied Physics and Applied Physics Lab are on: without the word lab the figures are the subject's own. Which of the two is missed is still asked. Two different names stay a question.
+    const twins = q.intent !== "miss" && !q.lab && g.ids.length === 2 && bare(g.ids[0]) === bare(g.ids[1]) ? g.ids.filter(i => !isLab(subjects[i].course)) : g.ids;
+    const text = g.text.join(""), candidates = q.lab && g.ids.some(i => isLab(subjects[i].course)) ? g.ids.filter(i => isLab(subjects[i].course)) : twins.length ? twins : g.ids;
     const exact = candidates.filter(i => known[i].short.has(text) || known[i].code === text || known[i].words.join("") === text || known[i].words.filter(w => !small.has(w)).join("") === text);
     return (exact.length === 1 ? exact : candidates).map(i => subjects[i]);
   });
@@ -250,7 +253,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
   }
   if (q.perDay && q.count !== null) notes.push("I counted one class a day. If a day has two, count both.");
 
-  const day = { timeZone: timezone, weekday: "short", day: "numeric", month: "short" } as const, time = localeDateFormat({ ...day, hour: "numeric", minute: "2-digit" }), date = localeDateFormat(day);
+  const written = dayWriter(dayOf(asked, timezone), timezone), time = { format: written.moment }, date = { format: written.dayOf };
   const label = (x: Session) => `${x.course} on ${time.format(x.start)}`;
   // "Miss 3 classes" of a subject, or of every subject: the next ones, whichever days they fall on.
   if (q.count !== null && (picked.length || !q.when && !q.at)) {

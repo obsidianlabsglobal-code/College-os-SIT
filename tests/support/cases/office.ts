@@ -5,7 +5,7 @@ import { at, day, newest, on, type Case, type World } from "../action-cases";
 
 const leave = on("actions/leave.ts#leaveAction"), room = on("actions/operations.ts#operationsAction"), buy = on("actions/procurement.ts#procurementAction"), money = on("actions/finance.ts#financeAction"),
   lead = on("actions/leadership.ts#leadershipAction"), watch = on("actions/oversight.ts#oversightAction"), kit = on("actions/equipment.ts#equipmentAction"), stage = on("actions/productions.ts#productionAction"),
-  award = on("actions/scholarships.ts#scholarshipAction"), mentor = on("actions/mentor-discovery.ts#mentorDiscoveryAction"), college = on("actions/institution.ts#institution"), desk = on("actions/desk.ts#deskAction");
+  award = on("actions/scholarships.ts#scholarshipAction"), mentor = on("actions/mentor-discovery.ts#mentorDiscoveryAction"), college = on("actions/institution.ts#institution"), desk = on("actions/desk.ts#deskAction"), keys = on("actions/outside-keys.ts#outsideKeyAction");
 const stay = async () => undefined;
 /** This financial year, April to March, as "2026-27". */
 const year = () => { const [y, m] = day(0).split("-").map(Number), from = m < 4 ? y - 1 : y; return `${from}-${String((from + 1) % 100).padStart(2, "0")}`; };
@@ -39,6 +39,9 @@ const sitting = (key: string, supervisor = false) => async ({ q, id, who }: Worl
 };
 
 export const officeCases: Case[] = [
+  // A key for other software: made and taken back by the college's own office only.
+  keys("make", "admin", { name: "Fictional website" }, { makes: true }),
+  keys("take-back", "admin", ({ id }) => ({ id: id.softwareKey }), { first: async world => { await act(world, "actions/outside-keys.ts#outsideKeyAction", "admin", "admin", { operation: "make", name: "Fictional screen" }); await newest("outside_key", "softwareKey")(world); } }),
   // Staff leave
   leave("take-back", "faculty", ({ id }) => ({ leave: id.leave }), { others: ["faculty2"] }),
   leave("absence", "hod", ({ who }) => ({ teacher: who.faculty.id, date: day(1), reason: "Called in sick" }), { others: ["hod2"] }),

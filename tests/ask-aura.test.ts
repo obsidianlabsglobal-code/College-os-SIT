@@ -69,7 +69,7 @@ test("process questions quote approved policy versions the asker may read, with 
   const cited = answers.find(a => a.heading === `Letters and certificates ${tag}`)!;
   assert.ok(cited.lines[0].startsWith("To get a bonafide letter"));
   assert.match(cited.source, new RegExp(`^Letters and certificates ${tag}, version 1, approved `));
-  assert.deepEqual(cited.action, { label: "Request a letter", path: "/requests" });
+  assert.deepEqual(cited.action, { label: "Ask for a bonafide certificate", path: "/requests" });
   assert.ok(!answers.some(a => a.heading === `Staff leave ${tag}`), "a staff-only policy is not quoted to a student");
   assert.ok((await askAura(as.get("faculty")!, "bonafide leave")).some(a => a.heading === `Staff leave ${tag}`));
   assert.ok(!(await askAura({ ...as.get("tenant")!, role: "student" }, "How do I get a bonafide letter?")).some(a => a.heading.endsWith(tag)));

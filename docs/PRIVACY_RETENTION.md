@@ -66,5 +66,7 @@ Steps for the operator and the college. The legal duties, time limits and messag
 
 - **Calendar addresses:** only a SHA-256 fingerprint of the address is kept (`calendar_feed`), with when it was made and last read. The file holds the person's own subjects,
   rooms, times and holidays, no names. It stops when they stop it, make a new one, are suspended or leave.
+- **Keys for other software:** only a SHA-256 fingerprint of a key is kept (`outside_key`), with its name, who made it and took it back, and when it was last used. A key reads the class timetable, notices to the whole college
+  and counts per class; a class with fewer than five students gives no counts. No name, mark, USN or one student's attendance leaves this way. Making, taking back, the first use of each day and every draft are in the audit log. Rules: `/help/software`, `lib/outside-key.ts`.
 - **Transport positions:** Dot's transport work owns their retention.
 - **Per-college periods for email-keyed records:** the development mailbox, sign-in code requests and failed sign-ins are not tied to one college, so they keep one period for everyone.

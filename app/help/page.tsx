@@ -33,6 +33,7 @@ export default async function Help({ searchParams }: { searchParams: Promise<Rec
       </section>)}
     </div>
     <p><Link href="/help/accessibility">Accessibility: what works for everyone, and what does not yet</Link></p>
+    {current.role === "admin" && <p><Link href="/help/software">College OS and other software: how a website reads the timetable and notices</Link></p>}
     {others.length > 0 && <nav className="panel stack" aria-labelledby="other-guides">
       <h2 id="other-guides">Guides for other roles</h2>
       <ul className="items">{others.filter(role => role !== shown).map(role =>

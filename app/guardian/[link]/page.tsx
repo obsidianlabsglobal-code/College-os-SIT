@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { WorkflowError } from "../../../lib/assignments";
 import { auth } from "../../../lib/auth";
-import type { RequestCategory } from "../../../lib/connected";
+import { requestNames } from "../../../lib/connected";
 import {
   guardianAttendance, guardianMeetings, guardianMessages, guardianNotices, guardianOverview, guardianProgress, guardianRequests, guardianTransport,
   relationshipLabel, type GuardianActor, type RecordType,
@@ -64,8 +64,7 @@ function suggestedSlots(busy: readonly Date[]) {
   return days;
 }
 
-const categoryLabel: Record<RequestCategory, string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
-  library: "Library", transport: "Transport", other: "Something else" };
+const categoryLabel = requestNames;
 const requestStatus: Record<string, string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const tripStatus: Record<string, string> = { scheduled: "Scheduled", preparing: "Getting ready", active: "On the way", paused: "Stopped for safety",
   delayed: "Delayed", completed: "Arrived", cancelled: "Cancelled" };

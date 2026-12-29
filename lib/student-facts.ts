@@ -1,6 +1,6 @@
 import { assessmentHistory, studentAssignmentSummaries } from "./assignments";
 import { cases } from "./cases";
-import { requests } from "./connected";
+import { requestNames, requests } from "./connected";
 import { feeRecords, feeRupees } from "./fee-office";
 import { ownMarks } from "./internal-marks";
 import { localeDateFormat } from "./locale-format";
@@ -20,13 +20,13 @@ export async function publishedMarks(scope: Scope): Promise<Mark[]> {
   ...history.filter(a => a.published_at && a.marks !== null).map(a => ({ course: a.course, name: a.title, internal: false, at: a.published_at!, marks: `${a.marks} of ${a.max_marks}` }))].sort((a, b) => +b.at - +a.at);
 }
 
-export type Sent = { title: string; at: Date; state: string; note: string | null; href: string };
+export type Sent = { title: string; at: Date; state: string; note: string | null; href: string; /** What the student wrote, for a request to the office. */ said?: string };
 const states: Record<string, string> = { submitted: "Sent. The office has not opened it yet", in_progress: "The office is working on it", open: "Sent. The office has not opened it yet", resolved: "Done", declined: "Declined" };
-const kinds: Record<string, string> = { enrollment_letter: "Bonafide or enrolment letter", examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
+const kinds: Record<string, string> = { enrollment_letter: requestNames.enrollment_letter, examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
 /** What the student sent to the office, newest first, with where it stands in plain words. */
 export async function sentRequests(scope: Scope): Promise<Sent[]> {
   const [asked, letters] = await Promise.all([requests(scope), cases(scope, "letter")]);
-  return [...asked.map(r => ({ title: kinds[r.category] ?? "Request", at: r.created_at, note: r.outcome, href: "/requests", state: r.certificate_state === "issued" ? "Done. Your certificate is issued" : states[r.status] ?? r.status })),
+  return [...asked.map(r => ({ title: kinds[r.category] ?? "Request", at: r.created_at, note: r.outcome, href: "/requests", said: r.description, state: r.certificate_state === "issued" ? "Done. Your certificate is issued" : states[r.status] ?? r.status })),
     ...letters.map(l => ({ title: l.title, at: l.created_at, note: l.outcome, href: "/cases?kind=letter", state: states[l.state] ?? l.state }))].sort((a, b) => +b.at - +a.at);
 }
 

@@ -11,7 +11,7 @@ const plan: [string, string, string[]][] = [
   ["student", "student", ["/", "/timetable", "/transport", "/notices", "/cases", "/settings", "/settings/data", "/learning"]],
   ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities", "/attendance/take"]],
   ["hod", "hod", ["/", "/cases", "/attendance-exceptions"]],
-  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/settings", "/admin/students", "/cases"]],
+  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/admin/software", "/settings", "/admin/students", "/cases"]],
 ];
 
 async function signIn(page: Page, person: string) {

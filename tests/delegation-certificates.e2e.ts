@@ -33,7 +33,7 @@ test("the office delegates the exam cell, issues a certificate that anyone can v
     await page.goto(at("admin", "/certificates"));
     await page.locator("select[name=student]").selectOption({ label: "Asha Sen" });
     await page.getByRole("button", { name: "Prepare draft" }).click();
-    const cert = page.getByRole("article", { name: "Bonafide (enrollment) for Asha Sen" }).first();
+    const cert = page.getByRole("article", { name: "Bonafide for Asha Sen" }).first();
     await expect(cert).toContainText("This is to certify that Asha Sen");
     await cert.getByRole("button", { name: "Issue certificate" }).click();
     await page.getByRole("dialog", { name: "Issue certificate" }).getByRole("button", { name: "Issue" }).click();

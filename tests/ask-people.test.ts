@@ -97,7 +97,7 @@ test("one subject, one hour, one test: the value is that one's, from the record 
     ["am i free at 9 tomorrow", /^No\. At 9:00/], ["last class tomorrow", /^Your last class tomorrow is Programming in C/], ["do i have an exam today", /^No exam is published for you today\.$/], ["when is maths exam", /^No exam of Mathematics I for Electrical Stream is published yet\.$/], ["when is second ia", /^Applied Physics, /], ["ia 3 when", /^No date is published for test 3 yet\.$/],
     ["who teaches me physics", /^Fictional Person teaches you Applied Physics\.$/], ["when does the semester end", /^Fictional AURA term ends on /], ["when does the next semester start", /not set here yet\.$/], ["can i write the exam with my attendance", /^Not yet by attendance in Applied Physics \(60\.0%\)\. 85% is needed\./], ["can i write maths exam with my attendance", /^Your attendance is enough in Mathematics I for Electrical Stream today\./],
     ["will i pass in maths", /^Your published internal marks are enough so far in Mathematics I for Electrical Stream\.$/], ["any message from physics sir", /^1 you have not opened|^Nothing new\. The newest is Bring a graph book|Bring a graph book/], ["any message from maths sir", /^No notice from your Mathematics I for Electrical Stream teacher has been sent to you\.$/], ["any message from principal", /^No notice from the principal/],
-    ["who is my hod", /^The name of your department head is not on anything you see here yet\./]] as [string, RegExp][]) {
+    ["who is my hod", /^Dev Iyer is the head of Electronics and Communication Engineering\.$/]] as [string, RegExp][]) {
     const r = await ask(me, words); assert.match(r.answer?.summary ?? `(no answer) ${r.lead}`, right, words); assert.ok(r.answer!.source && r.answer!.link.href.startsWith("/") && r.answer!.link.href.includes(`institution=${i}`), `${words}: says from where, with one tap to the page`);
   }
   assert.match((await text(me, `am i free after 2 on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(Date.now() + 70 * 86_400_000)}`))!, /^No class is on your timetable after 2:00/, "an empty day is not called free: its timetable may not be published");
@@ -133,15 +133,15 @@ test("a teacher is told about a student of their own classes; about anyone else,
     const r = await ask(who, words); assert.deepEqual([r.answer, r.do, r.pages, r.records], [null, [], [], []], `${who.role}: ${words}`); }
 });
 
-test("the head's and the principal's name is given only where the person already sees it", async () => {
-  const head = (await q("SELECT m.account_id,u.name FROM membership m JOIN \"user\" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.role='hod' AND m.department_id=$2 AND m.ended_at IS NULL LIMIT 1", [i, f.department])).rows[0], id = randomUUID();
-  assert.match((await text(room.student, "who is my hod"))!, /not on anything you see here/);
-  await q("INSERT INTO notice (institution_id,id,author_id,author_role,section_id,title,body,published_at) VALUES ($1,$2,$3,'hod',$4,'Lab coats','Fictional.',now())", [i, id, head.account_id, room.section]);
-  try {
-    assert.ok((await text(room.student, "who is my hod"))!.startsWith(head.name)); assert.match((await text(room.student, "any notice from hod"))!, /Lab coats/);
-    assert.match((await text(other.student, "who is my hod"))!, /not on anything you see here/, "a student who did not get the notice");
-    assert.match((await text(room.student, "who is hod of cse"))!, /^The name of the head of CSE is not on anything you see here/);
-  } finally { await q("DELETE FROM notice WHERE id=$1", [id]); }
+test("who holds a post, from the posts the college has entered: by name, nothing else, and never another person's", async () => {
+  const me = room.student, other_ = randomUUID();
+  assert.equal(await text(me, "who is the principal"), "Leela Varma is the principal.");
+  assert.equal(await text(me, "hod of ece"), await text(me, "who is my hod")); assert.equal(await text(me, "who is hod of cse"), "No department called CSE is entered here.");
+  assert.match((await text(me, "who is my class teacher"))!, /^College OS does not keep who the class teacher is\./);
+  await q("INSERT INTO department (institution_id,id,name) VALUES ($1,$2,'Fictional Civil Engineering')", [i, other_]);
+  try { assert.equal(await text(me, "who is hod of civil"), "The college has not entered who heads Fictional Civil Engineering yet."); } finally { await q("DELETE FROM department WHERE id=$1", [other_]); }
+  const phone = (await ask(me, "who is my hod phone number")).answer!; assert.doesNotMatch(JSON.stringify([phone.summary, phone.items, phone.notes]), /@|\d{6}/);
+  assert.deepEqual((await ask({ ...me, institution: f.otherInstitution }, "who is the principal")).answer, null, "another college");
 });
 
 test("never a wall: at most three choices beside a question that is not clear", async () => {

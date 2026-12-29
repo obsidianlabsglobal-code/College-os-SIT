@@ -67,6 +67,6 @@ for (const [role, person, want, parts] of people) for (let part = 0; part < part
 
 test("signed-out pages", async ({ page }) => {
   const faults: string[] = [];
-  for (const path of ["/login", "/login/code", "/driver/get-app", "/get-app", "/verify", "/help/accessibility"]) faults.push(...(await look(page, path)).map(x => `${path} at ${x.width} ${x.theme}, ${x.rule}: ${x.at} ${x.detail ?? ""}`));
+  for (const path of ["/login", "/login/code", "/driver/get-app", "/get-app", "/verify", "/help/accessibility", "/help/software"]) faults.push(...(await look(page, path)).map(x => `${path} at ${x.width} ${x.theme}, ${x.rule}: ${x.at} ${x.detail ?? ""}`));
   expect(faults).toEqual([]);
 });

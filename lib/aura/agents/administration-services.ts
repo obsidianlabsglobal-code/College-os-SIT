@@ -367,7 +367,7 @@ export const policyKnowledge = defineAgent({
   description: "Ask a question and get the best matching passages from approved policies you may read, each cited with its title and version. Nothing is made up.",
   roles: ["admin", "principal", "hod", "faculty", "student"], generation: "deterministic",
   input: z.object({ question: z.string().trim().min(3).max(300) }).strict(),
-  fields: [{ name: "question", label: "Your question", type: "text", required: true, max: 300, placeholder: "How do I get a bonafide letter?" }],
+  fields: [{ name: "question", label: "Your question", type: "text", required: true, max: 300, placeholder: "How do I get a bonafide certificate?" }],
   tools: [policiesTool], maxToolCalls: 1,
   async prepare({ call, query }, input) {
     const policies = await call(policiesTool);

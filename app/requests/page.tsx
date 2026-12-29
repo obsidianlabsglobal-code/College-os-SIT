@@ -5,7 +5,7 @@ import { orMissing } from "../../lib/part-failure";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import Link from "next/link";
-import { CLOSED_REQUESTS_SHOWN, desks, requestCategories, requestPage, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
+import { CLOSED_REQUESTS_SHOWN, desks, requestCategories, requestNames, requestPage, requestStaff, serviceDesks, type Desk, type QueueView } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { DoneNotice } from "../done-notice";
 import { Field } from "../field";
@@ -29,8 +29,7 @@ const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "
 
 const views: Record<QueueView,string> = { desk: "My desks", mine: "Assigned to me", unassigned: "Unassigned", all: "All requests" };
 // OP-012: plain names for request kinds and desks.
-const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
-  library: "Library", transport: "Transport", other: "Something else" };
+const categoryLabel = requestNames;
 const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
 
 export const metadata = { title: "Service requests" };
@@ -90,7 +89,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
           </ActionForm>}
           {current.role === "admin" && record.category === "enrollment_letter" && !record.certificate_id && (record.status === "submitted" || record.status === "in_progress")
             && (record.assigned_to ? record.assigned_to === current.account : record.can_act) && <ActionForm action={planningAction} context={current} operation="certificate-from-request" label="Prepare certificate from this request" secondary>
-            <p className="meta">Fills in a bonafide (enrollment) certificate for {record.student} from current records. You check it and issue it under Certificates; issuing marks this request resolved and tells the student.</p>
+            <p className="meta">Fills in a bonafide certificate for {record.student} from current records. You check it and issue it under Certificates; issuing marks this request resolved and tells the student.</p>
             <input name="request" type="hidden" value={record.id} />
           </ActionForm>}
           {record.certificate_id && (current.role === "admin"

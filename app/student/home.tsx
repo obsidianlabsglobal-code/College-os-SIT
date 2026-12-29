@@ -260,7 +260,7 @@ export async function StudentHome({current, timezone, all}:{current:Scope;timezo
         <Inbox items={inbox} current={current} query={query} title="For you" timezone={timezone} className={styles.panel} />
 
         <nav aria-label="Campus services" className={styles.quick}>
-          <Link href={`/requests?${query}`}><Icon name="service" />Request an enrollment letter <span aria-hidden="true">→</span></Link>
+          <Link href={`/requests?${query}`}><Icon name="service" />Ask for a bonafide certificate <span aria-hidden="true">→</span></Link>
         </nav>
       </div>
     </div>

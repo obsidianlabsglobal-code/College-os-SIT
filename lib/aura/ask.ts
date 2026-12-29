@@ -79,7 +79,7 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
     }).filter(x => x.hits.length).slice(0, 2);
     for (const { p, hits } of cited) answers.push({ heading: p.title, lines: hits.slice(0, 3), path: "/policies", policy: { id: p.id, version: p.version },
       source: `${p.title}, version ${p.version}, approved ${new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(p.approved_at)}`,
-      action: /letter|bonafide|enrol|certificate/.test(question.toLowerCase()) && scope.role === "student" ? { label: "Request a letter", path: "/requests" } : undefined });
+      action: /letter|bonafide|enrol|certificate/.test(question.toLowerCase()) && scope.role === "student" ? { label: "Ask for a bonafide certificate", path: "/requests" } : undefined });
     // AI-011: published notices and the latest published course materials the asker can open, cited the same way.
     const others = await approvedPassages(scope, question, { kinds: ["notice", "material"], limit: 2, timezone });
     for (const item of others) answers.push({ heading: item.title, lines: item.lines.slice(0, 3), path: item.href, source: item.citation });
@@ -91,7 +91,7 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
   if (!answers.length) answers.push({ heading: "I could not match that", source: "AURA local lookup", path: "/aura",
     // A page that fits is offered, never opened.
     action: choice && choice.type !== "answer" && !/[?#]/.test(choice.path) ? { label: `Open ${choice.label}`, path: choice.path } : undefined,
-    lines: ["Try “what is due this week”, “where is my next class”, “my attendance” or “how do I get a bonafide letter”."] });
+    lines: ["Try “what is due this week”, “where is my next class”, “my attendance” or “how do I get a bonafide certificate”."] });
   return answers;
 }
 
