@@ -47,9 +47,9 @@ test("the app installs from a manifest, keeps only the signed-in person's last-s
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     const cached = () => page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys())
       .map(async key => [key, (await (await caches.open(key)).keys()).map(r => new URL(r.url).pathname)] as const))));
-    await expect.poll(async () => (await cached())["nexus-pages-v1"] ?? []).toContain("/");
+    await expect.poll(async () => (await cached())["nexus-pages-v2"] ?? []).toContain("/");
     const stores = await cached();
-    expect(stores["nexus-pages-v1"].every(path => path === "/"), "only the driver's own home, opened since the last sign-out").toBe(true);
+    expect(stores["nexus-pages-v2"].every(path => path === "/"), "only the driver's own home, opened since the last sign-out").toBe(true);
     expect(stores["nexus-shell-v4"].sort()).toEqual(["/icons/ink/icon-192.png", "/offline.html"]);
     expect((stores["nexus-static-v1"] ?? []).every(path => path.startsWith("/_next/static/"))).toBe(true);
     await context.setOffline(true);

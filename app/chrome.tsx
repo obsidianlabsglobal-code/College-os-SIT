@@ -77,7 +77,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     { path: `/settings?${query}#settings-title`, label: "Language and dates", hint: "English", icon: "scroll", hue: "gold" },
   ];
 
-  return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-area={area} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
+  return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-owner={current ? `${current.account}:${current.institution}:${current.role}` : undefined} data-area={area} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
       {current && menu && <WorkspaceNavigation role={roleLabels[current.role]}

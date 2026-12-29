@@ -68,17 +68,21 @@ export const scheduleHandlers: Record<string, Handler> = {
   "transport-trips": weekTrips,
 };
 
+/** The schedules that tell people something in time. A page view may start these during the day (lib/quick-alerts.ts); the rest is tidying up by date,
+ * which the night does. */
+export const reminderSchedules = ["library-reminders", "fee-due-reminders", "attendance-shortage"] as const;
+
 /** AI-013: run each due recurring schedule once, longest waiting first. The claim moves next_run_at forward in the same
  * statement, so a second worker, a restart or a crash mid-run cannot repeat it inside the interval. Schedules are claimed one
  * at a time: when the pass stops early, the ones not started stay due and come first next time. A failed run retries after at
- * most five minutes. Writes counts only; the worker never writes audit_event. */
-export async function runSchedules(pool: Pool = db, handlers: Record<string, Handler> = scheduleHandlers, until = Infinity) {
+ * most five minutes. Writes counts only; the worker never writes audit_event. `only` leaves every other schedule as it is. */
+export async function runSchedules(pool: Pool = db, handlers: Record<string, Handler> = scheduleHandlers, until = Infinity, only: readonly string[] | null = null) {
   const ran: Record<string, number | "failed"> = {};
   do {
     const { rows: [due] } = await pool.query<{ key: string }>(
       `UPDATE worker_schedule s SET next_run_at=clock_timestamp()+s.every,last_started_at=clock_timestamp()
-       WHERE s.key=(SELECT key FROM worker_schedule WHERE next_run_at<=clock_timestamp() AND key<>ALL($1) ORDER BY next_run_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING s.key`, [Object.keys(ran)]);
+       WHERE s.key=(SELECT key FROM worker_schedule WHERE next_run_at<=clock_timestamp() AND key<>ALL($1) AND ($2::text[] IS NULL OR key=ANY($2)) ORDER BY next_run_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING s.key`, [Object.keys(ran), only]);
     if (!due) break;
     const { key } = due;
     try {

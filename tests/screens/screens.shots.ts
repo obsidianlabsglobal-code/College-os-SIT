@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../../scripts/fixtures";
+import { fillForm, formOf, scriptsRun } from "../support/core-jobs";
 
 test.describe.configure({ mode: "serial" });
 const tag = randomUUID().slice(0, 8);
@@ -162,6 +163,84 @@ test("paint times on a slow phone", async ({ page, context }) => {
     console.log(`VITALS ${role} ${name} lcp=${Math.round(middle("lcp"))}ms cls=${middle("cls").toFixed(3)} tbt=${Math.round(middle("tbt"))}ms first-visit=${Math.round(middle("kb"))}KB`);
     if (middle("cls") > 0.03) console.log(`MOVED ${role} ${name} ${JSON.stringify(moved.slice(0, 6))}`);
   }
+});
+
+// From a press to the first picture that answers it, the figure behaviour is judged by (Interaction to Next Paint), with the browser's own event
+// timing and real presses. The processor is slowed four times, as above; the line is not, because no answer to a press may wait for it. Good is 200 ms
+// or less for three presses of four, and that is the limit here; 500 ms, where "poor" begins, is the limit for the slowest one.
+test("a press is answered within 200 ms on a slow phone", async ({ page, context }) => {
+  test.setTimeout(5 * 60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    type Timed = PerformanceEntry & { interactionId?: number };
+    const seen: { at: number; ms: number }[] = [], take = (list: PerformanceEntry[]) => { for (const e of list as Timed[]) if (e.interactionId) seen.push({ at: e.startTime, ms: e.duration }); };
+    const watch = new PerformanceObserver(list => take(list.getEntries()));
+    watch.observe({ type: "event", buffered: true, durationThreshold: 16 } as PerformanceObserverInit);
+    (window as unknown as { nxPresses: (from: number) => number }).nxPresses = from => { take(watch.takeRecords()); return Math.max(0, ...seen.filter(e => e.at >= from).map(e => e.ms)); };
+  });
+  const client = await context.newCDPSession(page), slow = (rate: number) => client.send("Emulation.setCPUThrottlingRate", { rate });
+  const times: { what: string; ms: number }[] = [];
+  let where = "";
+  /** One press. The browser reports nothing for an answer under 16 ms, so that counts as 16. */
+  const press = async (what: string, act: () => Promise<unknown>) => {
+    const from = await page.evaluate(() => performance.now());
+    await act();
+    // Two pictures later the browser has said how long the first one took.
+    const ms = await page.evaluate(async from => {
+      const w = window as unknown as { nxPresses: (from: number) => number };
+      for (let i = 0; i < 2; i++) await new Promise(done => requestAnimationFrame(() => setTimeout(done, 0)));
+      for (let i = 0; i < 10 && !w.nxPresses(from); i++) await new Promise(done => setTimeout(done, 30));
+      return w.nxPresses(from);
+    }, from);
+    times.push({ what: `${where} ${what}`, ms: Math.max(16, ms) });
+    console.log(`PRESS ${where} ${what} ${ms ? `${Math.round(ms)}ms` : "under 16ms"}`);
+  };
+  const sheet = page.getByRole("dialog", { name: / menu$/ }), ask = page.getByRole("dialog").getByRole("textbox");
+  const more: Record<string, () => Promise<void>> = {
+    async "student timetable"() {
+      for (const way of ["Next day", "Next day", "Previous day"]) {
+        const now = page.url();
+        await press("switch day", () => page.getByRole("link", { name: way, exact: true }).click());
+        await expect(page).not.toHaveURL(now);
+        await scriptsRun(page);
+      }
+    },
+    async "student request"() {
+      const form = await formOf(page, "input[name=operation][value=create-request]");
+      await fillForm(form, `Fictional press ${tag}`);
+      await press("send a form", () => form.locator("button:not([type=button])").last().click());
+    },
+    async "faculty roll"() {
+      for (const n of [3, 9, 12]) await press("tick a student", () => page.getByRole("checkbox", { name: new RegExp(`^${n},`) }).click());
+      await press("review the roll", () => page.getByRole("button", { name: "Review", exact: true }).click());
+      await page.keyboard.press("Escape");
+    },
+  };
+  const core: [string, string, string][] = [["student", "home", "/"], ["student", "attendance", "/academics"], ["student", "timetable", "/timetable"], ["student", "bus", "/transport"], ["student", "notices", "/notices"], ["student", "request", "/requests"],
+    ["faculty", "home", "/"], ["faculty", "roll", `/attendance/take?session=${session}`], ["faculty", "marks", "/marks"], ["faculty", "leave", "/leave"], ["admin", "approvals", "/approvals/students"]];
+  let who = "";
+  for (const [role, name, path] of core) {
+    if (who !== role) { await slow(1); await signIn(page, role); who = role; await slow(4); }
+    where = `${role} ${name}`;
+    await page.goto(at(path, role), { waitUntil: "load" });
+    await scriptsRun(page);
+    await press("open the menu", () => page.getByRole("button", { name: "More", exact: true }).click());
+    await expect(sheet).toBeVisible();
+    await press("close the menu", () => sheet.getByRole("button", { name: "Close", exact: true }).click());
+    await expect(sheet).toBeHidden();
+    await press("open ask", () => page.getByRole("link", { name: "Ask or search", exact: true }).click());
+    await expect(ask).toBeFocused();
+    await press("type in ask", () => page.keyboard.press("b"));
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await more[where]?.();
+  }
+  await slow(1);
+  const sorted = times.map(t => t.ms).sort((a, b) => a - b), p75 = sorted[Math.ceil(sorted.length * .75) - 1], slowest = times.reduce((a, b) => b.ms > a.ms ? b : a);
+  console.log(`VITALS presses=${times.length} inp-p75=${Math.round(p75)}ms worst=${Math.round(slowest.ms)}ms (${slowest.what})`);
+  expect(sorted.at(-1), "the browser did time the presses").toBeGreaterThan(16);
+  expect(p75, "three presses of four").toBeLessThanOrEqual(200);
+  expect(slowest.ms, slowest.what).toBeLessThanOrEqual(500);
 });
 
 // Last, because it changes the day: the class is saved.

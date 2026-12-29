@@ -10,7 +10,7 @@ import { alertsRightAway, automationOverview, notifications, runJobs, setQuickAl
 import { closeHostedWorkerPool, hostedWorkerPass } from "../lib/cron-worker";
 import { createRequest, draftNotice, publishNotice, withdrawNotice } from "../lib/connected";
 import { createDatabasePool, db, routeDatabase, transaction } from "../lib/db";
-import { quickSteps, runQuickPass, type QuickPass } from "../lib/quick-alerts";
+import { quickSteps, runLook, runQuickPass, type QuickPass } from "../lib/quick-alerts";
 import { LOOK_EVERY_MS, setQueuedWork, startQuickAlerts } from "../lib/queued-work";
 import { savePushSubscription, takeAllPushMessages } from "../lib/push";
 import { WorkflowError } from "../lib/workflow-error";
@@ -34,7 +34,7 @@ const stub = { fetch: async (url: string) => { calls.push(url); return { status:
 const steps = () => quickSteps({ env, ...stub });
 
 /** A web server: `after` works only inside a request, and its callbacks run when the request's answer is out. */
-function server(run: (pool: Pool) => Promise<QuickPass | null> = pool => runQuickPass({ pool, steps: steps() }), now?: () => number) {
+function server(run: (pool: Pool, look: boolean) => Promise<QuickPass | null> = pool => runQuickPass({ pool, steps: steps() }), now?: () => number) {
   const requests = new AsyncLocalStorage<(() => Promise<void>)[]>();
   const passes: (QuickPass | null)[] = [];
   let background: Promise<unknown>[] = [];
@@ -42,7 +42,7 @@ function server(run: (pool: Pool) => Promise<QuickPass | null> = pool => runQuic
     const store = requests.getStore();
     if (!store) throw new Error("`after` was called outside a request scope.");
     store.push(callback);
-  }, async pool => { const done = await run(pool); passes.push(done); return done; }, now);
+  }, async (pool, look) => { const done = await run(pool, look); passes.push(done); return done; }, now);
   return {
     passes,
     /** Answers with the handler's value and the time it took; what `after` collected goes on in the background. */
@@ -102,7 +102,7 @@ beforeEach(async () => {
   // What earlier files or tests left is out of the way, the clock is noon and the pass has never run.
   await owner.query("UPDATE job SET status='cancelled',finished_at=now() WHERE status IN ('queued','running')");
   await owner.query("UPDATE push_message SET phone_state='skipped',next_attempt_at=NULL WHERE phone_state IN ('waiting','failed')");
-  await owner.query("UPDATE quick_alert_pass SET enabled=true,since=NULL,lease_token=NULL,lease_until=NULL,last_run_at=NULL");
+  await owner.query("UPDATE quick_alert_pass SET enabled=true,since=NULL,lease_token=NULL,lease_until=NULL,last_run_at=NULL,looked_at=NULL");
   await owner.query("DELETE FROM channel_setting WHERE institution_id=ANY($1)", [[i, f.otherInstitution]]);
   await clockTo(12);
   answer = () => 201; calls.length = 0;
@@ -268,10 +268,55 @@ test("at night the app is told at once and no phone rings; the first request aft
   await clockTo(7); clock += LOOK_EVERY_MS;
   await web.request(() => db.query("SELECT 1")); await web.settled();
   assert.deepEqual([(await phoneState("Hostel gate")).phone_state, calls], ["sent", [phone]]);
-  assert.equal((await web.request(() => db.query("SELECT 1"))).scheduled, 0, "one look in ten minutes, not one per page");
+  assert.equal((await web.request(() => db.query("SELECT 1"))).scheduled, 0, "one look in five minutes, not one per page");
   clock += LOOK_EVERY_MS;
   await web.request(() => db.query("SELECT 1")); await web.settled();
   assert.equal(calls.length, 1);
+});
+
+test("a reminder that falls due leaves after somebody opens a page, with nobody saving anything; two views at once send it once", async () => {
+  const site = () => server((pool, look) => look ? runLook({ pool, steps: steps() }) : runQuickPass({ pool, steps: steps() }));
+  // A borrowed book that is due tomorrow. The night has run, so its own schedule is an hour old by now.
+  const item = randomUUID(), title = `Circuits ${tag}`;
+  await owner.query("INSERT INTO library_item (institution_id,id,title,author,copies,created_by) VALUES ($1,$2,$3,'Made up',1,$4)", [i, item, title, account("admin")]);
+  await owner.query("INSERT INTO custody_loan (institution_id,book_id,borrower_id,due_on,issued_by) VALUES ($1,$2,$3,current_date+1,$4)", [i, item, account("student"), account("admin")]);
+  await owner.query("UPDATE worker_schedule SET next_run_at=CASE WHEN key='library-reminders' THEN now()-interval '1 minute' ELSE now()+interval '1 hour' END");
+  const about = () => count("SELECT count(*) FROM notification WHERE recipient_id=$1 AND title LIKE $2", [account("student"), `%${title}%`]);
+  // Two servers, two views each, at the same moment.
+  const one = site(), views = [await one.request(() => db.query("SELECT 1")), await one.request(() => db.query("SELECT 1"))], two = site();
+  views.push(await two.request(() => db.query("SELECT 1")));
+  assert.deepEqual(views.map(v => v.scheduled), [1, 0, 1], "asked after the answer, once for each server");
+  assert.equal(await about(), 0, "the page did not wait for it");
+  await Promise.all([one.settled(), two.settled()]);
+  assert.equal(await about(), 1);
+  assert.equal(calls.length, 1, "one phone, rung once");
+  // Another server a moment later finds that somebody has just looked, and does nothing.
+  const before = await rows("SELECT looked_at,asked FROM quick_alert_pass"), three = site();
+  await three.request(() => db.query("SELECT 1")); await three.settled();
+  assert.deepEqual([three.passes, await rows("SELECT looked_at,asked FROM quick_alert_pass")], [[null], before]);
+  // While a college has asked for alerts only at night, its reminders wait for the night.
+  await setQuickAlerts(as.get("admin")!, false);
+  await owner.query("UPDATE quick_alert_pass SET looked_at=now()-interval '10 minutes'");
+  await owner.query("UPDATE worker_schedule SET next_run_at=now()-interval '1 minute' WHERE key='library-reminders'");
+  await runLook({ steps: steps() });
+  await owner.query("WITH l AS (DELETE FROM loan_reminder WHERE loan_id IN (SELECT id FROM custody_loan WHERE book_id=$1)) UPDATE custody_loan SET returned_at=now(),received_by=$2 WHERE book_id=$1", [item, account("admin")]);
+  assert.equal(await count("SELECT count(*) FROM worker_schedule WHERE key='library-reminders' AND next_run_at<now()"), 1);
+});
+
+test("when the look fails the page has long been answered, and the next look tries again", async () => {
+  let clock = 0, broken = true;
+  const web = server((pool, look) => { if (broken) throw Object.assign(new Error("no database"), { code: "08006" }); return look ? runLook({ pool, steps: steps() }) : runQuickPass({ pool, steps: steps() }); }, () => clock);
+  const quiet = console.error; console.error = () => undefined;
+  try {
+    const { value } = await web.request(async () => (await db.query("SELECT 1 AS a")).rows[0]);
+    assert.deepEqual(value, { a: 1 });
+    await web.settled();
+  } finally { console.error = quiet; }
+  assert.equal((await web.request(() => db.query("SELECT 1"))).scheduled, 0);
+  broken = false; clock += LOOK_EVERY_MS;
+  await web.request(() => db.query("SELECT 1")); await web.settled();
+  assert.equal(web.passes.length, 1);
+  assert.equal(await count("SELECT count(*) FROM quick_alert_pass WHERE looked_at>now()-interval '1 minute'"), 1);
 });
 
 test("what the night held is dropped in the morning when it no longer helps: too old, or its notice is over", async () => {

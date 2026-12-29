@@ -7,7 +7,7 @@ import styles from "./offline-copies.module.css";
 
 // The service worker's page-copy cache (public/offline-copy.js). Deleted here as well as in the worker, so a sign-out clears
 // copies even when the worker is not running yet.
-const PAGES = "nexus-pages-v1";
+const PAGES = "nexus-pages-v2";
 const SIGN_IN = /^\/login(\/|$)/;
 
 function clearCopies() {
@@ -21,7 +21,8 @@ function snapshotWhenSettled(tries = 4): number {
     const worker = navigator.serviceWorker?.controller;
     if (!worker || !navigator.onLine || SIGN_IN.test(location.pathname)) return;
     // Still streaming in (a skeleton is showing): wait for the real content.
-    if (document.querySelector("[aria-busy='true']") && tries > 0) { snapshotWhenSettled(tries - 1); return; }
+    if (document.querySelector("[aria-busy='true'], [data-last-copy]") && tries > 0) { snapshotWhenSettled(tries - 1); return; }
+    if (document.querySelector("[data-last-copy]")) return;
     worker.postMessage({ type: "nexus-save-page", url: location.href, html: "<!doctype html>" + document.documentElement.outerHTML });
   }, 1200);
 }
@@ -29,16 +30,47 @@ function snapshotWhenSettled(tries = 4): number {
 function internalLink(event: MouseEvent) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
   const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-  if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return null;
+  if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download") || link.hasAttribute("aria-haspopup")) return null;
   const url = new URL(link.href, location.href);
   if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return null;
   return url;
 }
 
+/** Asks the worker for the last copy of a page that may be shown while the page itself is on its way (rules: public/offline-copy.js), ready to put on the screen. */
+function lastCopy(url: URL): Promise<HTMLElement | null> {
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) return Promise.resolve(null);
+  return new Promise<string | null>(resolve => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = event => resolve(typeof event.data === "string" ? event.data : null);
+    window.setTimeout(() => resolve(null), 1000);
+    worker.postMessage({ type: "nexus-copy", url: url.href }, [port2]);
+  }).then(async html => {
+    const page = html && new DOMParser().parseFromString(html, "text/html"), shell = page && page.querySelector<HTMLElement>(".app-shell");
+    if (!shell) return null;
+    // It never takes focus or a press, and the screen reader waits for the page itself.
+    const cover = document.createElement("div"), inside = document.createElement("div");
+    cover.dataset.lastCopy = ""; cover.setAttribute("aria-hidden", "true"); inside.inert = true;
+    // Styles that only that page has, before it is seen.
+    const missing = [...page.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter(link => ![...document.styleSheets].some(sheet => sheet.href && new URL(sheet.href).pathname === link.getAttribute("href")));
+    const links = missing.map(link => { const own = document.createElement("link"); own.rel = "stylesheet"; own.href = link.getAttribute("href")!; return own; });
+    if (links.length) {
+      cover.style.visibility = "hidden";
+      void Promise.all(links.map(link => new Promise(done => { link.onload = link.onerror = done; }))).then(() => { cover.style.visibility = ""; });
+    }
+    inside.append(...links, document.importNode(shell, true));
+    cover.append(inside);
+    return cover;
+  }).catch(() => null);
+}
+/** The new page is there with all its parts (outside the copy). */
+const arrived = (from: string, copy: Element) => location.href !== from && ![...document.querySelectorAll("main [aria-busy='true']")].some(part => !copy.contains(part));
+
 /**
  * Offline and slow-network plumbing for every page:
  * - keeps the last copy of pages opened in the app for the worker to show offline, and wipes them at sign-in and sign-out;
  * - says plainly when the phone is offline, and stops a form from being sent into nothing (the typing stays on the page);
+ * - shows the last copy of a page that was seen today from the moment its link is pressed until the page itself is there;
  * - shows a thin progress line from a tap on a link until the next page opens, so a slow connection never looks frozen.
  */
 export function OfflineCopies() {
@@ -73,16 +105,37 @@ export function OfflineCopies() {
       setOffline(true);
       setBlocked(true);
     };
-    let poll = 0, giveUp = 0;
-    const stop = () => { window.clearInterval(poll); window.clearTimeout(giveUp); setLoading(false); };
+    let poll = 0, giveUp = 0, press = 0, copy: HTMLElement | null = null;
+    const uncover = () => {
+      press++;
+      if (!copy) return;
+      const { scrollTop } = copy;
+      copy.remove(); copy = null;
+      if (scrollTop) window.scrollTo(0, scrollTop);
+    };
+    const stop = () => { window.clearInterval(poll); window.clearTimeout(giveUp); setLoading(false); uncover(); };
+    const cover = async (url: URL, from: string) => {
+      const mine = ++press, found = await lastCopy(url);
+      // The page was quicker, or another link was pressed.
+      if (!found || mine !== press || location.href !== from) return;
+      copy = found;
+      copy.className = styles.copy;
+      document.body.append(copy);
+      const watch = () => { if (copy !== found) return; if (arrived(from, found)) uncover(); else window.requestAnimationFrame(watch); };
+      watch();
+    };
     const onClick = (event: MouseEvent) => {
-      if (!navigator.onLine || !internalLink(event)) return;
+      const to = navigator.onLine ? internalLink(event) : null;
+      if (!to) return;
       stop();
       const from = location.href;
+      void cover(to, from);
       // Next.js changes the address when the new page is ready; that ends the line.
       poll = window.setInterval(() => {
         if (location.href === from) return;
-        stop();
+        window.clearInterval(poll);
+        // The address is the new one; the copy stays over the frame until the parts are in it, but not for long.
+        if (copy) { setLoading(false); window.clearTimeout(giveUp); giveUp = window.setTimeout(stop, 3_000); } else stop();
         if (!SIGN_IN.test(location.pathname)) snapshotWhenSettled();
       }, 150);
       giveUp = window.setTimeout(stop, 10_000);

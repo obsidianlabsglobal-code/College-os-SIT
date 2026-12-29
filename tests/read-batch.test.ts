@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import type { QueryResult } from "pg";
 import { db } from "../lib/db";
-import { joinReads, pageReads, ReadBatch, shiftParameters } from "../lib/read-batch";
+import { describeReads, joinReads, keepPlans, pageReads, ReadBatch, shiftParameters } from "../lib/read-batch";
 
 // The reads of one page view travel as one request (lib/read-batch.ts). Each part must get exactly what it would have got alone, one that
 // fails must fail alone, and nothing that writes is ever joined.
@@ -43,6 +43,62 @@ test("joined reads give the same rows, values and types as reading one by one", 
     assert.equal(together[n].rowCount, one.rowCount);
   }
   assert.ok(together[0].rows[0].at instanceof Date);
+});
+
+test("a server that has just started asks for the columns of all its reads in one request, then for their rows in one", async () => {
+  const reads: [string, unknown[]][] = [[`SELECT $1::text AS word,now() AS at,1.50::numeric AS money /* ${tag} cold */`, ["a"]], [`SELECT n FROM generate_series(1,$1::int) n /* ${tag} cold */`, [3]], [`SELECT name FROM institution WHERE false /* ${tag} cold */`, []]];
+  const plain = await Promise.all(reads.map(([text, values]) => db.query(text, values)));
+  const { sent, direct } = counted(), asked: string[][] = [], describe = (texts: string[]) => { asked.push(texts); return describeReads(db, texts); };
+  const page = (more: [string, unknown[]][] = []) => { const batch = new ReadBatch(direct, describe); return Promise.allSettled([...reads, ...more].map(([text, values]) => batch.read(text, values))); };
+  const cold = await page();
+  assert.deepEqual([asked.length, sent.length], [1, 1]);
+  assert.deepEqual(cold.map(r => r.status === "fulfilled" && r.value.rows).slice(1), plain.map(r => r.rows).slice(1));
+  assert.ok(cold[0].status === "fulfilled" && cold[0].value.rows[0].at instanceof Date && cold[0].value.rows[0].money === "1.50");
+  await page();
+  assert.equal(asked.length, 1, "asked once for as long as the server lives");
+  // A read that cannot even be planned fails alone, the first time and after.
+  sent.length = 0;
+  const bad: [string, unknown[]] = [`SELECT nothing FROM no_such_table /* ${tag} cold */`, []], late: [string, unknown[]] = [`SELECT 5 AS five /* ${tag} late */`, []];
+  for (let i = 0; i < 2; i++) {
+    const answers = await page([bad, late]);
+    assert.deepEqual(answers.map(r => r.status), ["fulfilled", "fulfilled", "fulfilled", "rejected", "fulfilled"]);
+  }
+  assert.deepEqual((await db.query("SELECT 1 AS a")).rows, [{ a: 1 }], "the connection is whole after a refusal");
+  // The database is gone: one try, not one for every read.
+  let tries = 0;
+  const gone = new ReadBatch(direct, () => { tries++; return Promise.reject(new Error("timeout exceeded when trying to connect")); });
+  sent.length = 0;
+  assert.deepEqual((await Promise.allSettled(["p", "q"].map(n => gone.read(`SELECT '${n}' AS a /* ${tag} away */`)))).map(r => r.status), ["rejected", "rejected"]);
+  assert.deepEqual([tries, sent.length], [1, 0]);
+});
+
+test("a first group that took long: each read is then timed alone, and only the slow one stays apart", async () => {
+  const quick = `SELECT 1 AS a /* ${tag} timed */`, slow = `SELECT 2 AS a FROM (SELECT pg_sleep(0.2)) s /* ${tag} timed */`, { sent, direct } = counted();
+  const page = async () => { sent.length = 0; const batch = new ReadBatch(direct, texts => describeReads(db, texts)); await Promise.all([batch.read(quick), batch.read(slow), batch.read(`${quick} `)]); return [sent.length, joined(sent).length]; };
+  assert.deepEqual(await page(), [1, 1]);
+  assert.deepEqual(await page(), [3, 0]);
+  assert.deepEqual(await page(), [2, 1], "the two quick ones together, the slow one alone");
+});
+
+test("a joined request that keeps coming back keeps its plan, answers each person their own, and goes on without a plan when that fails", async () => {
+  keepPlans(100, 3);
+  const texts = [`SELECT $1::text AS me,n FROM generate_series(1,$2::int) n /* ${tag} plan */`, `SELECT count(*)::int AS n FROM institution WHERE name<>$1 /* ${tag} plan */`];
+  const used: (string | undefined)[] = [];
+  let refuse = "";
+  const direct: Direct = async (text, values, name) => {
+    if (text.includes("json_build_array")) { used.push(name); if (name && refuse) throw Object.assign(new Error("refused"), { code: refuse }); }
+    return (name ? db.query({ name, text, values }) : db.query(text, values)) as Promise<QueryResult<Record<string, unknown>>>;
+  };
+  const view = async (me: string, n: number) => { const batch = new ReadBatch(direct, all => describeReads(db, all)); return (await Promise.all([batch.read(texts[0], [me, n]), batch.read(texts[1], [me])]))[0].rows; };
+  for (let i = 1; i <= 12; i++) assert.deepEqual(await view(`person ${i}`, i % 4), Array.from({ length: i % 4 }, (_, n) => ({ me: `person ${i}`, n: n + 1 })));
+  assert.deepEqual(used.slice(0, 2), [undefined, undefined]);
+  assert.ok(used[2] && used.slice(2).every(name => name === used[2]) && used[2].length < 64);
+  // A pooler that keeps no plans, or a column that a release changed: this view is still whole, and the next ones ask without a plan.
+  refuse = "26000"; used.length = 0;
+  assert.equal((await view("after", 2)).length, 2);
+  assert.equal((await view("later", 1)).length, 1);
+  assert.deepEqual([typeof used[0], used.length, used[1]], ["string", 2, undefined]);
+  keepPlans(0, 0);
 });
 
 test("a read that fails fails alone, and the others still get their answer", async () => {
