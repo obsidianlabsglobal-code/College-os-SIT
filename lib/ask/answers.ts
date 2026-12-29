@@ -50,7 +50,8 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
       if (limit && counted) {
         const line = Number(limit[2] ?? limit[3]), over = /above|over|more/i.test(limit[1] ?? limit[4]), hit = ranked.filter(r => over ? r.present * 100 >= line * r.counted : r.present * 100 < line * r.counted);
         return { title: "Your attendance", source: "Your recorded attendance and the exam attendance rule", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
-          summary: hit.length ? `${plural(hit.length, "subject")} ${over ? "at or above" : "below"} ${line}%: ${hit.map(r => `${r.course} ${attendancePercentage(r.present, r.counted)}%`).join(", ")}.` : `No subject of yours is ${over ? "at or above" : "below"} ${line}%.`,
+          summary: /^(?:is|am|do|does|are|have)\b/i.test(at.words) ? rows.length === 1 ? `${hit.length ? "Yes" : "No"}. ${rows[0].course} is at ${attendancePercentage(present, counted)}%.` : `${hit.length} of ${plural(ranked.length, "subject")} ${hit.length === 1 ? "is" : "are"} ${over ? "at or above" : "below"} ${line}%. All together you are at ${attendancePercentage(present, counted)}%.`
+            : hit.length ? `${plural(hit.length, "subject")} ${over ? "at or above" : "below"} ${line}%: ${hit.map(r => `${r.course} ${attendancePercentage(r.present, r.counted)}%`).join(", ")}.` : `No subject of yours is ${over ? "at or above" : "below"} ${line}%.`,
           items: ranked.slice(0, 10).map(r => ({ title: r.course, detail: `${r.present} of ${r.counted}, ${attendancePercentage(r.present, r.counted)}%` })) };
       }
       if (/\b(absent|missed|skipped|bunked|(?:miss|bunk|skip) (?:kiya|kiye|madid\w+|ho gaya|hua))\b/i.test(at.words) && counted) return { title: "Classes you missed", source: "Your recorded attendance", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
@@ -76,7 +77,7 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
       if (day) {
         const when = day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : day === plusDays(at.today, -1) ? "yesterday" : `on ${dayText(day)}`, all = every.filter(e => e.state === "published" && localDay(e.start) === day);
         const kind = /\b(ia|cie|internals?)\b/i.test(at.words) ? "internal" : /\b(see|semester exams?|sem exams?|final exams?|external)\b/i.test(at.words) ? "external" : null, held = kind ? all.filter(e => e.kind === kind) : all, name = { internal: "internal test", external: "semester exam" }, line = (e: typeof all[number]) => `${e.course}, ${long.format(e.start)}, ${e.room}.`;
-        return { title: `Exams ${when}`, source, link, summary: held.length ? `Yes. ${line(held[0])}` : `No ${kind ? name[kind] : "exam"}${named} ${day < at.today ? "was" : "is"} published for you ${when}.${all.length ? ` But there is ${all[0].kind === "internal" ? "an internal test" : "a semester exam"}: ${line(all[0])}` : ""}`,
+        return { title: `Exams ${when}`, source, link, summary: held.length ? `${/\b(which|what|when|where)\b/i.test(at.words) ? "" : "Yes. "}${line(held[0])}` : `No ${kind ? name[kind] : "exam"}${named} ${day < at.today ? "was" : "is"} published for you ${when}.${all.length ? ` But there is ${all[0].kind === "internal" ? "an internal test" : "a semester exam"}: ${line(all[0])}` : ""}`,
           items: held.slice(1, 6).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })), notes: held.length || all.length || !first ? [] : [`Your next exam is ${first.course}, ${long.format(first.start)}.`] };
       }
       if (/\b(this|next|coming) month\b/i.test(at.words)) {
@@ -97,7 +98,8 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
       const row = lab || at.subjects.length ? (await timetable(scope, at.today, 7)).find(fits) : await nextClass(scope);
       if (!row && (lab || at.subjects.length)) return { title: "Your next class", summary: `No ${lab ? "lab" : at.subjects.join(" or ")} class is on your timetable in the next 7 days.`, source, link, ...none };
       if (!row) return { title: "Your next class", summary: "No class is published for you yet.", source, link, ...none };
-      return { title: row.start <= at.now ? "Your class now" : "Your next class", summary: `${row.course}, ${long.format(row.start)}, ${row.room}.`, source, link: { label: "Open this class", path: `/timetable?session=${row.id}#class-details` }, ...none };
+      const now = /\b(now|abhi|iga|eega)\b/i.test(at.words) && row.start > at.now;
+      return { title: row.start <= at.now ? "Your class now" : "Your next class", summary: `${now ? `No ${lab ? "lab" : at.subjects.length ? `${at.subjects.join(" or ")} class` : "class"} now. The next one: ` : ""}${row.course}, ${long.format(row.start)}, ${row.room}.`, source, link: { label: "Open this class", path: `/timetable?session=${row.id}#class-details` }, ...none };
     }
     case "answer:bus": {
       const mine = await myBus(scope), link = { label: "Open your bus", path: "/transport" }, source = "The college bus list";

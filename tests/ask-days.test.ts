@@ -56,6 +56,7 @@ test("cancelled, moved and in a new room are three questions: a yes to one is ne
   assert.match(await text("is my class cancelled tomorrow"), /^No\. None of your classes tomorrow is cancelled\. But one was moved: Applied Physics, /);
   assert.match(await text("is physics class cancelled tomorrow"), /^No\. Your Applied Physics class tomorrow is not cancelled\. But one was moved: /);
   assert.match(await text("is my physics class moved tomorrow"), /^Yes\. Applied Physics, .*: moved to a new time\.$/);
+  assert.match(await text("is physics class moved to another room tomorrow"), /^No\. .* is not in a new room\. But one was moved/);
   assert.match(await text("is the room changed for physics tomorrow"), /^No\. .* is not in a new room\. But one was moved/); assert.match(await text("any change in classes tomorrow"), /^Yes\. Applied Physics/);
   // Moved to another day: its old day still says so.
   await hours(physics, "2 days");
@@ -82,5 +83,6 @@ test("roles, offices and how-to: only what the college has entered, and steps in
   const how = await ask(room.student, "assignment submit kaise kare"); assert.deepEqual([how.answer!.title, how.answer!.source, how.answer!.link.label], ["Send an assignment", "Help", "Open Assignments"]); assert.ok(how.answer!.items.length >= 2);
   assert.equal((await ask(room.student, "how to publish ia marks")).answer?.title === "Enter and publish internal marks", false, "a teacher's steps are not a student's"); assert.equal((await ask(room.teacher, "how to publish ia marks")).answer!.title, "Enter and publish internal marks");
   assert.equal(await text("is my bonafide ready"), "You have not sent the office a request for a bonafide certificate yet."); assert.match(await text("my attendance is low will i get detained"), /^Not yet by attendance in Applied Physics \(60\.0%\)/);
+  assert.equal(await text("is my physics attendance above 85"), "No. Applied Physics is at 60.0%."); assert.equal(await text("is my attendance above 75"), "2 of 3 subjects are at or above 75%. All together you are at 76.0%.");
   assert.match(await text("which subject attendance is below 85"), /^2 subjects below 85%: Applied Physics 60\.0%, Applied Physics Lab 80\.0%\.$/); assert.match(await text("how many more classes i shud attend to get 85"), /85%/);
 });
