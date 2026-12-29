@@ -15,6 +15,8 @@ export type PoolSettings = {
   retryBaseMs: number;
   retryMaxMs: number;
   serverless: boolean;
+  keptPlans: number;
+  keepPlansAfter: number;
 };
 
 const number = (value: string | undefined, fallback: number, min: number, max: number) => {
@@ -28,6 +30,10 @@ export function poolSettings(env: DbEnv = process.env): PoolSettings {
   const serverless = env.NEXUS_DB_SERVERLESS === "true" || (env.VERCEL === "1" && env.NEXUS_DB_SERVERLESS !== "false");
   return {
     serverless,
+    // Plans of joined page reads that stay on a connection (lib/read-batch.ts). Behind a shared pooler many servers' plans meet on the same few
+    // connections of a small database, so there only what is asked for again and again. 0 keeps none.
+    keptPlans: number(env.NEXUS_DB_KEPT_PLANS, serverless ? 4 : 16, 0, 100),
+    keepPlansAfter: serverless ? 20 : 3,
     max: number(env.NEXUS_DB_POOL_MAX, serverless ? 3 : 10, 1, 50),
     idleTimeoutMillis: number(env.NEXUS_DB_IDLE_MS, serverless ? 5_000 : 10_000, 1_000, 600_000),
     connectionTimeoutMillis: number(env.NEXUS_DB_CONNECT_TIMEOUT_MS, serverless ? 5_000 : 2_500, 500, 30_000),

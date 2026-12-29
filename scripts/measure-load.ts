@@ -8,7 +8,8 @@ import { demoPassword } from "./fixtures";
 
 const [base = "http://127.0.0.1:3115", institution, pattern = "", counts = "50", path = "/"] = process.argv.slice(2);
 type Answer = { status: number; body: string; ms: number; cookies: string[] };
-const agent = new Agent({ keepAlive: true, maxSockets: 1_000 });
+// Everybody has their own connection: one kept from the last round may be closed by the server just as it is used again.
+const agent = new Agent({ keepAlive: false, maxSockets: 1_000 });
 
 function ask(url: string, options: { cookie?: string; body?: string; from?: string } = {}): Promise<Answer> {
   return new Promise((resolve, reject) => {
