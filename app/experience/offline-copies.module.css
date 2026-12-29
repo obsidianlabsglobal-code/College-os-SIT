@@ -11,10 +11,13 @@
   .progress::before { width: 100%; opacity: .6; }
 }
 
+/* The last copy of the page that is being opened, over the page that is being left. It takes the presses, so nothing under it is pressed by mistake. */
+.copy { position: fixed; z-index: 50; inset: 0; overflow: auto; background: var(--canvas); color: var(--ink); }
+
 /* Over the top bar, where the install card and the phone dock never are; it never takes a tap, so nothing under it is blocked. */
 .note { position: fixed; z-index: 60; left: 50%; top: max(.5rem, env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none;
   width: min(calc(100% - 2rem), 28rem); box-sizing: border-box; padding: .75rem 1rem; border-radius: 1rem; background: var(--slab);
   color: var(--slab-text); box-shadow: var(--elevation-overlay); font-size: var(--text-sm); line-height: 1.35; text-align: center; }
 
 /* A printed page is a record of the page, not of this device's connection. */
-@media print { .progress, .note { display: none; } }
+@media print { .progress, .copy, .note { display: none; } }
