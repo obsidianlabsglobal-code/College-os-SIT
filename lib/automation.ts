@@ -455,8 +455,15 @@ export async function notifications(current: Scope) {
 /** SL-011: the member's own in-app delivery history under the same access checks, muted kinds included and marked. */
 export const inAppHistory = (current: Scope, limit = 50) => notificationRows(current, true, limit);
 
+/** What was decided since is taken out after the read, so when that leaves the page short, more is read. */
 async function notificationRows(current: Scope, includeMuted: boolean, limit: number) {
-  return stillWaiting(current, (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; muted: boolean; place: string | null }>(
+  for (let read = limit; ; read *= 10) {
+    const rows = await newestRows(current, includeMuted, read), kept = await stillWaiting(current, rows);
+    if (kept.length >= limit || rows.length < read || read >= limit * 100) return kept.slice(0, limit);
+  }
+}
+async function newestRows(current: Scope, includeMuted: boolean, limit: number) {
+  return (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; muted: boolean; place: string | null }>(
     `SELECT CASE WHEN n.kind='exam_seat' THEN CASE $3 WHEN 'student' THEN (SELECT ps.sitting_id::text FROM exam_seat ps WHERE ps.institution_id=n.institution_id AND ps.plan_id=n.entity_id AND ps.student_id=n.recipient_id LIMIT 1)
          ELSE (SELECT pv.room_id::text FROM exam_seating_invigilator pv WHERE pv.institution_id=n.institution_id AND pv.plan_id=n.entity_id AND pv.account_id=n.recipient_id AND pv.live ORDER BY pv.room_id LIMIT 1) END END AS place,n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
@@ -538,7 +545,7 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
        END
      ORDER BY n.created_at DESC LIMIT $6`,
     [current.institution, current.account, current.role, [...roleKinds[current.role], ...waitingKinds(current.role)], includeMuted, limit],
-  )).rows);
+  )).rows;
 }
 
 export async function markNotificationRead(current: Scope, id: string) {

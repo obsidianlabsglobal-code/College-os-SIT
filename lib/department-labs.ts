@@ -163,10 +163,11 @@ export function requestLabAllocation(scope: Scope, raw: unknown) {
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO lab_allocation (institution_id,department_id,resource_id,offering_id,requested_by,repeat,first_on,last_on,starts,minutes,purpose)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::time,$10,$11) RETURNING id`,
     [scope.institution, lab.department_id, input.room, input.offering, scope.account, input.repeat, input.first_on, last, input.starts, input.minutes, input.purpose]);
-    await audit(client, scope, row.id, "lab_allocation.requested");
     const purpose = `${offering.label}: ${input.purpose}`.slice(0, 300);
     const { rows: bookings } = await client.query<{ id: string }>(`INSERT INTO facility_booking (institution_id,resource_id,requester_id,purpose,slot,allocation_id)
       SELECT $1,$2,$3,$4,d.slot,$5 FROM unnest($6::tstzrange[]) AS d(slot) RETURNING id`, [scope.institution, input.room, scope.account, purpose, row.id, dates.map(d => d.slot)]);
+    // After its dates: the office is told of a request whose dates wait (lib/waiting.ts).
+    await audit(client, scope, row.id, "lab_allocation.requested");
     for (const booking of bookings) await audit(client, scope, booking.id, "booking.requested");
     return { id: row.id, dates: bookings.length };
   });

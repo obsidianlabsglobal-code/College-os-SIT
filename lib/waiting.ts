@@ -29,7 +29,7 @@ export type Waiting = {
   href: (query: string, id: string, place: string | null) => string; place?: string;
   /** The alert's words, before the title; and the audit events that start it. Without events, `quiet` says why nobody is alerted here. */
   ask: string; on?: readonly string[]; quiet?: string;
-  /** Many arrive at once: one unread alert says it for all of them, and My work shows one line. */
+  /** Many arrive at once: one unread alert a day says it for all of them, and My work shows one line. */
   bulk?: true;
 };
 
@@ -40,6 +40,8 @@ const offering = (id: string) => `(SELECT xc.department_id FROM offering xo JOIN
 const heads = (department: string) => `w.department_id=${department}`;
 const teaches = (id: string) => `EXISTS (SELECT 1 FROM roster xr WHERE xr.institution_id=t.institution_id AND xr.offering_id=${id} AND xr.account_id=w.account_id AND xr.role='faculty' AND xr.ended_at IS NULL)`;
 const notOwn = (column: string) => `t.${column} IS DISTINCT FROM w.account_id`;
+/** Still in the college in that role: without it the decision itself is refused, and the request would wait for ever. */
+const still = (role: Role, column: string) => `EXISTS (SELECT 1 FROM membership xs WHERE xs.institution_id=t.institution_id AND xs.account_id=t.${column} AND xs.role='${role}' AND xs.ended_at IS NULL)`;
 /** A duty the office lent (lib/delegation.ts), live now. */
 const lentDuty = (duty: string, lab?: string) => `EXISTS (SELECT 1 FROM delegation xd WHERE xd.institution_id=t.institution_id AND xd.delegate_id=w.account_id AND xd.duty='${duty}'
   AND w.role IN ('faculty','hod')${lab ? ` AND xd.lab_id=${lab}` : ""} AND xd.revoked_at IS NULL AND clock_timestamp()>=xd.starts_at AND clock_timestamp()<xd.expires_at)`;
@@ -56,6 +58,10 @@ const officer = (club: string, kinds = "'lead','officer'") => `EXISTS (SELECT 1 
   WHERE xc.institution_id=t.institution_id AND xc.id=${club} AND xc.state='active' AND (w.role='student' AND xp.audience<>'faculty' OR w.role='faculty' AND xp.audience<>'students'))`;
 const mentors = (faculty: string, student: string) => `(EXISTS (SELECT 1 FROM mentor_assignment xm WHERE xm.institution_id=t.institution_id AND xm.mentor_id=${faculty} AND xm.student_id=${student} AND xm.ended_at IS NULL)
   OR EXISTS (SELECT 1 FROM mentor_contact_request xm WHERE xm.institution_id=t.institution_id AND xm.faculty_id=${faculty} AND xm.student_id=${student} AND xm.state='accepted'))`;
+
+/** Somebody who looks after the room or kit of a club booking now (lib/resource-booking.ts); without an account, anybody at all. */
+const custodian = (account?: string) => `EXISTS (SELECT 1 FROM resource_custodian xc WHERE xc.institution_id=t.institution_id AND xc.resource_id=t.resource_id${account ? ` AND xc.account_id=${account}` : ""}
+  AND xc.revoked_at IS NULL AND xc.starts_at<=clock_timestamp() AND xc.ends_at>clock_timestamp())`;
 
 /** The incubation cell sees an idea its people shared with it, and nobody decides on an idea of their own. */
 const incubator = (idea: string) => `EXISTS (SELECT 1 FROM startup_idea xi WHERE xi.institution_id=t.institution_id AND xi.id=${idea} AND xi.share_incubation AND NOT EXISTS (SELECT 1 FROM startup_idea_member xm
@@ -115,7 +121,7 @@ export const waiting: readonly Waiting[] = [
   { key: "timetable", source: "Timetable file", many: "timetable files to check", table: "timetable_upload", states: ["waiting"], since: "t.created_at", roles: ["admin", "hod"],
     decides: `(w.role='admin' OR EXISTS (SELECT 1 FROM offering xo JOIN course xc ON (xc.institution_id,xc.id)=(xo.institution_id,xo.course_id) WHERE xo.institution_id=t.institution_id AND xo.section_id=t.section_id AND xc.department_id=w.department_id))`,
     title: of("section", "t.section_id", "name"), detail: `'Sent by '||${by("t.uploaded_by")}`, href: at("/timetable/upload", "item-%"), ask: "Timetable file to check", on: ["timetable.upload_sent"] },
-  { key: "milestone", source: "Team work", many: "pieces of team work to review", table: "milestone_evidence", when: "t.review IS NULL", since: "t.submitted_at", roles: teacher, decides: teaches("t.offering_id"),
+  { key: "milestone", source: "Team work", many: "pieces of team work to review", table: "milestone_evidence", when: "t.review='pending'", since: "t.submitted_at", roles: teacher, decides: teaches("t.offering_id"),
     title: `${of("team_milestone", "t.milestone_id")}||' · '||${of("project_team", "t.team_id", "name")}`, detail: `'Sent by '||${by("t.submitted_by")}`, href: at("/groups", "item-%"), ask: "Team work to review", on: ["team.evidence_submitted"] },
 
   // People and their records
@@ -140,13 +146,13 @@ export const waiting: readonly Waiting[] = [
   { key: "erasure", source: "Data to delete", many: "deletions need a second person", table: "erasure", when: "t.done_at IS NULL AND t.prepared_at>clock_timestamp()-interval '14 days'", id: "t.request_id", since: "t.prepared_at", roles: ["admin", "principal"],
     decides: `${notOwn("prepared_by")} AND EXISTS (SELECT 1 FROM deletion_request r WHERE r.institution_id=t.institution_id AND r.id=t.request_id AND r.state='agreed' AND r.account_id<>w.account_id)`,
     title: words("1 deletion needs a second person"), detail: words("Somebody checked it. Look at it and decide"), href: at("/admin/privacy", "erase-title"), ask: "A deletion needs a second person", on: ["privacy.erasure_prepared"] },
-  { key: "mentorship", source: "Mentoring request", many: "mentoring requests to decide", table: "mentorship_request", states: ["pending"], since: "t.created_at", roles: ["admin", "faculty"], decides: "(w.role='admin' OR t.mentor_id=w.account_id)",
+  { key: "mentorship", source: "Mentoring request", many: "mentoring requests to decide", table: "mentorship_request", states: ["pending"], when: still("student", "student_id"), since: "t.created_at", roles: ["admin", "faculty"], decides: "(w.role='admin' OR t.mentor_id=w.account_id)",
     title: by("t.student_id"), detail: words("A student asks for a mentor"), href: at("/mentoring", "item-%"), ask: "A student asks for a mentor", on: ["mentorship.requested"] },
-  { key: "mentor_contact", source: "Mentoring contact", many: "students asking to talk to you", table: "mentor_contact_request", states: ["pending"], since: "t.created_at", roles: teacher, decides: "t.faculty_id=w.account_id",
+  { key: "mentor_contact", source: "Mentoring contact", many: "students asking to talk to you", table: "mentor_contact_request", states: ["pending"], when: still("student", "student_id"), since: "t.created_at", roles: teacher, decides: "t.faculty_id=w.account_id",
     title: by("t.student_id"), detail: words("Asks to talk to you as a mentor"), href: at("/mentoring", "item-%"), ask: "A student asks to talk to you", on: ["mentor.contact_requested"] },
-  { key: "mentor_listing", source: "Mentor profile", many: "mentor profiles to approve", table: "mentor_listing", states: ["pending"], id: "t.institution_id", since: "NULL::timestamptz", roles: office,
+  { key: "mentor_listing", source: "Mentor profile", many: "mentor profiles to approve", table: "mentor_listing", states: ["pending"], when: still("faculty", "faculty_id"), id: "t.institution_id", since: "NULL::timestamptz", roles: office, bulk: true,
     title: by("t.faculty_id"), detail: words("Offers to mentor students"), href: at("/mentoring"), ask: "A teacher offers to mentor", on: ["mentor.offered"] },
-  { key: "guardian_link", source: "Guardian check", many: "guardians to check", table: "guardian_link", when: "t.ended_at IS NULL AND t.guardian_id IS NOT NULL AND t.identity_outcome IS NULL", since: "t.guardian_accepted_at", roles: office,
+  { key: "guardian_link", source: "Guardian check", many: "guardians to check", table: "guardian_link", when: "t.ended_at IS NULL AND t.guardian_id IS NOT NULL AND t.identity_outcome IS NULL", since: "t.guardian_accepted_at", roles: office, decides: `${notOwn("student_id")} AND ${notOwn("guardian_id")}`,
     title: by("t.student_id"), detail: words("A guardian accepted. Check who they are"), href: at("/guardians", "item-%"), ask: "A guardian to check", on: ["guardian.accepted"] },
   { key: "guardian_confirm", source: "Guardian link", many: "guardian links to confirm", table: "guardian_link", when: "t.ended_at IS NULL AND t.student_confirmed_at IS NULL", since: "t.created_at", roles: ["student"], decides: "t.student_id=w.account_id",
     title: "t.relationship", detail: words("The college recorded a guardian for you. Confirm it"), href: at("/guardians", "item-%"), ask: "Confirm your guardian", on: ["guardian.relationship_recorded"] },
@@ -165,7 +171,7 @@ export const waiting: readonly Waiting[] = [
   // College papers and money
   { key: "policy", source: "Policy", many: "policies to approve", table: "policy_version", states: ["draft"], id: "t.policy_id", since: "NULL::timestamptz", roles: ["principal", "hod", "faculty"],
     decides: `(w.role='principal' OR ${notOwn("drafted_by")} AND ${lent("policy")})`, title: `${of("policy", "t.policy_id")}||' · version '||t.version`, detail: words("Awaiting your approval"), href: at("/policies"), ask: "Policy to approve", on: ["policy.drafted"] },
-  { key: "development", source: "Development record", many: "development records to check", table: "development_record", states: ["submitted"], since: "t.created_at", roles: hod, decides: heads("t.department_id"),
+  { key: "development", source: "Development record", many: "development records to check", table: "development_record", states: ["submitted"], since: "t.created_at", roles: hod, decides: `${notOwn("faculty_id")} AND ${heads("t.department_id")}`,
     title: "t.title", detail: `${by("t.faculty_id")}||' · '||t.hours::float8||' h'`, href: at("/growth", "item-%"), ask: "Development record to check", on: ["development.recorded"] },
   { key: "evidence", source: "Accreditation evidence", many: "pieces of evidence to approve", table: "accreditation_evidence", states: ["submitted"], since: "t.submitted_at", roles: principal, decides: notOwn("submitted_by"),
     title: "left(t.claim,80)", detail: `'Sent by '||${by("t.submitted_by")}`, href: at("/accreditation", "item-%"), ask: "Accreditation evidence to approve", on: ["accreditation.submitted"] },
@@ -267,8 +273,10 @@ export const waiting: readonly Waiting[] = [
   { key: "club_event", source: "Club event", many: "club events to approve", table: "club_event", states: ["pending_approval"], since: "NULL::timestamptz", roles: office, decides: notOwn("author_id"),
     title: `t.title||' · '||${of("club_proposal", "t.club_id", "name")}`, detail: `'Sent by '||${by("t.author_id")}`, place: "t.club_id", href: (q, id, club) => `/clubverse/${club}?${q}#event-${id}`, ask: "Club event to approve", on: ["club.event_pending_approval"] },
   { key: "club_booking", source: "Club room or kit", many: "club bookings to decide", table: "resource_booking", states: ["requested"], since: "t.changed_at", roles: ["admin", "faculty", "student"],
-    decides: `${notOwn("requested_by")} AND (w.role='admin' OR EXISTS (SELECT 1 FROM resource_custodian xc WHERE xc.institution_id=t.institution_id AND xc.resource_id=t.resource_id AND xc.account_id=w.account_id AND xc.revoked_at IS NULL AND xc.ends_at>clock_timestamp()))`,
-    title: `${of("campus_resource", "t.resource_id", "name")}||' · '||${of("club_event", "t.event_id")}`, detail: `'Asked by '||${by("t.requested_by")}`, href: at("/clubverse/booking", "item-%"), ask: "Club booking to decide", on: ["booking.requested"] },
+    decides: `${notOwn("requested_by")} AND (${custodian("w.account_id")} OR w.role='admin' AND NOT ${custodian()})`,
+    // Whoever looks after a room sees when it is asked for, never which event it is for or who asks (lib/resource-views.ts).
+    title: of("campus_resource", "t.resource_id", "name"), detail: `CASE WHEN ${custodian()} THEN 'A club asks for it. Say yes or no' ELSE 'A club asks for it, and nobody looks after it. Choose a custodian' END`,
+    href: at("/clubverse/booking", "item-%"), ask: "Club booking to decide", on: ["booking.requested"] },
   { key: "club_handover", source: "Club handover", many: "club handovers to approve", table: "club_handover", when: "t.approved_at IS NULL AND t.cancelled_at IS NULL", since: "NULL::timestamptz", roles: office, decides: `${notOwn("outgoing_id")} AND ${notOwn("incoming_id")}`,
     title: of("club_proposal", "t.club_id", "name"), detail: `${by("t.outgoing_id")}||' hands over to '||${by("t.incoming_id")}`, place: "t.club_id", href: (q, id, club) => `/clubverse/${club}?${q}#item-${id}`, ask: "Club handover to approve", on: ["club.handover_submitted"] },
   { key: "club_money", source: "Club money", many: "club money requests to decide", table: "club_finance_request", when: "t.decision IS NULL", since: "t.submitted_at", roles: office, decides: notOwn("submitted_by"),
@@ -337,24 +345,33 @@ export async function waitingApart(institution: string, account: string, role: R
   return (await Promise.all(kinds.map(w => orMissing(`work.${w.key}`, db.query<WaitingRow>(listOf(w), [institution, account, role]).then(r => r.rows), [], missing, w.many)))).flat();
 }
 
-/** Of these alerts, the ones that still wait for this person: decided, taken back or somebody else's now is left out. */
+/** Of these alerts (newest first), the ones that still wait for this person: decided, taken back or somebody else's now is left out. */
 export async function stillWaiting<T extends { kind: string; entity_id: string; place: string | null }>(scope: Scope, alerts: T[]): Promise<T[]> {
   const asked = Map.groupBy(alerts.filter(a => waitingKind(a.kind)), a => a.kind);
   if (!asked.size) return alerts;
   const values: unknown[] = [scope.institution, scope.account, scope.role];
   const sql = [...asked].map(([kind, items]) => {
     const w = waitingKind(kind)!;
-    if (w.bulk) return `(SELECT '${kind}' AS kind,NULL::text AS id,NULL::text AS place ${open(w)} AND w.account_id=$2 AND w.role=$3 LIMIT 1)`;
+    if (w.bulk) return `(SELECT '${kind}' AS kind,${idOf(w)}::text AS id,(${w.place ?? "NULL"})::text AS place ${open(w)} AND w.account_id=$2 AND w.role=$3 ORDER BY ${idOf(w)}=ANY($${values.push(items.map(i => i.entity_id))}::uuid[]) DESC,${w.since},${idOf(w)} LIMIT 1)`;
     values.push(items.map(i => i.entity_id));
     return `SELECT '${kind}' AS kind,${idOf(w)}::text AS id,(${w.place ?? "NULL"})::text AS place ${open(w)} AND w.account_id=$2 AND w.role=$3 AND ${idOf(w)}=ANY($${values.length}::uuid[])`;
   }).join(" UNION ALL ");
   // Not being able to tell is no reason to lose the alerts: then they all stay.
-  const rows = await db.query<{ kind: string; id: string | null; place: string | null }>(sql, values).then(r => r.rows, error => { reportPart("alerts.waiting", error); return null; });
+  const rows = await db.query<{ kind: string; id: string; place: string | null }>(sql, values).then(r => r.rows, error => { reportPart("alerts.waiting", error); return null; });
   if (!rows) return alerts;
-  const live = new Map(rows.map(r => [`${r.kind} ${r.id ?? ""}`, r.place]));
-  return alerts.flatMap(a => { const found = [`${a.kind} `, `${a.kind} ${a.entity_id}`].find(k => live.has(k)); return !waitingKind(a.kind) ? [a] : found ? [{ ...a, place: live.get(found)! }] : []; });
+  const live = new Map(rows.map(r => [waitingKind(r.kind)!.bulk ? r.kind : `${r.kind} ${r.id}`, r])), said = new Set<string>();
+  return alerts.flatMap(a => {
+    const w = waitingKind(a.kind), found = w && live.get(w.bulk ? a.kind : `${a.kind} ${a.entity_id}`);
+    if (!w) return [a];
+    // The newest alert of a bulk kind speaks for all of them, and opens one that still waits.
+    if (!found || w.bulk && said.has(a.kind)) return [];
+    said.add(a.kind);
+    return [{ ...a, entity_id: found.id, place: found.place }];
+  });
 }
 
+/** Nobody is told twice: of many at once, one unread alert a day; and of an invitation to one thing, not again when the next person is invited to it. */
+const told = (w: Waiting, how: string) => `AND NOT EXISTS (SELECT 1 FROM notification xn WHERE xn.institution_id=t.institution_id AND xn.recipient_id=w.account_id AND xn.kind='decide_${w.key}' AND ${how})`;
 const starts = Map.groupBy(waiting.flatMap(w => (w.on ?? []).map(event => ({ event, w }))), x => x.event);
 /** Called with every audit event (lib/assignments.ts): when the event starts something in the list, the people who may decide it are told in
  * the app, in the same transaction, so a request that is stored has always reached somebody. Never the person who asked. Without `event`, the newest one of this action is meant (some
@@ -363,6 +380,6 @@ export async function tellDeciders(client: Pick<PoolClient, "query">, institutio
   for (const { w } of starts.get(action) ?? []) await client.query(`INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
     SELECT DISTINCT ON (w.account_id) t.institution_id,w.account_id,coalesce($4::bigint,(SELECT max(e.id) FROM audit_event e WHERE e.institution_id=$1 AND e.entity_id=$2::uuid AND e.action='${action}')),'decide_${w.key}',${idOf(w)},left(${words(w.ask)}${w.bulk ? "" : `||coalesce(': '||nullif(${w.title},''),'')`},300)
     ${open(w)} AND ${idOf(w)}=$2::uuid AND w.account_id<>$3 AND ${notSuspendedSql("w.institution_id", "w.account_id")}
-      ${w.bulk ? `AND NOT EXISTS (SELECT 1 FROM notification xn WHERE xn.institution_id=t.institution_id AND xn.recipient_id=w.account_id AND xn.kind='decide_${w.key}' AND xn.read_at IS NULL)` : ""}
+      ${w.bulk ? told(w, "xn.read_at IS NULL AND xn.created_at>clock_timestamp()-interval '1 day'") : w.id ? told(w, `xn.entity_id=${w.id} AND xn.created_at>=${w.since}`) : ""}
     ORDER BY w.account_id ON CONFLICT DO NOTHING`, [institution, entity, actor, event ?? null]);
 }

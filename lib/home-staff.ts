@@ -49,7 +49,7 @@ const kinds: [source: string, words: Words][] = [
 ];
 /** Every other kind of request (lib/waiting.ts), in its own words. Joiners are left out: the home counts them itself. */
 const others: typeof kinds = waiting.filter(w => !["Student approvals", "Staff approvals"].includes(w.source) && !kinds.some(([source]) => source === w.source))
-  .map(w => [w.source, { one: i => [`${w.source}: ${i.title}`, i.detail], many: n => [`${n} ${w.many}`, "Waiting for your answer"] }]);
+  .map(w => [w.source, { one: i => i.detail ? [`${w.source}: ${i.title}`, i.detail] : [i.title, "Waiting for your answer"], many: n => [`${n} ${w.many}`, "Waiting for your answer"] }]);
 export function workLines(work: readonly WorkItem[]): HomeItem[] {
   return [...kinds, ...others].flatMap(([source, words]) => {
     const same = work.filter(w => w.source === source);

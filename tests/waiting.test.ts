@@ -11,13 +11,18 @@ import { notificationLink } from "../lib/notification-link";
 import { changeAdoption } from "../lib/adoption";
 import { markNotificationRead, notifications, roleKinds } from "../lib/automation";
 import { decideClassChange, decideDutyChange, requestClassChange, requestDutyChange } from "../lib/class-change-requests";
+import { changeClub } from "../lib/clubverse";
 import { db } from "../lib/db";
+import { decideLabAllocation, requestLabAllocation } from "../lib/department-labs";
+import { changeFacultyGroup } from "../lib/faculty-communities";
 import { addDevelopmentRecord } from "../lib/faculty-records";
 import { leaderHome, workLines } from "../lib/home-staff";
 import { requests } from "../lib/connected";
+import { changeResource } from "../lib/resource-booking";
 import type { Scope } from "../lib/scope";
 import { decideLeave, requestLeave, takeBackLeave } from "../lib/staff-leave";
 import { requestNameCorrection } from "../lib/student-records";
+import { addMilestone, createTeam, reviewEvidence, submitEvidence } from "../lib/teams";
 import { stillWaiting, tellDeciders, waiting, waitingFor, waitingKinds } from "../lib/waiting";
 import { myWork } from "../lib/work";
 import { askDeletion, withdrawDeletion } from "../lib/your-data";
@@ -210,4 +215,98 @@ test("alerts open the thing itself, and a role gets only the kinds it decides", 
   assert.equal(at("request"), `/requests?role=admin&view=all&item=${id}`);
   assert.ok(waitingKinds("admin").includes("decide_class_change") && !waitingKinds("faculty").includes("decide_class_change"));
   assert.ok((await requests(one("admin"), "all", { open: true })).length >= 0);
+});
+
+const openClub = async (founder: Scope, office: Scope, name: string) => {
+  const club = await changeClub(founder, { operation: "draft", name, purpose: "Fictional", category: "technical", rules: "Fictional", audience: "campus", joining: "open" });
+  for (const [revision, next, who] of [[0, "submitted", founder], [1, "under_review", office], [2, "approved", office]] as const) await changeClub(who, { operation: "proposal", id: club, revision, next });
+  return { club };
+};
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+test("lab time and team work reach the people who answer them", async () => {
+  const [head, office, teacher, student] = [one("hod"), one("admin"), one("faculty"), one("student")], lab = randomUUID();
+  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,lab_department_id) VALUES ($1,$2,$3,'room','Fictional block',$4)", [i, lab, `Lab ${tag}`, f.department]);
+  const asked = await requestLabAllocation(head, { room: lab, offering: f.offering, purpose: `Fictional ${tag}`, repeat: "once", first_on: day(25), starts: "11:00", minutes: 60 });
+  assert.deepEqual((await inbox(office, "lab_slot")).map(n => n.entity_id), [asked.id]);
+  await decideLabAllocation(office, { allocation: asked.id, decision: "declined", reason: "Fictional" });
+  assert.equal((await inbox(office, "lab_slot")).length, 0);
+  const team = await createTeam(teacher, { offering: f.offering, name: `Team ${tag}`, students: [student.account] });
+  const milestone = await addMilestone(teacher, { offering: f.offering, title: "Design review", due: `${day(7)}T17:00` }), sent = await submitEvidence(student, { milestone, body: "Fictional" });
+  assert.deepEqual([(await inbox(teacher, "milestone")).map(n => n.entity_id), (await work(teacher, "Team work")).length], [[sent], 1]);
+  await reviewEvidence(teacher, { evidence: sent, decision: "accepted", note: "Fictional" });
+  assert.deepEqual([(await inbox(teacher, "milestone")).length, (await work(teacher, "Team work")).length], [0, 0]);
+  for (const [table, column, id] of [["facility_booking", "allocation_id", asked.id], ["lab_allocation", "id", asked.id], ["campus_resource", "id", lab], ["milestone_evidence", "id", sent], ["team_milestone", "id", milestone], ["team_member", "team_id", team], ["project_team", "id", team]])
+    await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND ${column}=$2`, [i, id]);
+});
+
+test("nobody is asked for a decision that is not theirs: their own course, a guardian check of themselves, somebody who left", async () => {
+  const [head, office, student] = [one("hod"), one("admin"), one("student")], left = randomUUID();
+  const { rows: [own] } = await owner.query("INSERT INTO development_record (institution_id,department_id,faculty_id,title,completed_on,hours,evidence) VALUES ($1,$2,$3,$4,current_date-9,4,'Fictional') RETURNING id", [i, f.department, head.account, `Own course ${tag}`]);
+  assert.ok(!(await work(head, "Development record")).some(w => w.title.includes(tag)), "somebody else verifies it");
+  const { rows: [link] } = await owner.query(`INSERT INTO guardian_link (institution_id,student_id,guardian_email,relationship,initiated_by,created_by,guardian_id,guardian_name,guardian_accepted_at) VALUES ($1,$2,$3,'parent','office',$4,$4,'Fictional',now()) RETURNING id`, [i, student.account, `g-${tag}@example.invalid`, office.account]);
+  assert.equal((await work(office, "Guardian check")).length, 0, "nobody checks who they are themselves");
+  await owner.query('INSERT INTO "user" (id,name,email,"emailVerified") VALUES ($1,$2,$3,true)', [left, `Left ${tag}`, `${left}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role,ended_at) VALUES ($1,$2,'student',now()),($1,$2,'faculty',now())", [i, left]);
+  await owner.query("INSERT INTO mentorship_request (institution_id,student_id,reason) VALUES ($1,$2,'Fictional')", [i, left]);
+  await owner.query("INSERT INTO mentor_listing (institution_id,faculty_id,expertise,state) VALUES ($1,$2,'Fictional','pending')", [i, left]);
+  assert.ok(![...await work(office, "Mentoring request"), ...await work(office, "Mentor profile")].some(w => w.title.includes(tag)), "the pages offer no answer any more");
+  await owner.query("DELETE FROM development_record WHERE id=$1", [own.id]); await owner.query("DELETE FROM guardian_link WHERE id=$1", [link.id]);
+  for (const [table, column] of [["mentorship_request", "student_id"], ["mentor_listing", "faculty_id"], ["membership", "account_id"]]) await owner.query(`DELETE FROM ${table} WHERE ${column}=$1`, [left]);
+  await owner.query('DELETE FROM "user" WHERE id=$1', [left]);
+});
+
+test("a club booking goes to whoever looks after the room, says nothing of the event, and to the office only when nobody does", async () => {
+  const [asks, office, keeper, other] = [one("faculty"), one("admin"), one("replacement"), one("student")];
+  const { club } = await openClub(asks, office, `Booking ${tag}`), title = `Private event ${tag}`;
+  const event = await changeClub(asks, { operation: "event-draft", club, title, location: "To be confirmed", requirements: "Fictional", audience: "club", starts: `${day(20)}T10:00`, ends: `${day(20)}T11:00`, capacity: 10 });
+  const room = await changeResource(office, { operation: "create", name: `Club room ${tag}`, kind: "room", location: "Campus" }), alone = await changeResource(office, { operation: "create", name: `Lone room ${tag}`, kind: "room", location: "Campus" });
+  await changeResource(office, { operation: "grant", resource: room, account: keeper.account, days: 2 });
+  const id = await changeResource(asks, { operation: "request", event, resource: room });
+  const [alert, ...more] = await inbox(keeper, "club_booking");
+  assert.ok(alert?.entity_id === id && !more.length);
+  const [item] = await work(keeper, "Club room or kit");
+  assert.doesNotMatch(JSON.stringify([alert, item]), /Private event|Riya Rao/, "the page of whoever looks after it hides both");
+  assert.deepEqual([(await inbox(office, "club_booking")).length, (await work(office, "Club room or kit")).length, (await inbox(other, "club_booking")).length], [0, 0, 0], "the office cannot decide it, so it is not asked");
+  await changeResource(asks, { operation: "request", event, resource: alone });
+  assert.match((await work(office, "Club room or kit"))[0].detail, /nobody looks after it\. Choose a custodian/);
+  await owner.query("DELETE FROM resource_booking WHERE institution_id=$1 AND event_id=$2", [i, event]);
+});
+
+test("an alert that speaks for many opens one that still waits, and comes again the next day", async () => {
+  const [lead, office, student] = [one("faculty"), one("admin"), one("student")], { club } = await openClub(lead, office, `Claims ${tag}`);
+  const { rows: [project] } = await owner.query("INSERT INTO club_project (institution_id,club_id,kind,title,purpose,created_by) VALUES ($1,$2,'project','Fictional','Fictional',$3) RETURNING id", [i, club, lead.account]);
+  const { rows: [claim] } = await owner.query("INSERT INTO club_achievement (institution_id,club_id,account_id,project_id,title) VALUES ($1,$2,$3,$4,'Fictional') RETURNING id", [i, club, student.account, project.id]);
+  const told = async () => { const { rows: [e] } = await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action) VALUES ($1,$2,$3,'club.achievement_claimed') RETURNING id", [i, student.account, claim.id]); await tellDeciders(db, i, student.account, claim.id, "club.achievement_claimed", e.id); };
+  await told(); await told();
+  const count = async () => Number((await owner.query("SELECT count(*) FROM notification WHERE recipient_id=$1 AND kind='decide_club_achievement' AND event_id>$2", [office.account, first])).rows[0].count);
+  assert.equal(await count(), 1, "one unread alert says it for both");
+  assert.equal(notificationLink((await inbox(office, "club_achievement"))[0], "q"), `/clubverse/${club}?q#item-${claim.id}`);
+  // Left unread for weeks, it no longer hides that something new came.
+  await owner.query("UPDATE notification SET created_at=now()-interval '3 weeks' WHERE recipient_id=$1 AND kind='decide_club_achievement'", [office.account]);
+  await told();
+  assert.deepEqual([await count(), (await inbox(office, "club_achievement")).length], [2, 1], "told again, and shown once");
+  assert.deepEqual(workLines([{ source: "Student certificate", title: "3 student certificates to check", detail: "", href: "/careers", since: null }]).map(l => [l.what, l.why]), [["3 student certificates to check", "Waiting for your answer"]], "the kind is not said twice");
+  await owner.query("DELETE FROM club_achievement WHERE id=$1", [claim.id]); await owner.query("DELETE FROM club_project WHERE id=$1", [project.id]);
+});
+
+test("an invitation is told once, however many are invited after it", async () => {
+  const [lead, peer] = [one("faculty"), one("replacement")], more = [randomUUID(), randomUUID()];
+  for (const id of more) { await owner.query('INSERT INTO "user" (id,name,email,"emailVerified") VALUES ($1,$2,$3,true)', [id, `Colleague ${tag}`, `${id}@nexus.example.invalid`]); await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [i, id]); }
+  const { id: group } = await changeFacultyGroup(lead, { operation: "create", name: `Circle ${tag}`, purpose: "Fictional" });
+  for (const invitee of [peer.account, ...more]) await changeFacultyGroup(lead, { operation: "invite", group, invitee });
+  assert.equal((await inbox(peer, "teacher_group")).length, 1);
+  for (const [table, column] of [["notification", "recipient_id"], ["faculty_group_member", "account_id"], ["membership", "account_id"]]) await owner.query(`DELETE FROM ${table} WHERE ${column}=ANY($1)`, [more]);
+  await owner.query("DELETE FROM faculty_group_member WHERE group_id=$1 AND account_id=$2", [group, peer.account]);
+});
+
+test("alerts that were decided since never push the others off the page", async () => {
+  const office = one("admin"), one_ = async (kind: string, entity: string, title: string) => {
+    const { rows: [e] } = await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action) VALUES ($1,$2,$3,'support.request') RETURNING id", [i, office.account, entity]);
+    await owner.query("INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title) VALUES ($1,$2,$3,$4,$5,$6)", [i, office.account, e.id, kind, entity, title]);
+  };
+  await one_("mail_limit", i, `Mail limit ${tag}`);
+  for (let n = 0; n < 25; n++) await one_("decide_class_change", randomUUID(), "Decided long ago");
+  const seen = await notifications(office);
+  assert.ok(seen.some(n => n.title === `Mail limit ${tag}`) && !seen.some(n => n.title === "Decided long ago"));
 });
