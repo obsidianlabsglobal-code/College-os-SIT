@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { Icon } from "./workspace-icon";
 import { clockTime } from "../../lib/time-format";
 import type { StudentTimeline } from "../../lib/transport/student-timeline";
 import { Meter } from "./design-charts";
@@ -31,23 +33,25 @@ export type MyBusView = {
   action: { label: string; href: string; hint?: string };
 };
 
+/** The one drawing of the page: the line of stops as wide as the card, with the person's own stop named above it and the bus where it was last seen.
+ * Dots and words keep their size at every width (a scaled picture would not). A laptop names up to seven stops; a phone names the two ends. */
 function RouteLine({ stops, busAfter }: { stops: HeroStop[]; busAfter: number | null }) {
   const n = stops.length, pick = stops.findIndex(s => s.pickup);
   if (n < 2 || pick < 0) return null;
-  const x = (i: number) => 14 + i * (292 / (n - 1));
+  const at = (i: number) => `${Math.round(10000 * i / (n - 1)) / 100}%`;
   const done = busAfter === null ? null : Math.max(0, Math.min(n - 1, busAfter + (busAfter < n - 1 ? .5 : 0)));
   const ahead = busAfter === null ? null : pick - busAfter - 1;
   const words = `${n} stops from ${stops[0].label} to ${stops[n - 1].label}. Your stop, ${stops[pick].label}, is stop ${pick + 1}.`
     + (ahead === null ? "" : ahead < 0 ? " The bus has passed your stop." : ahead === 0 ? " Your stop is next." : ` ${ahead} ${ahead === 1 ? "stop" : "stops"} before yours.`);
   return <figure className={styles.line}>
-    <svg viewBox="0 0 320 36" role="img" aria-label={`Route line: ${words}`} className={styles.lineSvg}>
-      <line className={styles.track} x1={x(0)} x2={x(n - 1)} y1={18} y2={18} />
-      {done !== null && done > 0 && <line className={styles.travelled} x1={x(0)} x2={x(done)} y1={18} y2={18} />}
-      {stops.map((s, i) => <circle key={s.id} cx={x(i)} cy={18} r={s.pickup ? 7 : 3.5} className={styles.dot}
-        data-pickup={s.pickup || undefined} data-passed={s.passed || undefined}><title>{s.label}</title></circle>)}
-      {done !== null && <g className={styles.bus} transform={`translate(${x(done)} 18)`} aria-hidden="true"><rect x={-8} y={-6} width={16} height={12} rx={3} /></g>}
-    </svg>
-    <div className={styles.ends}><span>{stops[0].label}</span><span>{stops[n - 1].label}</span></div>
+    <div className={styles.map} role="img" aria-label={`Route line: ${words}`} data-named={n <= 7 || undefined} style={{ "--n": n, "--mine": at(pick), "--done": done === null ? "0%" : at(done) } as CSSProperties}>
+      <span className={styles.own}>{stops[pick].label}</span>
+      <span className={styles.track}>
+        {stops.map((s, i) => <span key={s.id} className={styles.dot} style={{ "--at": at(i) } as CSSProperties} data-pickup={s.pickup || undefined} data-passed={s.passed || undefined} />)}
+        {done !== null && <span className={styles.bus}><Icon name="bus" size={16} /></span>}
+      </span>
+      <span className={styles.names}>{stops.map((s, i) => <span key={s.id} style={{ "--at": at(i) } as CSSProperties} data-end={i === 0 || i === n - 1 || undefined}><span>{s.pickup && i !== 0 && i !== n - 1 ? "" : s.label}</span></span>)}</span>
+    </div>
     <figcaption className={styles.note}>{ahead === null ? `Your stop is stop ${pick + 1} of ${n}.` : ahead < 0 ? "The bus has passed your stop."
       : ahead === 0 ? "Your stop is the next one." : `${ahead} ${ahead === 1 ? "stop" : "stops"} before yours · stop ${pick + 1} of ${n}.`}</figcaption>
   </figure>;
@@ -58,31 +62,22 @@ export function MyBusHero({ view: v }: { view: MyBusView }) {
   const eta = v.eta;
   return <section className={styles.hero} data-tone={v.tone} aria-label="Your bus at a glance">
     <div className={styles.head}>
-      <div className={styles.where}>
-        <p className={styles.eyebrow}>Next pickup{v.simulated ? " · simulated trip" : ""}</p>
-        <h2 className={styles.stop}>{v.stop}</h2>
-        <p className={styles.route}>{v.route} · {v.direction === "inbound" ? "To campus" : "From campus"}{v.vehicle ? ` · ${v.vehicle}` : ""}</p>
-      </div>
-      <div className={styles.when}>
-        {eta && "low" in eta ? <p className={styles.eta}><strong>{eta.low}{eta.high !== null && eta.high > eta.low && <>–{eta.high}</>}</strong> min</p>
-          : eta ? <p className={styles.etaWord}>{eta.word}</p>
-          : v.window ? <p className={styles.eta}><strong>{ist(v.window.from)}</strong></p> : null}
-        {v.window && <p className={styles.window}>{v.window.kind === "estimate"
-          ? <>Pickup window <time dateTime={v.window.from}>{ist(v.window.from)}</time>{v.window.to && v.window.to !== v.window.from && <>–<time dateTime={v.window.to}>{ist(v.window.to)}</time></>}</>
-          : v.freshness.tone === "plan" ? v.day : <>{v.day ? `${v.day}, ` : ""}planned time, not live</>}</p>}
-        <p className={styles.fresh} data-tone={v.freshness.tone}><span aria-hidden="true" />{v.freshness.text}
-          {v.freshness.at && <> · <time dateTime={v.freshness.at}>{ist(v.freshness.at)}</time></>}</p>
-      </div>
+      <h2 className={styles.eyebrow}>{v.step ? tripSteps[v.step] : "Next pickup"}{v.simulated ? " · simulated trip" : ""}</h2>
+      {/* The time is what a person came for, so it is the largest thing on the page. */}
+      {eta && "low" in eta ? <p className={styles.eta}><strong>{eta.low}{eta.high !== null && eta.high > eta.low && <>–{eta.high}</>}</strong> min</p>
+        : eta ? <p className={styles.etaWord}>{eta.word}</p>
+        : v.window ? <p className={styles.eta}><strong>{ist(v.window.from)}</strong></p> : null}
+      <p className={styles.stop}>{v.day && <>{v.day}, </>}{v.stop}</p>
+      {v.window?.kind === "estimate" && <p className={styles.window}>Pickup window <time dateTime={v.window.from}>{ist(v.window.from)}</time>{v.window.to && v.window.to !== v.window.from && <>–<time dateTime={v.window.to}>{ist(v.window.to)}</time></>}</p>}
+      <p className={styles.route}>{v.route} · {v.direction === "inbound" ? "To campus" : "From campus"}{v.vehicle ? ` · ${v.vehicle}` : ""}</p>
+      <p className={styles.fresh} data-tone={v.freshness.tone}><span aria-hidden="true" />{v.freshness.text}
+        {v.freshness.at && <> · <time dateTime={v.freshness.at}>{ist(v.freshness.at)}</time></>}</p>
     </div>
     {v.alert && <aside className={styles.alert} aria-label="Disruption on your route">
       <span aria-hidden="true">!</span>
       <div><strong>{v.alert.title}</strong>{v.alert.body && <p lang={v.alert.lang}>{v.alert.body}</p>}
         {v.alert.href && <a href={v.alert.href}>{v.alert.link}</a>}</div>
     </aside>}
-    {v.step !== null && <ol className={styles.rail} aria-label="Trip progress">
-      {tripSteps.map((label, i) => <li key={label} data-step={i < v.step! ? "done" : i === v.step ? "now" : "next"} aria-current={i === v.step ? "step" : undefined}>
-        <span aria-hidden="true" />{label}</li>)}
-    </ol>}
     <RouteLine stops={v.stops} busAfter={v.busAfter} />
     {v.seats === "none" ? <p className={styles.note}>No staff seat count on this trip yet.</p>
       : v.seats && <div className={styles.seats}>

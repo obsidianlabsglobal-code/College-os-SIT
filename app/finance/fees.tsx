@@ -4,47 +4,70 @@ import { financeAction } from "../actions/finance";
 import { feeImports, feeRecords, feeRupees, feeStateLabels, feeTemplate, myFeePayments, paymentStatus, resolutionLabels, resultLabels,
   type FeeRecord, type ImportLine } from "../../lib/fee-office";
 import type { Scope } from "../../lib/scope";
+import { localeDateFormat } from "../../lib/locale-format";
+import styles from "./fees.module.css";
 
 // AD-013: fee records, the principal's decision, the office's fee-system import and its exceptions, and each student's own status.
 const sampleFile = feeTemplate;
+/** A day as it is said everywhere else in the app: "Fri, 15 Jan 2027". */
+export const feeDay = () => {
+  const format = localeDateFormat({ weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  return (day: string) => format.format(new Date(`${day}T00:00:00Z`)).replace(/,(?= \d{4}$)/, "");
+};
 
-function FeeTable({ rows, label, showStudent }: { rows: FeeRecord[]; label: string; showStudent: boolean }) {
+function FeeTable({ rows, label }: { rows: FeeRecord[]; label: string }) {
+  const day = feeDay();
   return <>
-    <ul className="items only-phone" aria-label={label}>{rows.map(r => <li key={r.id}><article className="stack" aria-label={`${r.label}${showStudent ? ` · ${r.student}` : ""}`}>
+    <ul className="items only-phone" aria-label={label}>{rows.map(r => <li key={r.id}><article className="stack" aria-label={`${r.label} · ${r.student}`}>
       <div className="row spread"><strong>{r.label}</strong>
         <span className={r.state === "approved" && r.reconciled_paise < r.amount_paise ? "tag tag-attention" : "tag"}>{r.state === "approved" ? paymentStatus(r.amount_paise, r.reconciled_paise) : feeStateLabels[r.state]}</span></div>
-      {showStudent && <span className="meta">{r.student}{r.usn ? ` · USN ${r.usn}` : ""}</span>}
-      <span className="meta">Fee code {r.code} · Due {r.due_on}</span>
-      <span>Amount {feeRupees(r.amount_paise)} · Reconciled {feeRupees(r.reconciled_paise)} · Balance {feeRupees(Math.max(r.amount_paise - r.reconciled_paise, 0))}</span>
+      <span className="meta">{r.student}{r.usn ? ` · USN ${r.usn}` : ""}</span>
+      <span className="meta">Fee code {r.code} · Due {day(r.due_on)}</span>
+      <span>{feeRupees(r.amount_paise)} · {feeRupees(r.reconciled_paise)} paid · {feeRupees(Math.max(r.amount_paise - r.reconciled_paise, 0))} left</span>
     </article></li>)}</ul>
     <div className="table-scroll only-laptop"><table aria-label={label}><thead><tr>
-      {showStudent && <th scope="col">Student</th>}<th scope="col">Fee</th><th scope="col">Due</th><th scope="col">Amount</th><th scope="col">Reconciled</th><th scope="col">Balance</th><th scope="col">Status</th>
+      <th scope="col">Student</th><th scope="col">Fee</th><th scope="col">Due</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Left</th><th scope="col">Status</th>
     </tr></thead><tbody>{rows.map(r => <tr key={r.id}>
-      {showStudent && <td>{r.student}{r.usn ? <span className="meta"> · {r.usn}</span> : null}</td>}
-      <td>{r.label}<span className="meta"> · {r.code}</span></td><td>{r.due_on}</td><td>{feeRupees(r.amount_paise)}</td><td>{feeRupees(r.reconciled_paise)}</td>
+      <td>{r.student}{r.usn ? <span className="meta"> · {r.usn}</span> : null}</td>
+      <td>{r.label}<span className="meta"> · {r.code}</span></td><td>{day(r.due_on)}</td><td>{feeRupees(r.amount_paise)}</td><td>{feeRupees(r.reconciled_paise)}</td>
       <td>{feeRupees(Math.max(r.amount_paise - r.reconciled_paise, 0))}</td>
       <td>{r.state === "approved" ? paymentStatus(r.amount_paise, r.reconciled_paise) : feeStateLabels[r.state]}</td>
     </tr>)}</tbody></table></div>
   </>;
 }
 
+/** A student's money: what is left to pay first, then each fee with its day, then what was paid. Fees and payments come from the same record the office sees. */
 export async function StudentFees({ actor }: { actor: Scope }) {
   const [rows, payments] = await Promise.all([feeRecords(actor), myFeePayments(actor)]);
-  return <section className="panel stack" aria-labelledby="my-fees-title">
-    <h2 id="my-fees-title">Your fees</h2>
-    <p className="meta">Fees the principal approved for you, and the payments the office matched to them from the fee system. Only you, the finance office and the principal see this.</p>
-    {rows.length ? <FeeTable rows={rows} label="Your fees" showStudent={false} /> : <p className="empty-state">No approved fees yet.</p>}
-    <h3>Payments matched to your fees</h3>
-    {payments.length ? <ul className="items" aria-label="Your matched payments">{payments.map(p => <li key={`${p.transaction_ref}:${p.fee}`}>
-      <span>{feeRupees(p.amount_paise)} for {p.fee}</span> <span className="meta">· paid {p.paid_on} · reference {p.transaction_ref}</span></li>)}</ul>
-      : <p className="empty-state">No payments matched yet. If you paid recently, the office matches it after the next fee-system file.</p>}
+  const left = (r: FeeRecord) => Math.max(r.amount_paise - r.reconciled_paise, 0), sum = (of: (r: FeeRecord) => number) => rows.reduce((n, r) => n + of(r), 0);
+  const total = sum(r => r.amount_paise), open = sum(left), next = rows.filter(left).sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+  const day = feeDay();
+  if (!rows.length) return <section aria-label="Your fees"><p className="empty-state">No fees for you yet. They show here once the college sets them.</p></section>;
+  return <section className={styles.mine} aria-label="Your fees">
+    <div className={styles.left}>
+      <h2>{open ? "Left to pay" : "All paid"}</h2>
+      <p className={styles.sum}>{feeRupees(open || total)}</p>
+      {open > 0 && <p className={styles.by}>{left(next) < open && `${feeRupees(left(next))} of it `}by {day(next.due_on)}</p>}
+      <span className={styles.paid} role="img" aria-label={`${feeRupees(total - open)} paid of ${feeRupees(total)}`}><span style={{ inlineSize: `${Math.floor(100 * (total - open) / total)}%` }} /></span>
+      <p className={styles.of}>{feeRupees(total - open)} paid of {feeRupees(total)}</p>
+    </div>
+    <ul className={styles.fees}>{rows.map(r => <li key={r.id}>
+      <span className={styles.what}><strong>{r.label}</strong><span>{left(r) ? `Pay by ${day(r.due_on)}` : `Was due ${day(r.due_on)}`} · {r.code}</span></span>
+      <span className={styles.much}><strong>{feeRupees(left(r) || r.amount_paise)}</strong><span className="tag" data-tone={left(r) ? "attention" : "success"}>{paymentStatus(r.amount_paise, r.reconciled_paise)}</span></span>
+    </li>)}</ul>
+    <h2 className={styles.head}>What you paid</h2>
+    {payments.length ? <ul className={styles.fees} aria-label="What you paid">{payments.map(p => <li key={`${p.transaction_ref}:${p.fee}`}>
+      <span className={styles.what}><strong>{p.fee}</strong><span>{day(p.paid_on)} · reference {p.transaction_ref}</span></span>
+      <span className={styles.much}><strong>{feeRupees(p.amount_paise)}</strong></span></li>)}</ul>
+      : <p className="empty-state">Nothing here yet. Paid a few days ago? The office adds payments when it gets the next file from the fee system.</p>}
+    <p className="meta">You pay in the college&apos;s own fee system, not here. Only you, the office and the principal can see this page.</p>
   </section>;
 }
 
 export async function PrincipalFees({ actor }: { actor: Scope }) {
   const rows = await feeRecords(actor);
   await recordOpened(actor, "fees", rows.map(r => r.student_id));
-  const pending = rows.filter(r => r.state === "proposed");
+  const pending = rows.filter(r => r.state === "proposed"), day = feeDay();
   const approved = rows.filter(r => r.state === "approved");
   const total = (list: FeeRecord[], key: "amount_paise" | "reconciled_paise") => list.reduce((sum, r) => sum + r[key], 0);
   return <section className="panel stack" aria-labelledby="fee-decisions-title">
@@ -52,7 +75,7 @@ export async function PrincipalFees({ actor }: { actor: Scope }) {
     <p className="meta">The office recorded these fees. Only approved fees are matched to payments and shown to students.</p>
     {pending.length ? <ul className="items">{pending.map(r => <li key={r.id} id={`item-${r.id}`}><article className="stack" aria-label={`${r.label} · ${r.student}`}>
       <div className="row spread"><h3>{r.label} · {r.student}</h3><span className="tag tag-attention">{feeStateLabels[r.state]}</span></div>
-      <p className="meta">{r.usn ? `USN ${r.usn} · ` : ""}Fee code {r.code} · {feeRupees(r.amount_paise)} · Due {r.due_on}</p>
+      <p className="meta">{r.usn ? `USN ${r.usn} · ` : ""}Fee code {r.code} · {feeRupees(r.amount_paise)} · Due {day(r.due_on)}</p>
       <ActionForm action={financeAction} context={actor} operation="fee-decide" label="Record decision">
         <input type="hidden" name="record" value={r.id} />
         <label>Decision<select name="decision" defaultValue="approve"><option value="approve">Approve</option><option value="decline">Decline</option></select></label>
@@ -61,7 +84,7 @@ export async function PrincipalFees({ actor }: { actor: Scope }) {
     </article></li>)}</ul> : <p className="empty-state">No fees are waiting for you.</p>}
     <dl className="row">
       <div><dt>Approved fees</dt><dd>{feeRupees(total(approved, "amount_paise"))}</dd></div>
-      <div><dt>Reconciled</dt><dd>{feeRupees(total(approved, "reconciled_paise"))}</dd></div>
+      <div><dt>Paid so far</dt><dd>{feeRupees(total(approved, "reconciled_paise"))}</dd></div>
     </dl>
   </section>;
 }
@@ -85,6 +108,7 @@ function ResolveLine({ actor, importId, line, records }: { actor: Scope; importI
 export async function OfficeFees({ actor }: { actor: Scope }) {
   const [records, batches] = await Promise.all([feeRecords(actor), feeImports(actor)]);
   await recordOpened(actor, "fees", records.map(r => r.student_id));
+  const day = feeDay();
   return <section className="panel stack" aria-labelledby="office-fees-title">
     <h2 id="office-fees-title">Fee reconciliation</h2>
     <p className="meta">Record each student&apos;s fee for the principal to approve, then import the fee system&apos;s transaction file. NEXUS matches each line to a student and an approved fee; anything else waits here for you to apply or exclude with a reason. No money moves in NEXUS.</p>
@@ -105,7 +129,7 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
       </ActionForm>
     </details>
     <h3>Fees</h3>
-    {records.length ? <FeeTable rows={records} label="Fees recorded by the office" showStudent /> : <p className="empty-state">No fees recorded yet.</p>}
+    {records.length ? <FeeTable rows={records} label="Fees recorded by the office" /> : <p className="empty-state">No fees recorded yet.</p>}
     <h3>Imports</h3>
     {batches.length ? <ul className="items">{batches.map(b => {
       const open = b.lines.filter(l => l.result !== "matched" && !l.resolution);
@@ -115,7 +139,7 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
         <ul className="items" aria-label={`Lines in ${b.file_name}`}>{b.lines.map(l => <li key={l.line}><div className="stack">
           <div className="row spread"><span>Line {l.line} · {l.transaction_ref} · {feeRupees(l.amount_paise)}</span>
             <span className={l.result === "matched" || l.resolution ? "tag" : "tag tag-attention"}>{l.resolution ? resolutionLabels[l.resolution] : resultLabels[l.result]}</span></div>
-          <span className="meta">USN {l.usn}{l.student ? ` (${l.student})` : ""} · fee code {l.fee_code}{l.record ? ` (${l.record})` : ""} · paid {l.paid_on}</span>
+          <span className="meta">USN {l.usn}{l.student ? ` (${l.student})` : ""} · fee code {l.fee_code}{l.record ? ` (${l.record})` : ""} · paid {day(l.paid_on)}</span>
           {l.resolution && <span className="meta">{resultLabels[l.result]}. {l.resolution === "applied" ? `Applied to ${l.applied_to}` : "Excluded"} by {l.resolved_by}: {l.resolution_reason}</span>}
           {l.result !== "matched" && !l.resolution && <details><summary>Resolve line {l.line}</summary><ResolveLine actor={actor} importId={b.id} line={l} records={records} /></details>}
         </div></li>)}</ul>

@@ -1,0 +1,18 @@
+/* Notices read like a page of a paper: the day in the margin, the headline, then the words at an easy width. No boxes; a line between two notices. */
+.list { display: grid; min-width: 0; }
+.notice { display: grid; gap: .5rem .875rem; min-width: 0; padding-block: 1.5rem; border-block-start: 1px solid var(--border); overflow-wrap: anywhere; }
+.notice:first-child { padding-block-start: 0; border-block-start: 0; }
+.notice p { margin: 0; }
+.notice h2 { margin: 0; font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: var(--track-display); }
+.notice :global(.prose-text) { max-inline-size: 66ch; font-size: var(--text-md); line-height: 1.6; }
+.date { display: flex; align-items: baseline; gap: .375rem; color: var(--area-text); font: 620 var(--text-base)/1.2 var(--font-body); }
+.date strong { font: 700 var(--text-xl)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.text { display: grid; gap: .625rem; min-width: 0; }
+.text > div:first-child { display: grid; justify-items: start; gap: .375rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .375rem; }
+.tags:empty { display: none; }
+@media (min-width: 40rem) {
+  .notice { grid-template-columns: 4rem minmax(0, 1fr); padding-block: 1.75rem; }
+  .date { display: grid; align-content: start; gap: .25rem; }
+  .date strong { font-size: var(--text-title); }
+}

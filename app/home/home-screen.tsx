@@ -49,7 +49,7 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
       <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}.</> : "Welcome back."}</h1>
       <p>{date}</p>
     </header>
-    <div className={styles.top} data-wide={day || numbers ? "" : undefined}>
+    <div className={styles.top} data-wide={day || numbers ? "" : undefined} data-figures={!day && numbers ? "" : undefined}>
       <section className={`nx-slab ${styles.main}`} aria-labelledby="home-main" data-hue={main.subject ? subjectHue(main.subject) : undefined}>
         <div className={styles.say}>
           <p className={styles.eyebrow}>{main.live && <span className="nx-live" aria-hidden="true" />}{main.eyebrow}</p>

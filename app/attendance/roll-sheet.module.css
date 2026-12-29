@@ -128,7 +128,8 @@ dialog .checkActions { position: sticky; bottom: 0; margin-inline: -1.25rem; pad
   .sheet { --bar-gap: 1rem; }
   .roll { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .5rem; }
   .entry { width: min(100%, 34rem); }
-  .bar { width: min(100%, 34rem); box-sizing: border-box; align-self: flex-end; }
+  /* As wide as the roll, so no tile is seen half behind it or beside it. */
+  .bar { padding-inline: 1rem .5rem; }
   dialog.check { inset: 0; margin: auto; height: fit-content; max-height: 86dvh; border-bottom: 1px solid var(--border-strong); border-radius: 26px; }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,40 +1,16 @@
 .page { display: grid; gap: var(--space-4); padding-block: 0 var(--space-5); min-width: 0; }
 .page.page > :global(.hero) { padding-bottom: .5rem; }
 .planner { display: grid; gap: var(--space-4); align-items: start; }
-.timeline { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
-.session { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr); gap: var(--space-3);
-  padding: var(--space-3); border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--canvas); overflow-wrap: anywhere; }
-.session a { font-weight: 700; display: inline-flex; min-height: 44px; align-items: center; }
-.session time { font-variant-numeric: tabular-nums; padding-block: .45rem; }
 .forecast { margin-top: var(--space-3); }
 .forecast summary { cursor: pointer; padding-block: var(--space-2); font-weight: 650; }
 .forecast input { max-width: 12rem; }
 .plan { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .plan dt { font-size: var(--text-sm); color: var(--muted); }
 .plan dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
-.rate { font-size: var(--text-xl); font-weight: 720; color: var(--accent-text); }
 @media (min-width: 74rem) { .planner { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
-@media (max-width: 25rem) { .session { grid-template-columns: minmax(0, 1fr); gap: 0; } }
-@media (prefers-reduced-motion: no-preference) {
-  .session { transition: border-color var(--motion-fast) var(--motion-easing); }
-  .session:focus-within { border-color: var(--focus); }
-}
 
 .page nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .page summary { cursor: pointer; min-height: 44px; align-content: center; }
-.week { display: grid; grid-template-columns: repeat(auto-fit,minmax(5.75rem,1fr)); gap: var(--space-1); margin-block: var(--space-4); }
-.page .week a { display: grid; gap: var(--space-1); align-content: center; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas); text-decoration: none; }
-.week a[aria-current], .week a:hover { background: var(--sage); }
-.week span { font-size: var(--text-xs); color: var(--muted); }
-.week time { font-size: var(--text-sm); font-weight: 650; }
-.weekCalendar > summary { color: var(--accent-text); font-weight: 650; }
-.week { list-style: none; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
-.week > li { min-width: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); }
-.week a { font-size: var(--text-sm); }
-.week li > span { display: block; padding: var(--space-1); }
-.week ul { margin-top: var(--space-2); }
-.week ul li { padding: var(--space-1); border-inline-start: 2px solid var(--accent); }
-.page .week ul a { border: 0; color: var(--accent-text); background: var(--tint); }
 
 /* Board 03: segmented view, period stepper, date strip and a time rail with explicit states. */
 .scheduleHead { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
@@ -55,34 +31,11 @@
 .page .strip a[aria-current] span { color: inherit; opacity: .85; }
 .page .strip a[aria-current] i:not([data-count="0"]) { background: var(--on-accent); }
 .days { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
-.dayLabel { font-size: var(--text-sm); color: var(--muted); margin: 0; }
-.session { grid-template-columns: 4.5rem minmax(0,1fr) auto; align-items: center; background: var(--surface); border-inline-start: 4px solid var(--accent); }
-.session time { display: grid; padding: 0; }
-.session time strong { font-size: var(--text-base); white-space: nowrap; }
-.session time span { white-space: nowrap; }
 .attendanceRow { display: flex; gap: var(--space-4); align-items: center; }
 .attendanceRow h3 { margin: 0 0 .2rem; }
-.session time span { font-size: var(--text-xs); color: var(--muted); }
-.session[data-state="cancelled"] { border-inline-start-color: var(--danger); background: var(--canvas); }
-.session[data-state="cancelled"] a { text-decoration: line-through; color: var(--muted); }
-.session[data-state="conducted"] { border-inline-start-color: var(--success); }
-.session[data-state="draft"] { border-inline-start-style: dashed; }
-.session[data-live] { background: var(--lilac); }
-.state { justify-self: end; border-radius: 999px; padding: .2rem .65rem; font-size: var(--text-xs); font-weight: 650; background: var(--sky); color: var(--ink); white-space: nowrap; }
-.state[data-state="cancelled"] { background: var(--rose); color: var(--danger); }
-.state[data-state="conducted"] { background: var(--sage); color: var(--success); }
-.state[data-state="draft"] { background: var(--peach); color: var(--warning); }
-.session[data-live] .state { background: var(--accent); color: var(--on-accent); }
-@media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: var(--text-sm); } .state { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
-.periodControls { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin-block:var(--space-3); }
-.periodControls a,.shortcut { display:inline-flex; align-items:center; justify-content:center; min-height:44px;
-  padding:.4rem .75rem; background:var(--surface); color: var(--accent-text); border:1px solid var(--control-border);
-  border-radius:var(--radius-control); font-weight:650; text-decoration:none; font-size:var(--text-sm); }
-.periodControls a:hover,.shortcut:hover { background:var(--sage); }
-.periodLabel { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-bottom:var(--space-2); font-variant-numeric:tabular-nums; }
 .schedule,.attendance { min-width:0; border-radius:var(--radius-panel); }
-.week > li { background:var(--surface-elevated); }
-.week a[aria-current="date"] { color: var(--accent-text); border-color:var(--accent); font-weight:700; }
+/* A day stands on the paper itself: its colours are the classes. */
+.page .schedule[data-line] { padding: 0; border: 0; background: none; box-shadow: none; }
 .attendance meter { display:block; inline-size:min(100%,18rem); margin-block:.25rem; }
 .attendance h2 { scroll-margin-block-start:var(--space-5); }
 .attendance { scroll-margin-block:1rem 6rem; }
@@ -92,13 +45,6 @@
 }
 
 /* Living Geometry, full pass: timetable blocks by state with soft tints, times always visible, list on phones. Styling only. */
-.session { min-height: 3.25rem; border-radius: var(--radius-control); border-inline-start-width: 3px; background: color-mix(in srgb, var(--chart-1) 6%, var(--surface)); }
-.session time strong { font-weight: 650; color: var(--ink); }
-.session[data-state="conducted"] { background: color-mix(in srgb, var(--chart-success) 7%, var(--surface)); }
-.session[data-state="draft"] { background: color-mix(in srgb, var(--chart-warning) 8%, var(--surface)); }
-.session[data-state="cancelled"] { background: var(--canvas); }
-.session[data-live] { background: var(--lilac); border-color: color-mix(in srgb, var(--accent-text) 30%, var(--border)); }
-.state { border-radius: var(--radius-pill); font-weight: 600; }
 .page .segmented a[aria-current] { box-shadow: none; }
 .page .strip a { border-radius: var(--radius-control); background: var(--surface); border-color: var(--border); }
 .page .strip a[aria-current] { border-color: var(--accent); }
@@ -106,9 +52,6 @@
 .strip i:not([data-count="0"]) { width: .875rem; height: .25rem; border-radius: 2px; background: var(--chart-2); }
 .strip i[data-count="1"] { width: .375rem; }
 .strip i[data-count="2"] { width: .625rem; }
-.week > li { border-radius: var(--radius-control); }
-.week ul li { border-inline-start: 3px solid var(--chart-1); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--chart-1) 8%, var(--surface)); }
-.page .week ul a { background: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .page .segmented a, .page .strip a { transition: background-color var(--motion-swap) var(--motion-easing), color var(--motion-swap) var(--motion-easing), border-color var(--motion-swap) var(--motion-easing); }
   .days { animation: day-swap var(--motion-swap) var(--motion-easing) both; }
@@ -121,12 +64,6 @@
 .next a { width: fit-content; color: var(--slab-text); font: 700 var(--text-title)/1.05 var(--font-display); letter-spacing: var(--track-display); text-decoration: none; }
 .next a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .next :global(.meta) { margin: 0; color: var(--slab-muted); font: 500 var(--text-sm)/1.4 var(--font-body); }
-.session { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-.session time strong { font: 600 var(--text-base)/1.2 var(--font-body); }
-.session[data-state="conducted"], .session[data-state="cancelled"] { border-inline-start-color: var(--border); }
-.session[data-state="draft"] { border-style: dashed; }
-.session[data-live] { background: var(--mint-tint); border-color: var(--mint-strong); }
-.state { font: 600 var(--text-xs)/1.4 var(--font-body); background: var(--sunken); }
 .page .segmented a[aria-current], .page .strip a[aria-current] { box-shadow: none; }
 .page .strip a[aria-current] { border-color: transparent; background: var(--area-solid); color: var(--volt-ink); }
 .page .strip a[aria-current] i:not([data-count="0"]) { background: var(--volt-ink); }
@@ -144,7 +81,4 @@
 .whatIfBar span { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 6px; background: var(--mint-strong); transition: width .25s ease; }
 .whatIfBar span[data-low] { background: var(--apricot-strong); }
 .whatIfBar i { position: absolute; inset-block: -3px; inline-size: 2px; background: var(--ink); }
-/* Bible p7 collision markers on the person's own week. */
-.clash { display: inline-flex; align-items: center; gap: .375rem; margin: .25rem 0 0; color: var(--danger); font-size: var(--text-sm); font-weight: 600; }
-.clash::before { content: "!"; display: inline-grid; place-items: center; inline-size: 1.125rem; block-size: 1.125rem; border-radius: 50%; background: var(--danger-solid); color: var(--on-status); font: 700 var(--text-xs)/1 var(--font-body); }
 @media (prefers-reduced-motion: no-preference) { .page .segmented a[aria-current] { animation: segIn 280ms ease-out both; } @keyframes segIn { from { opacity: .4; transform: scaleX(.75); } } }

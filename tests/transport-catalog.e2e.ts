@@ -61,9 +61,9 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await page.screenshot({path:testInfo.outputPath("transport-first-run-picker-390.png"),fullPage:true});
     await card().locator("select[name=stop]").selectOption({label:"Fern Square"});
     await card().getByRole("button",{name:"Save next trip choice"}).click();
-    await expect(page.getByRole("region",{name:"Next trip preference"})).toContainText("Fern Square");
+    await expect(page.getByRole("region",{name:"Your bus at a glance"})).toContainText("Fern Square");
     await page.reload();
-    await expect(page.getByRole("region",{name:"Next trip preference"})).toContainText("Fern Square");
+    await expect(page.getByRole("region",{name:"Your bus at a glance"})).toContainText("Fern Square");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:testInfo.outputPath("transport-choice-390.png"),fullPage:true});
     await page.setViewportSize({width:1366,height:768});

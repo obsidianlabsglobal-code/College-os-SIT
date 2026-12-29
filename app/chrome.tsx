@@ -17,6 +17,7 @@ import { menuPages, workspaceMenu, type MenuItem, type PagePath } from "../lib/w
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
 import { roleLabels } from "../lib/role-labels";
+import { shortCollegeName } from "../lib/college-name";
 import { reportPart } from "../lib/part-failure";
 import { shellFacts } from "../lib/shell";
 import { pendingStudentCount } from "../lib/student-admission";
@@ -72,6 +73,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const colleges = new Set(options.map(option => option.id)).size;
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
+  const phoneName = collegeName && shortCollegeName(collegeName);
   const pageName = title ?? menuPages[section].label;
   // What people look for behind their own picture. Settings holds the date and number choices; the words on screen are in English. Only a
   // student has a profile page of their own.
@@ -97,7 +99,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
           <span className="nx-college" title={selected.name}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
-            <span className="nx-college-name">{collegeName}</span> <span className="institution-role">· {roleLabels[selected.role]}</span>
+            <span className="nx-college-name">{collegeName}</span>{phoneName !== collegeName && <span className="nx-college-short" aria-hidden="true">{phoneName}</span>} <span className="institution-role">· {roleLabels[selected.role]}</span>
           </span>
           <span className="workspace-crumb" title={pageName}><span>{pageName}</span></span></span>}
         {current && <AskAnywhere institution={current.institution} role={current.role} account={current.account} />}

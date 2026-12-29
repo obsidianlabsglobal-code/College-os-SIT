@@ -14,6 +14,7 @@ import { FilledNote } from "../search/filled-note";
 import { connected } from "../actions/connected";
 import { localeDateFormat } from "../../lib/locale-format";
 import { documentAccept, documentHint } from "../../lib/files";
+import styles from "./notices.module.css";
 
 const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -46,6 +47,9 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
   const collegeWide = current.role === "admin" || current.role === "principal";
   const canDraft = collegeWide || targets.length + sections.length > 0;
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const dayOf = localeDateFormat({ day: "numeric", timeZone: timezone }), monthOf = localeDateFormat({ month: "short", timeZone: timezone });
+  const untilDay = localeDateFormat({ weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const posted = (at: Date | null) => at ? <><strong>{dayOf.format(at)}</strong> {monthOf.format(at)}</> : "Draft";
   return <>
     <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
       context={canDraft ? "Post to the people you are responsible for. They can read a notice here as soon as you post it. "
@@ -61,15 +65,17 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
           {value === "all" ? "All notices" : value === "draft" ? "Drafts" : "Published"}</Link>)}
       </nav>}
     <div className={canDraft ? "grid" : "stack"}>
-      <section className="panel stack" aria-label="Notice list">
+      <section className={styles.list} aria-label="Notice list">
         {!records.length && <p className="empty-state">{filter === "draft" ? "You have no drafts." : canDraft
           ? "No notices yet. Your first notice appears here once you publish it."
           : "No notices yet. When your teachers, department or the principal post one, it appears here at once." + (quick ? "" : " The alert about it can come up to a day later.")}</p>}
-        {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
-          <div><h2>{record.title}</h2>
-            {record.withdrawn_at && <span className="tag tag-attention">Withdrawn</span>}{record.unread && <span className="tag tag-attention">New</span>}
-            {record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}
-            <p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at ? when.format(record.published_at) : record.withdrawn_at ? `${record.first_posted_at ? `Posted ${when.format(record.first_posted_at)} · ` : ""}withdrawn ${when.format(record.withdrawn_at)}` : "Draft"}</p></div>
+        {records.map(record => <article className={styles.notice} id={`notice-${record.id}`} key={record.id}>
+          {/* The day stands in the margin; the line under the headline says it in full, with the time. */}
+          <p className={styles.date} aria-hidden="true">{posted(record.published_at ?? record.first_posted_at)}</p>
+          <div className={styles.text}><div><h2>{record.title}</h2>
+            <span className={styles.tags}>{record.withdrawn_at && <span className="tag tag-attention">Withdrawn</span>}{record.unread && <span className="tag tag-attention">New</span>}
+            {record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}</span>
+            <p className="meta">{record.expires_on ? `Until ${untilDay.format(new Date(`${record.expires_on}T00:00:00Z`))} · ` : ""}{record.author} · {record.audience} · {record.published_at ? when.format(record.published_at) : record.withdrawn_at ? `${record.first_posted_at ? `Posted ${when.format(record.first_posted_at)} · ` : ""}withdrawn ${when.format(record.withdrawn_at)}` : "Draft"}</p></div>
           {record.withdrawn_at && <p>{record.mine ? "You withdrew this notice. Only you can still see its words." : `${record.author} withdrew this notice. Please do not follow it.`}</p>}
           {record.body && <p className="prose-text">{record.body}</p>}
           {record.files.length > 0 && <ul className="stack" aria-label="Attached files">{record.files.map(file => <li key={file.id}>
@@ -85,7 +91,7 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
           {!record.published_at && !record.withdrawn_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
             <input type="hidden" name="id" value={record.id} />
           </ActionForm>}
-        </article>)}
+        </div></article>)}
         {older && <p><Link className="button secondary" scroll={false} href={`/notices?${query}&filter=${filter}&show=${show + NOTICES_SHOWN}`}>Show older notices</Link></p>}
       </section>
       {canDraft && <section className="panel">

@@ -42,7 +42,8 @@ import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
 import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { ConflictGrid, DayCalendar } from "../experience/teaching-charts";
-import { GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede } from "../experience/list-kit";
+import { FreeTime, GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede } from "../experience/list-kit";
+import { dayGaps, mondayOf } from "../../lib/day-gaps";
 
 // Timetable blocks by type (design PDF): the subject's name says whether it is a lab, mentoring, the library hour or an exam.
 type SessionKind = "class" | "lab" | "mentoring" | "library" | "exam";
@@ -111,6 +112,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   const switchDay = days===7 && detail && !selectedOn(day) ? date.format(detail.row.start) : day;
   const switchView = `${base}&day=${switchDay}&view=${days===1?"week":"day"}` +
     (detail ? `&session=${detail.row.id}` : "");
+  // The next class has a card of its own only while the days on the screen do not hold it; there it stands in the line of the day.
+  const nextElsewhere = upcoming && !sessions.some(item => item.id === upcoming.id) ? upcoming : null;
   const upcomingLink = upcoming ? `${base}&day=${date.format(upcoming.start)}&view=day&session=${upcoming.id}#class-details` : "";
   const periodLabel = new Intl.DateTimeFormat(viewerLocale(), {weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   // Named drafts are a test-only mode. No institutional group authorization is inferred.
@@ -153,7 +156,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   const attendanceWord = {"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"} as const;
   const sessionRow = ({ item, replaces }: { item: (typeof sessions)[number]; replaces: boolean }, items: readonly (typeof sessions)[number][]) => {
     const live = isLive(item), kind = sessionKind(item.course), clash = clashFor(item, items);
-    const status = [live ? "Now" : item.state === "published" ? "" : stateLabel[item.state], item.attendance ? attendanceWord[item.attendance] : ""].filter(Boolean).join(" · ");
+    const status = [live ? "Now" : item.state === "published" ? days === 1 && item.id === upcoming?.id ? "Next" : "" : stateLabel[item.state], item.attendance ? attendanceWord[item.attendance] : ""].filter(Boolean).join(" · ");
     return <ListRow key={item.id} href={sessionLink(item.id)} title={item.course} tone={subjectHue(item.course)} cancelled={item.state === "cancelled"}
       emphasis={live ? "live" : clash ? "clash" : undefined} meta={status || undefined} metaTone={live ? "live" : undefined}
       subtitle={[kind !== "class" && kindLabel[kind], item.section, item.room, whoOf(item)].filter(Boolean).join(" · ")}
@@ -161,6 +164,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         {item.change_reason && <RowNote>Change: {item.change_reason}</RowNote>}
         {replaces && <RowNote>Replaces a cancelled class</RowNote>}</>} />;
   };
+  const grid = days === 7 && calendarEntries.length > 0;
+  const gaps = days === 1 && (current.role === "student" || current.role === "faculty") ? dayGaps(slotsOf(sessions).map(([, slot]) => slot[0].item), now) : [];
   const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
   return <div className={styles.page}>
     <PageHeader title="Timetable" actions={<>
@@ -169,14 +174,14 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
       {editor && <Link className="button secondary" href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
     </>} />
     {(current.role==="student" || current.role==="faculty") && <SemesterNote current={current} />}
-    {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
-      <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
-      <Link href={upcomingLink}>{upcoming.course}</Link>
-      <p className="meta">{label(date.format(upcoming.start))} · {time.format(upcoming.start)} · {upcoming.room}</p>
+    {nextElsewhere && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
+      <h2 id="next-class">{nextElsewhere.start<=now ? "Class in progress" : "Next class"}</h2>
+      <Link href={upcomingLink}>{nextElsewhere.course}</Link>
+      <p className="meta">{label(date.format(nextElsewhere.start))} · {time.format(nextElsewhere.start)} · {nextElsewhere.room}</p>
     </section>}
 
     <div className={styles.planner} data-student={current.role==="student" ? "true" : undefined}>
-      <section className={`panel ${styles.schedule}`} aria-labelledby="class-schedule">
+      <section className={`panel ${styles.schedule}`} data-line={days === 1 || undefined} aria-labelledby="class-schedule">
         <div className={styles.scheduleHead}>
           <h2 id="class-schedule">Class schedule</h2>
           <nav className={styles.segmented} aria-label="Timetable view">
@@ -190,26 +195,27 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
           <Link href={`${base}&day=${offset(days)}&view=${days===1?"day":"week"}`} aria-label={`Next ${days===1?"day":"week"}`}><span aria-hidden="true">›</span></Link>
           {day !== today && <Link className={styles.today} href={`${base}&day=${today}&view=day`}>Today</Link>}
         </nav>
-        {days === 7 && <ol className={styles.strip} aria-label="Week calendar by day">
+        <ol className={styles.strip} aria-label={days === 7 ? "Week calendar by day" : "Days of this week"}>
           {Array.from({length:7}, (_, index) => {
-            const localDay = offset(index);
+            const localDay = days === 7 ? offset(index) : new Date(Date.parse(mondayOf(day)) + index*86400000).toISOString().slice(0,10);
             const count = sessions.filter(session => date.format(session.start) === localDay && session.state !== "cancelled").length;
             const parts = new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",timeZone:"UTC"}).formatToParts(new Date(localDay));
             return <li key={localDay}>
-              <Link href={`${base}&day=${localDay}&view=day` + (detail && selectedOn(localDay) ? `&session=${detail.row.id}` : "")} aria-current={localDay===today ? "date" : undefined}
-                aria-label={`${label(localDay)}: ${count ? `${count} class${count===1?"":"es"}` : "no classes"}`}>
+              <Link href={`${base}&day=${localDay}&view=day` + (detail && selectedOn(localDay) ? `&session=${detail.row.id}` : "")} aria-current={localDay===(days===7 ? today : day) ? "date" : undefined}
+                aria-label={days===7 ? `${label(localDay)}: ${count ? `${count} class${count===1?"":"es"}` : "no classes"}` : `${label(localDay)}${localDay===today ? ", today" : ""}`}>
                 <span>{parts.find(part=>part.type==="weekday")?.value}</span><strong>{parts.find(part=>part.type==="day")?.value}</strong>
-                <i data-count={Math.min(count,3)} aria-hidden="true" />
+                <i data-count={days===7 ? Math.min(count,3) : Number(localDay===today)} aria-hidden="true" />
               </Link>
             </li>;
           })}
-        </ol>}
-        {calendarEntries.length > 0 && <DayCalendar days={Array.from({ length: days }, (_, i) => offset(i))} entries={calendarEntries} timezone={timezone} prefer={preferSection}
-          label={days === 7 ? "Classes laid out by day and hour" : "Classes laid out by hour"} />}
-        {sessions.length ? <div className={styles.days}>{groups.map(([localDay, items]) => <section key={localDay} aria-label={label(localDay)}>
+        </ol>
+        {/* A class is shown once: a day is a line, a week is a grid of hours where there is room for one and a list on a phone. */}
+        {grid && <div className="only-laptop"><DayCalendar days={Array.from({ length: days }, (_, i) => offset(i))} entries={calendarEntries} timezone={timezone} prefer={preferSection}
+          label="Classes laid out by day and hour" /></div>}
+        {sessions.length ? <div className={grid ? "only-phone" : undefined}><div className={styles.days}>{groups.map(([localDay, items]) => <section key={localDay} aria-label={label(localDay)}>
           {days === 7 && <GroupHeader>{label(localDay)}{localDay === today ? " · Today" : ""}</GroupHeader>}
-          <SlotList>{slotsOf(items).map(([key, slot]) => <TimeSlot key={key} start={time.format(slot[0].item.start)} end={time.format(slot[0].item.finish)}
-            dateTime={slot[0].item.start.toISOString()}>
+          <SlotList line={days === 1}>{slotsOf(items).flatMap(([key, slot], index) => [days === 1 && gaps[index] && <FreeTime key={`free ${key}`} now={gaps[index]!.now}>{gaps[index]!.text}</FreeTime>, <TimeSlot key={key} start={time.format(slot[0].item.start)} end={time.format(slot[0].item.finish)}
+            dateTime={slot[0].item.start.toISOString()} hours={days === 1 ? (slot[0].item.finish.getTime() - slot[0].item.start.getTime()) / 3600000 : undefined} over={slot.every(({ item }) => item.finish <= now)}>
             {[...Map.groupBy(slot, ({ item }) => `${item.course}|${sessionKind(item.course)}`).values()].map(row => row.length > 1
               ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} title={row[0].item.course} tone={subjectHue(row[0].item.course)}
                   subtitle={[sessionKind(row[0].item.course) !== "class" && kindLabel[sessionKind(row[0].item.course)], new Set(row.map(r => r.item.section)).size > 1 && `${new Set(row.map(r => r.item.section)).size} sections`,
@@ -222,8 +228,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
                   notes={<>{row.some(({ item }) => clashFor(item, items)) && <RowNote tone="danger">Clash: another of your classes is at this time</RowNote>}
                     {row.some(r => r.replaces) && <RowNote>{[...new Set(row.filter(r => r.replaces).map(r => r.item.section))].join(", ")} replaces a cancelled class</RowNote>}</>} />
               : sessionRow(row[0], items))}
-          </TimeSlot>)}</SlotList>
-        </section>)}</div> : <div className="empty-state stack"><p>No classes in this period.</p>
+          </TimeSlot>])}</SlotList>
+        </section>)}</div></div> : <div className="empty-state"><p>{days === 1 ? "No classes on this day." : "No classes in this period."}{upcoming && <> The next one is <Link href={upcomingLink}>{label(date.format(upcoming.start))}</Link>.</>}</p>
           {current.role==="faculty" && <p>Held a class that isn’t on the timetable? <Link href={`/attendance?institution=${current.institution}`}>Take attendance for it</Link>.</p>}</div>}
       </section>
     <section className="panel" aria-labelledby="week-heat"><h2 id="week-heat" className="sr-only">This week at a glance</h2>
@@ -235,12 +241,12 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         <ConflictGrid timezone={timezone} drafts={drafts.map(d => ({ id: d.id, start: d.starts_at, finish: d.ends_at, label: `${d.course} · ${d.section} · ${d.teacher} · ${d.room}`, clashes: clashes(d) }))} />
         <ul className="items only-phone">{drafts.map(d=><li key={d.id} className="stack">
           <strong>{d.course} · {d.section}</strong>
-          <span className="meta">{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)} · {d.teacher} · {d.room}</span>
+          <span className="meta">{label(date.format(d.starts_at))}, {time.format(d.starts_at)}–{time.format(d.ends_at)} · {d.teacher} · {d.room}</span>
           <span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span>
         </li>)}</ul>
         <div className="table-scroll only-laptop"><table aria-label="Draft classes and clashes">
           <thead><tr><th scope="col">When</th><th scope="col">Class</th><th scope="col">Teacher</th><th scope="col">Room</th><th scope="col">Check</th></tr></thead>
-          <tbody>{drafts.map(d=><tr key={d.id}><td>{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)}</td>
+          <tbody>{drafts.map(d=><tr key={d.id}><td>{label(date.format(d.starts_at))}, {time.format(d.starts_at)}–{time.format(d.ends_at)}</td>
             <td>{d.course} · {d.section}</td><td>{d.teacher}</td><td>{d.room}</td>
             <td><span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span></td></tr>)}</tbody>
         </table></div>
@@ -273,9 +279,9 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
           : "Accepting saves the attendance again with the student present. Both decisions are recorded with your reason and sent to the student."}</p>
         {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id} id={`item-${row.id}`}>
-          <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
+          <div className="row spread"><h3>{row.course} · {row.section} · {label(date.format(row.start))}, {time.format(row.start)}</h3>
             <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
-          <p className="meta">{current.role==="faculty" && `${row.student} · `}Requested {date.format(row.created_at)}</p>
+          <p className="meta">{current.role==="faculty" && `${row.student} · `}Requested {label(date.format(row.created_at))}</p>
           <p>{row.reason}</p>
           {row.decision_reason && <p className="meta">Decision: {row.decision_reason}</p>}
           {current.role==="faculty" && <ActionForm action={timetableAction} context={current} operation="correction-decide" label="Record decision">

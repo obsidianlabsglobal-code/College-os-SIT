@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Hue } from "../../lib/areas";
 import styles from "./list-kit.module.css";
 
@@ -26,14 +26,19 @@ export function GroupHeader({ children }: { children: ReactNode }) {
   return <h3 className={styles.head}>{children}</h3>;
 }
 
-/** The time slots of one group. */
-export function SlotList({ children }: { children: ReactNode }) {
-  return <ol className={styles.slots}>{children}</ol>;
+/** The time slots of one group. `line`: one day drawn as a line, each class a block in its subject's colour, as tall as it is long. */
+export function SlotList({ line, children }: { line?: boolean; children: ReactNode }) {
+  return <ol className={styles.slots} data-line={line || undefined}>{children}</ol>;
+}
+
+/** Free time between two classes on a day's line. */
+export function FreeTime({ now, children }: { now?: boolean; children: ReactNode }) {
+  return <li className={styles.free} data-now={now || undefined}><span>{children}</span></li>;
 }
 
 /** One time slot: the start time (and the end time under it) in a fixed left column, the rows on the right. */
-export function TimeSlot({ start, end, dateTime, children }: { start: ReactNode; end?: ReactNode; dateTime?: string; children: ReactNode }) {
-  return <li className={styles.slot}>
+export function TimeSlot({ start, end, dateTime, hours, over, children }: { start: ReactNode; end?: ReactNode; dateTime?: string; /** On a day's line: how long it lasts. */ hours?: number; over?: boolean; children: ReactNode }) {
+  return <li className={styles.slot} data-over={over || undefined} style={hours ? { "--long": Math.min(3, hours) } as CSSProperties : undefined}>
     <p className={styles.time}>{dateTime ? <time dateTime={dateTime}>{start}</time> : <span>{start}</span>}{end && <span className={styles.end}>{end}</span>}</p>
     <ul className={styles.rows}>{children}</ul>
   </li>;
@@ -56,7 +61,7 @@ type RowProps = {
 
 /** A row: coloured type bar, title over subtitle, trailing status. Cancelled rows are dimmed and struck through. */
 export function ListRow({ href, title, subtitle, meta, metaTone, tone = "sky", cancelled, notes, emphasis }: RowProps) {
-  return <li className={styles.row} data-tone={tone} data-cancelled={cancelled || undefined} data-emphasis={emphasis}>
+  return <li className={styles.row} data-tone={tone} data-hue={tone} data-cancelled={cancelled || undefined} data-emphasis={emphasis}>
     <div className={styles.body}>
       <p className={styles.titleLine}>{href ? <Link className={styles.title} href={href}>{title}</Link> : <span className={styles.title}>{title}</span>}</p>
       {subtitle && <p className={styles.sub}>{subtitle}</p>}
@@ -73,7 +78,7 @@ export type SlotChip = { key: string; href: string; label: string; cancelled?: b
 export function SlotRow({ id, title, subtitle, chips, meta, tone = "sky", notes }: { id: string; title: ReactNode; subtitle?: ReactNode; chips: readonly SlotChip[];
   meta?: ReactNode; tone?: ListTone; notes?: ReactNode }) {
   const all = chips.every(c => c.cancelled);
-  return <li className={styles.row} data-tone={tone} data-cancelled={all || undefined} data-slot="">
+  return <li className={styles.row} data-tone={tone} data-hue={tone} data-cancelled={all || undefined} data-slot="">
     <div className={styles.body}>
       <p className={styles.titleLine}><span className={styles.title} id={id}>{title}</span></p>
       {subtitle && <p className={styles.sub}>{subtitle}</p>}

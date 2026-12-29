@@ -1,0 +1,25 @@
+/* The next exam as a ticket: the days to go on the stub in the subject's bright colour, a torn edge, then what, when and where. All colours are pairs of
+   tests/contrast.test.ts: ink on a bright solid, text on its own tint. */
+.ticket { --cut: 10px; display: grid; min-width: 0; margin-block: 0 1rem; border-radius: 24px; background: var(--area-tint); overflow: hidden; }
+.ticket p, .ticket h2 { margin: 0; }
+.count { display: flex; align-items: baseline; gap: .75rem; padding: 1.25rem 1.25rem 1.125rem; background: var(--area-solid); color: var(--volt-ink); font: 620 var(--text-lg)/1.2 var(--font-body); }
+.count strong { font: 750 var(--text-hero)/1 var(--font-display); letter-spacing: var(--track-display); font-variant-numeric: tabular-nums; }
+.exam { position: relative; display: grid; gap: .25rem; padding: 1.5rem 1.25rem 1.25rem; min-width: 0; overflow-wrap: anywhere; }
+/* The holes along the tear, in the colour of the paper behind the ticket. */
+.exam::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: calc(-1 * var(--cut)); block-size: calc(2 * var(--cut));
+  background: radial-gradient(circle, var(--canvas) 0 4px, transparent 4.5px) 50% 50% / 18px 100% repeat-x; }
+.kind { color: var(--area-text); font: 620 var(--text-base)/1.3 var(--font-body); }
+.exam h2 { display: block; font: 700 var(--text-title)/1.1 var(--font-display); letter-spacing: var(--track-display); }
+.exam h2 a { color: var(--ink); text-decoration: none; }
+.exam h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.when { display: flex; flex-wrap: wrap; gap: 0 .75rem; padding-block-start: .75rem; font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.where { font-size: var(--text-md); }
+@media (min-width: 55rem) {
+  .ticket { grid-template-columns: 15rem minmax(0, 1fr); }
+  .count { flex-direction: column; justify-content: center; gap: .25rem; padding: 1.75rem; }
+  .count [data-word] { font-size: var(--text-title); }
+  .exam { padding: 1.75rem 2rem 1.75rem 2.25rem; }
+  .exam::before { inset-inline: calc(-1 * var(--cut)) auto; inset-block: 0; inline-size: calc(2 * var(--cut)); block-size: auto;
+    background: radial-gradient(circle, var(--canvas) 0 4px, transparent 4.5px) 50% 50% / 100% 18px repeat-y; }
+}
+@media (forced-colors: active) { .ticket { border: 2px solid CanvasText; } .count { border-block-end: 2px dashed CanvasText; } .exam::before { display: none; } }

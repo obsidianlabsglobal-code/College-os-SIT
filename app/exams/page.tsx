@@ -9,6 +9,7 @@ import { activeFaculty, examIssues, examOptions, examRegistrations, exams, regis
 import { attendanceEligibility } from "../../lib/policies";
 import { cieCourses, cieKinds } from "../../lib/cie";
 import { CieSection } from "./cie";
+import { ExamTicket } from "./ticket";
 import { SeatNote } from "./seating/seat-note";
 import { mySeats } from "../../lib/exam-seating";
 import { seeExaminations } from "../../lib/exam-room";
@@ -34,11 +35,13 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
   const seats = new Map((await mySeats(current)).map(s => [s.sitting_id, s]));
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const time = localeDateFormat({ timeStyle: "short", timeZone: timezone });
+  const now = new Date(), next = current.role === "student" ? rows.filter(e => e.state === "published" && e.finish > now).sort((a, b) => a.start.getTime() - b.start.getTime())[0] : undefined, seat = next && seats.get(next.id);
   return <Chrome user={user} current={current} section="/exams">
     <PageHeader title="Examinations" parent={{ href: `/?${query}`, label: "Today" }}
       context={current.role === "admin" ? `Set the date, the room and who looks after it, then publish. Times are in ${timezone}.`
         : current.role === "student" ? "Your exam dates, times and rooms. They show here once the college publishes them."
         : current.role === "faculty" ? "Exam dates of your subjects, and the rooms you look after." : "Exam dates, times and rooms the college has published."} />
+    {next && <ExamTicket exam={next} timezone={timezone} now={now} place={seat?.room ?? (next.room === seeExaminations ? null : next.room)} seat={seat?.ready && !seat.lost ? `row ${seat.row}, seat ${seat.seat}` : null} />}
     {["faculty", "student", "hod", "principal"].includes(current.role) && <p className="row nx-page-links">
       {current.role !== "principal" && <Link className="button secondary" href={`/marks?${query}`}>Internal marks</Link>}
       <Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "principal" ? "Condonation requests" : "Exam eligibility"}</Link>
@@ -99,7 +102,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
         {options && e.state !== "cancelled" && <details><summary>Cancel this sitting</summary>
           <ActionForm action={planningAction} context={current} operation="exam-cancel" label="Cancel sitting" secondary>
             <input type="hidden" name="exam" value={e.id} /><label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
-      </article></li>)}</ul> : <p className="empty-state">{current.role === "student" ? "No exam dates yet. They show here once the college publishes them." : "No exams yet."}</p>}
+      </article></li>)}</ul> : <p className="empty-state">{current.role === "student" ? "No exam dates yet." : "No exams yet."}</p>}
     </section>
     <CieSection current={current} courses={cie} timezone={timezone}
       sittings={rows.filter(e => e.kind === "internal" && e.state === "published").map(e => ({ id: e.id, offering_id: e.offering_id, title: `${e.title} · ${when.format(e.start)}` }))} />

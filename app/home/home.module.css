@@ -76,6 +76,16 @@
   .facts { grid-column: 1 / -1; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .facts li:last-child:nth-child(odd) { grid-column: auto; }
   .facts a { padding: .875rem 1rem; }
+  /* A day in figures (principal, office, head, transport): the card stands as tall as the screen has room for, with its figures large at the foot, and what
+     needs the person beside it instead of under it, so the first screen is full and nothing is said twice. */
+  .top[data-figures] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; }
+  .top[data-figures] .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; min-height: clamp(22rem, 100dvh - 16rem, 36rem); }
+  .top[data-figures] .main > :last-child { grid-row: 3; align-self: end; }
+  .top[data-figures] .main:only-child h2 { font-size: var(--text-hero); }
+  /* The bus stands beside the list, not between it and the card. */
+  .top:has(> .bus) .main { grid-column: 1 / -1; }
+  .top:has(> .bus) { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+  .top > .bus { order: 1; align-self: start; margin-top: 2.125rem; min-height: 68px; }
   .list li > a { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .mark { grid-row: 1; align-self: center; }
   .when { grid-column: 3; grid-row: 1; margin: 0; }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
 import { PartMissing } from "../part";
-import { Meter } from "../experience/design-charts";
+import { ProgressRing } from "../experience/progress-ring";
 import { areaOf, subjectHue } from "../../lib/areas";
 import type { PagePath } from "../../lib/workspace-menu";
 import { Provenance } from "../experience/ui-kit";
@@ -19,7 +19,7 @@ import { dayWords, visibleActions } from "../../lib/student-actions";
 import styles from "./academics.module.css";
 import { dateFormat } from "../../lib/time-format";
 
-// My academics: what needs the student, which class they can miss, what else is theirs (what has no record yet is one quiet line), then every
+// My academics: a ring for each subject with whether its class can be missed, what needs the student, what else is theirs (what has no record yet is one quiet line), then every
 // current subject with its official figures, and what the student
 // typed themselves kept apart. Each figure comes from the function behind the page it links to (lib/academic-snapshot.ts).
 const FIRST = 6;
@@ -47,22 +47,21 @@ export default async function Academics({ searchParams }: { searchParams: Promis
       context="Attendance, marks and work in every subject you take now." />
     <div className={styles.page}>
       <PartMissing what={missing} />
+      {standing.length > 0 && <section className={styles.rings} aria-labelledby="miss-title">
+        <h2 id="miss-title">Can I miss a class?</h2>
+        <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
+        <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
+          <ProgressRing value={plan.present} total={plan.counted} target={plan.minimum} hue={subjectHue(s.course)} label={`${s.course} attendance`} size={92} />
+          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a></li>)}</ul>
+      </section>}
+
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
         <h2 id="needs-you-title"><Icon name="check" />What needs you</h2>
         {actions.length ? <>
           <NeedsYou items={shown} fmt={fmt} />
           {more > 0 && <details><summary>and {more} more</summary><NeedsYou items={actions.filter(a => !shown.includes(a))} fmt={fmt} compact /></details>}
-        </> : !missing.length && <p className="empty-state">Nothing needs you right now. Changed classes, work that is due, exams and attendance to catch up on appear here.</p>}
+        </> : !missing.length && <p className="empty-state">Nothing needs you right now.</p>}
       </section>
-
-      {standing.length > 0 && <section className="panel" aria-labelledby="miss-title">
-        <h2 id="miss-title"><Icon name="check" />Can I miss a class?</h2>
-        <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
-        <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
-          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a>
-          <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} hue={subjectHue(s.course)} label={`${s.percent}% attendance`} />
-          <span className={styles.percent}>{s.percent}%</span></li>)}</ul>
-      </section>}
 
       {(known.length > 0 || none.length > 0) && <section className="panel" aria-labelledby="facts-title">
         <h2 id="facts-title"><Icon name="service" />Also yours</h2>

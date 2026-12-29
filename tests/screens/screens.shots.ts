@@ -7,6 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../../scripts/fixtures";
 import { fillForm, formOf, scriptsRun } from "../support/core-jobs";
+import { fullDay } from "../support/full-day";
 
 test.describe.configure({ mode: "serial" });
 const tag = randomUUID().slice(0, 8);
@@ -75,7 +76,7 @@ const pages: [person: string, role: string, name: string, path: string][] = [
 ];
 // One page of every part of the college, on a phone in dark and in light, so its colours are seen side by side in both.
 const areas: typeof pages = [
-  ["student", "student", "help", "/help"], ["student", "student", "exams", "/exams"], ["student", "student", "fees", "/fees"], ["student", "student", "results", "/results"],
+  ["student", "student", "help", "/help"], ["student", "student", "exams", "/exams"], ["student", "student", "fees", "/finance"], ["student", "student", "results", "/results"],
   ["student", "student", "clubs", "/clubverse"], ["student", "student", "settings", "/settings"],
   ["hod", "hod", "class", `/subjects?section=${f.section}`], ["admin", "admin", "people", "/admin?view=people"],
   ["replacement", "driver", "home", "/"], ["replacement", "driver", "bus", "/driver"],
@@ -124,6 +125,25 @@ for (const scheme of ["dark", "light"] as const) for (const [width, height] of [
     await shot(page, `student-ask-${width}-dark`);
   });
 
+// A full day: six classes, long names, a class of 62, an exam, fees and notices, in a college with a long name. Then the same pages as people see them who ask
+// their device for high contrast. (Every picture here is taken with less motion asked for.)
+test("pictures of a full day", async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  const day = await fullDay(), there = (path: string, role: string) => at(path, role).replace(f.institution, day.institution), roll = `/attendance/take?session=${day.session}`;
+  const student: [string, string][] = [["home", "/"], ["timetable", "/timetable"], ["week", "/timetable?view=week"], ["academics", "/academics"], ["exams", "/exams"], ["fees", "/finance"], ["notices", "/notices"]], teacher: [string, string][] = [["home", "/"], ["roll", roll]];
+  for (const [person, role, list] of [[day.student, "student", student], [day.teacher, "faculty", teacher]] as const) {
+    await signIn(page, person);
+    for (const [width, height] of [[390, 844], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      for (const [name, path] of list) for (const contrast of width === 390 && ["home", "timetable", "academics", "roll"].includes(name) ? ["none", "active"] as const : ["none"] as const) {
+        await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce", forcedColors: contrast });
+        await page.goto(there(path, role), { waitUntil: "load" });
+        await shot(page, `full-${role}-${name}-${width}-${contrast === "none" ? "dark" : "contrast"}`);
+      }
+    }
+  }
+});
+
 test("paint times on a slow phone", async ({ page, context }) => {
   test.setTimeout(10 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -143,7 +163,7 @@ test("paint times on a slow phone", async ({ page, context }) => {
     await client.send("Network.emulateNetworkConditions", on ? { offline: false, latency: 150, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 } : { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await client.send("Emulation.setCPUThrottlingRate", { rate: on ? 4 : 1 });
   };
-  const core: [string, string, string][] = [["student", "home", "/"], ["student", "attendance", "/academics"], ["student", "bus", "/transport"], ["student", "notices", "/notices"], ["student", "request", "/requests"],
+  const core: [string, string, string][] = [["student", "home", "/"], ["student", "attendance", "/academics"], ["student", "bus", "/transport"], ["student", "timetable", "/timetable"], ["student", "notices", "/notices"], ["student", "request", "/requests"],
     ["faculty", "home", "/"], ["faculty", "roll", `/attendance/take?session=${session}`], ["faculty", "marks", "/marks"], ["faculty", "leave", "/leave"], ["admin", "approvals", "/approvals/students"]];
   let who = "";
   for (const [role, name, path] of core) {

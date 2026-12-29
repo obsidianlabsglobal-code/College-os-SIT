@@ -15,7 +15,7 @@
   --sunken: light-dark(#E9E8E2, #0F0F11);
   --ink: light-dark(#0C0C0E, #F4F4F1);
   --text: var(--ink);
-  --muted: light-dark(#55555D, #A6A6AD);
+  --muted: light-dark(#4E4E56, #B6B6BE);
   --tertiary: light-dark(#66666E, #95959D);
   --faint: light-dark(#67676F, #898991);
   --border: light-dark(#E1DFD8, #26262A);
@@ -101,7 +101,7 @@
   --slab: light-dark(#0C0C0E, #18181B);
   --slab-line: #FFFFFF17;
   --slab-text: #F4F4F1;
-  --slab-muted: #A6A6AD;
+  --slab-muted: #B6B6BE;
 
   --forest: var(--slab);
   --rail: var(--slab);
@@ -136,10 +136,10 @@
   --font-code: ui-monospace, "Cascadia Mono", "Roboto Mono", Menlo, monospace;
   --track-display: -.018em;
   /* The eight text sizes, and the only ones (tests/text-sizes.test.ts). Nothing is smaller than 12 px; fields are 16 px so a phone does not zoom in.
-     xs labels and marks, sm supporting text and tables, base reading text and buttons, md fields, lg section headings, xl figures and
+     xs labels and marks, sm supporting text and tables (14 px, the least a detail that someone looks for is written in), base reading text and buttons, md fields, lg section headings, xl figures and
      sheet titles, title page titles and big figures, hero the one large line of a page. */
   --text-xs: .75rem;     --leading-xs: 1.35;
-  --text-sm: .8125rem;   --leading-sm: 1.45;
+  --text-sm: .875rem;    --leading-sm: 1.45;
   --text-base: .9375rem; --leading-base: 1.55;
   --text-md: 1rem;       --leading-md: 1.5;
   --text-lg: 1.125rem;   --leading-lg: 1.35;

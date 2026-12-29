@@ -76,3 +76,17 @@ test("controls, focus and chart marks stand out from what is behind them", () =>
     ...families.flatMap(f => failing([`${f}-strong`], [`${f}-tint`], 3)),
   ], []);
 });
+test("the menu's big button reads on its own page too, where it is the current place", () => {
+  const styles = readFileSync("app/nexus.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, ""), rules = [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].includes(".nx-menu-action"));
+  // No colour of the button is forced over its states, and each state sets the words together with what is behind them.
+  assert.deepEqual(rules.filter(([, , rule]) => /color:[^;]*!important/.test(rule) && !/display/.test(rule)).map(m => m[1].trim()), []);
+  const part = (state: string) => rules.find(([, at]) => at.trim() === `.nx-rail #workspace-navigation .nx-menu-action${state}`)?.[2] ?? "";
+  for (const state of ["", ":hover", "[aria-current]"]) {
+    const back = part(state).match(/background: var\(--([a-z0-9-]+)\)/)?.[1], front = part(state).match(/(?:^|[\s;])color: var\(--([a-z0-9-]+)\)/)?.[1];
+    assert.ok(back && front, `${state || "at rest"}: words and what is behind them`);
+    assert.deepEqual(failing([front], [back], 4.5), []);
+  }
+});
+test("a clash and a cancelled class read on every subject's colour", () => {
+  assert.deepEqual(failing(["danger"], families.map(f => `${f}-tint`), 4.5), []);
+});

@@ -1,6 +1,7 @@
 import { ActionForm } from "../forms";
 import { financeAction } from "../actions/finance";
 import { feeRupees } from "../../lib/fee-office";
+import { feeDay } from "./fees";
 import { billablePurchases, invoices, invoiceStateLabels, invoiceStepLabels, invoiceSummary, type Invoice } from "../../lib/finance-invoices";
 import type { Scope } from "../../lib/scope";
 
@@ -20,7 +21,7 @@ function Hidden({ invoice }: { invoice: Invoice }) {
 export async function FinanceInvoices({ actor }: { actor: Scope }) {
   const [rows, purchases] = await Promise.all([invoices(actor), billablePurchases(actor)]);
   const office = actor.role === "admin";
-  const summary = invoiceSummary(rows);
+  const summary = invoiceSummary(rows), day = feeDay();
   return <section className="panel stack" aria-labelledby="invoices-title">
     <h2 id="invoices-title">Invoices</h2>
     <p className="meta">{office ? "Record each vendor invoice for the principal to approve. After approval, mark it paid with the payment reference and reconcile it against the statement line."
@@ -50,8 +51,8 @@ export async function FinanceInvoices({ actor }: { actor: Scope }) {
       <p>{v.description}</p>
       {v.purchase && <p className="meta">For the authorized purchase of {v.purchase.item} × {v.purchase.quantity} ({v.purchase.department}) from {v.purchase.vendor} at {feeRupees(v.purchase.amount_paise)}.
         Authorized by {v.purchase.authorized_by}: {v.purchase.reason}</p>}
-      <p className="meta">{feeRupees(v.amount_paise)} · Invoice date {v.invoice_date} · Due {v.due_on}
-        {v.payment_reference ? ` · Paid ${v.paid_on}, reference ${v.payment_reference}` : ""}{v.statement_line ? ` · Statement line ${v.statement_line}` : ""}</p>
+      <p className="meta">{feeRupees(v.amount_paise)} · Invoice date {day(v.invoice_date)} · Due {day(v.due_on)}
+        {v.payment_reference ? ` · Paid ${v.paid_on ? day(v.paid_on) : ""}, reference ${v.payment_reference}` : ""}{v.statement_line ? ` · Statement line ${v.statement_line}` : ""}</p>
       {!office && v.state === "awaiting_approval" && <div className="row">
         <ActionForm action={financeAction} context={actor} operation="invoice-approve" label="Approve">
           <Hidden invoice={v} /><label>Reason for approving<input name="note" required minLength={8} maxLength={500} /></label></ActionForm>
