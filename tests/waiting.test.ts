@@ -262,16 +262,15 @@ test("a club booking goes to whoever looks after the room, says nothing of the e
   const event = await changeClub(asks, { operation: "event-draft", club, title, location: "To be confirmed", requirements: "Fictional", audience: "club", starts: `${day(20)}T10:00`, ends: `${day(20)}T11:00`, capacity: 10 });
   const room = await changeResource(office, { operation: "create", name: `Club room ${tag}`, kind: "room", location: "Campus" }), alone = await changeResource(office, { operation: "create", name: `Lone room ${tag}`, kind: "room", location: "Campus" });
   await changeResource(office, { operation: "grant", resource: room, account: keeper.account, days: 2 });
-  // Other files may have left such an alert, and one unread alert a day speaks for all.
-  await owner.query("UPDATE notification SET read_at=now() WHERE recipient_id=ANY($1) AND kind='decide_club_booking' AND read_at IS NULL", [[keeper.account, office.account]]);
   const id = await changeResource(asks, { operation: "request", event, resource: room });
-  const [alert, ...more] = await inbox(keeper, "club_booking");
-  assert.ok(alert?.entity_id === id && !more.length);
-  const [item] = await work(keeper, "Club room or kit");
+  // Other files may have left bookings of their own rooms.
+  const mine = async (who: Scope, name: string) => (await work(who, "Club room or kit")).filter(w => w.title.includes(`${name} ${tag}`));
+  const [alert, ...more] = (await inbox(keeper, "club_booking")).filter(n => n.entity_id === id), [item] = await mine(keeper, "Club room");
+  assert.ok(alert && !more.length && item);
   assert.doesNotMatch(JSON.stringify([alert, item]), /Private event|Riya Rao/, "the page of whoever looks after it hides both");
-  assert.deepEqual([(await inbox(office, "club_booking")).length, (await work(office, "Club room or kit")).length, (await inbox(other, "club_booking")).length], [0, 0, 0], "the office cannot decide it, so it is not asked");
+  assert.deepEqual([(await inbox(office, "club_booking")).filter(n => n.entity_id === id).length, (await mine(office, "Club room")).length, (await inbox(other, "club_booking")).length], [0, 0, 0], "the office cannot decide it, so it is not asked");
   await changeResource(asks, { operation: "request", event, resource: alone });
-  assert.match((await work(office, "Club room or kit"))[0].detail, /nobody looks after it\. Choose a custodian/);
+  assert.match((await mine(office, "Lone room"))[0].detail, /nobody looks after it\. Choose a custodian/);
   await owner.query("DELETE FROM resource_booking WHERE institution_id=$1 AND event_id=$2", [i, event]);
 });
 
