@@ -88,7 +88,7 @@ const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.ins
 // its own page, and nobody should get weeks of it in one morning. Alerts about work still waiting for someone (a request to review, a
 // correction to decide, a case to handle) have no limit: each checks that it is still open, and an old one matters more. Nor has a moved meeting: however long ago it was
 // moved, people need the new time while it is still ahead, and the handler drops it once it is over.
-const freshDays: Record<string, number> = { "attendance-summary-prepare": 3, "notice-published-notify": 7, "grade-published-notify": 7, "request-resolved-notify": 7,
+export const freshDays: Record<string, number> = { "attendance-summary-prepare": 3, "notice-published-notify": 7, "grade-published-notify": 7, "request-resolved-notify": 7,
   "request-declined-notify": 7, "attendance-correction-decided": 7, "case-closed-notify": 7, "sport-selected-notify": 7, "sport-declined-notify": 7,
   "sport-announcement-notify": 7 };
 const tooOld = (job: Job) => Date.now() - job.occurred_at.getTime() > (freshDays[job.rule_key] ?? Infinity) * 86_400_000;
@@ -359,7 +359,7 @@ const category = (error: unknown) => {
 const held = `EXISTS (SELECT 1 FROM automation_setting s WHERE s.institution_id=j.institution_id AND s.rule_key=j.rule_key AND s.state<>'active')`;
 
 /** A job somebody may claim now: due, or claimed by a worker that died, and its rule not paused. */
-const runnableJob = `((j.status='queued' AND j.run_after<=clock_timestamp()) OR (j.status='running' AND j.lease_until<clock_timestamp())) AND NOT ${held}`;
+export const runnableJob = `((j.status='queued' AND j.run_after<=clock_timestamp()) OR (j.status='running' AND j.lease_until<clock_timestamp())) AND NOT ${held}`;
 /** The part of that a quick pass takes (lib/quick-alerts.ts): recent, and nothing about a safety or transport report. */
 export const quickJob = `${runnableJob} AND ${quickWindow("j.institution_id", "j.run_after")} AND j.rule_key<>'safety-escalate' AND NOT (j.rule_key LIKE 'case-%'
   AND EXISTS (SELECT 1 FROM audit_event qe WHERE qe.institution_id=j.institution_id AND qe.id=j.event_id AND ${heldCase("qe.institution_id", "qe.entity_id")}))`;

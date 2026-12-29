@@ -4,6 +4,7 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { automation } from "../actions/automation";
+import { MANY_ALERTS, nightForecast } from "../../lib/night-forecast";
 import { automationOverview } from "../../lib/automation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { SegmentedBar } from "../experience/segmented-bar";
@@ -30,6 +31,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   const { health, alerts } = overview;
   const waiting = [alerts.now_waiting && `${alerts.now_waiting} going out next`, alerts.night_waiting && `${alerts.night_waiting} for the night run`].filter(Boolean).join(" · ");
   const wait = health.oldest_wait_seconds;
+  const tonight = alerts.night_waiting ? await nightForecast(current.institution) : null;
   // A rule whose group has no name here still shows, so none can be missed again (PR-027).
   const groups = [...new Set([...Object.keys(workflows), ...overview.rules.map(rule => rule.workflow)])].map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);
   return <Chrome user={user} current={current} section="/automation">
@@ -44,7 +46,10 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
         <div><dt>Last alert sent</dt><dd>{alerts.last_sent ? when.format(alerts.last_sent) : "None yet"}</dd></div>
         <div><dt>Alerts waiting</dt><dd>{alerts.now_waiting + alerts.night_waiting}{waiting && <span className="meta"> {waiting}</span>}</dd></div>
         <div><dt>Phone alerts waiting</dt><dd>{alerts.phones_waiting}</dd></div>
+        {tonight && <div><dt>Most for one student tonight</dt><dd>{tonight.most}</dd></div>}
       </dl>
+      {tonight && <p>{!tonight.students ? "Tonight's run tells no student anything." : `Tonight's run tells ${tonight.students} ${tonight.students === 1 ? "student" : "students"} at most ${tonight.most} ${tonight.most === 1 ? "thing" : "things"} each.`}
+        {tonight.over > 0 && <> <strong>{tonight.over} of them would get more than {MANY_ALERTS}.</strong> Look at what is waiting below. Pause rule keeps it; Disable rule, then Resume rule, throws it away.</>}</p>}
       {current.role === "admin" && <ActionForm key={String(alerts.college_on)} action={automation} context={current} operation="quick-alerts" secondary
         label={alerts.college_on ? "Send alerts only at night" : "Send alerts right away"} confirmationTitle="Hold alerts for the night" confirmationLabel="Yes, only at night"
         confirmation={alerts.college_on ? "A cancelled class or a new notice is then announced the next morning, in the app. You can switch it back here."

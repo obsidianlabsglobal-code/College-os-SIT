@@ -251,13 +251,14 @@ export function unseenInHighContrast(): string[] {
     box.checked = true;
   }
   // Marks without a word of their own: the dots of "More", the count under a day, the page's tile.
+  const clear = /^rgba\(.*, 0\)$/;  // black itself is rgb(0, 0, 0)
   for (const [css, what, pseudo] of [[".nx-more-dots b", "the dots of More"], ["i[data-count]:not([data-count='0'])", "the mark under a day"], [".app-main .hero", "the page's tile", "::before"]])
     for (const el of document.querySelectorAll(css)) {
       if (!shown(el)) continue;
       let at: Element | null = pseudo ? el : el.parentElement, paper = "rgba(0, 0, 0, 0)";
-      for (; at && /, 0\)$/.test(paper); at = at.parentElement) paper = getComputedStyle(at).backgroundColor;
+      for (; at && clear.test(paper); at = at.parentElement) paper = getComputedStyle(at).backgroundColor;
       const mark = getComputedStyle(el, pseudo).backgroundColor;
-      if (/, 0\)$/.test(mark) || mark === paper) { found.push(`cannot be seen: ${what}`); break; }
+      if (clear.test(mark) || mark === paper) { found.push(`cannot be seen: ${what}`); break; }
     }
   return found;
 }

@@ -80,15 +80,16 @@ const LOOK_GAP_SECONDS = 240;
 /**
  * Somebody opened a page: send what fell due since the last look, without waiting for a change or for the night. Many servers can ask; one of
  * them gets the turn, by one short statement on the table's only row, which is all it costs the others. Reminder schedules that are due run
- * first, so what they write leaves in the same pass. They cover every college at once, so they wait for the night while one college has asked for that.
+ * first, so what they write leaves in the same pass. They cover every college at once, so they wait for the night while one college has asked for that;
+ * and the very first run of a new reminder is the night's, so a new version of the app tells nobody anything by itself.
  */
 export async function runLook({ pool = db, env = process.env, steps }: { pool?: Pool; env?: Env; steps?: WorkerStep[] } = {}): Promise<QuickPass | null> {
   if (!env.WORKER_DATABASE_URL) return null;
-  const { rows: [turn] } = await pool.query<{ reminders: boolean }>(`UPDATE quick_alert_pass q SET looked_at=clock_timestamp()
+  const { rows: [turn] } = await pool.query<{ reminders: string[] | null }>(`UPDATE quick_alert_pass q SET looked_at=clock_timestamp()
     WHERE q.enabled AND (q.looked_at IS NULL OR q.looked_at<clock_timestamp()-make_interval(secs=>$1))
-    RETURNING EXISTS (SELECT 1 FROM worker_schedule s WHERE s.key=ANY($2) AND s.next_run_at<=clock_timestamp())
-      AND NOT EXISTS (SELECT 1 FROM channel_setting c WHERE NOT c.quick_alerts) AS reminders`, [LOOK_GAP_SECONDS, reminderSchedules]);
+    RETURNING (SELECT array_agg(s.key) FROM worker_schedule s WHERE s.key=ANY($2) AND s.next_run_at<=clock_timestamp() AND s.last_finished_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM channel_setting c WHERE NOT c.quick_alerts)) AS reminders`, [LOOK_GAP_SECONDS, reminderSchedules]);
   if (!turn) return null;
-  if (turn.reminders) await routeDatabase(hostedWorkerPool(env), () => runWorkerPass([{ name: "reminders", run: until => runSchedules(undefined, undefined, until, reminderSchedules) }], { budgetMs: QUICK_BUDGET_MS }));
+  if (turn.reminders) await routeDatabase(hostedWorkerPool(env), () => runWorkerPass([{ name: "reminders", run: until => runSchedules(undefined, undefined, until, turn.reminders) }], { budgetMs: QUICK_BUDGET_MS }));
   return runQuickPass({ pool, env, steps });
 }

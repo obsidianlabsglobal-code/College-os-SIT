@@ -11,6 +11,7 @@ import { changeClass, sessionDetail } from "../lib/academic-day";
 import { createRequest } from "../lib/connected";
 import { automationOverview, cancelJob, effortSummary, markNotificationRead, notifications, retryJob, runJobs, setRuleState } from "../lib/automation";
 import { db } from "../lib/db";
+import { nightForecast } from "../lib/night-forecast";
 import type { Scope } from "../lib/scope";
 import { fixtures as f, demoEmail } from "../scripts/fixtures";
 
@@ -278,4 +279,25 @@ test("the worker runs as the least-privilege role and cannot read credentials", 
   const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/worker.ts", "--once"], { env: { ...process.env, NEXUS_DB_ROLE: "worker" } });
   assert.match(stdout, /succeeded/);
   assert.equal((await inbox("student", "student", id)).length, 1);
+});
+
+test("the office reads before the night run how much of it lands on one student, and the run keeps to it", async () => {
+  await owner.query("DELETE FROM automation_setting");
+  await owner.query("UPDATE job SET status='cancelled',finished_at=now() WHERE status IN ('queued','running')");
+  assert.deepEqual(await nightForecast(f.institution), { students: 0, most: 0, over: 0 });
+  const work = [await publish(), await publish(), await publish()], late = await publish(), other = (await nightForecast(f.otherInstitution)).students;
+  await owner.query("UPDATE job SET run_after=now()-interval '2 days' WHERE status='queued' AND rule_key='assignment-published-notify'");
+  // Work whose last date is over by then is not announced any more, and a paused rule waits.
+  await owner.query("ALTER TABLE assignment DISABLE TRIGGER USER"); await owner.query("UPDATE assignment SET deadline=now()-interval '1 hour' WHERE id=$1", [late]); await owner.query("ALTER TABLE assignment ENABLE TRIGGER USER");
+  const before = await nightForecast(f.institution);
+  assert.deepEqual([before.most, before.over, other], [3, 0, 0]);
+  assert.ok(before.students >= 1);
+  await owner.query("DELETE FROM automation_setting");
+  await owner.query("INSERT INTO automation_setting (institution_id,rule_key,state,changed_by) VALUES ($1,'assignment-published-notify','paused',$2)", [f.institution, people.admin]);
+  assert.equal((await nightForecast(f.institution)).most, 0);
+  await owner.query("DELETE FROM automation_setting");
+  await drain();
+  const told = await Promise.all([...work, late].map(id => inbox("student", "student", id)));
+  assert.deepEqual(told.map(n => n.length), [1, 1, 1, 0]);
+  assert.equal((await nightForecast(f.institution)).most, 0, "nothing is left to say");
 });
