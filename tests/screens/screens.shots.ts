@@ -244,10 +244,13 @@ test("a press is answered within 200 ms on a slow phone", async ({ page, context
     where = `${role} ${name}`;
     await page.goto(at(path, role), { waitUntil: "load" });
     await scriptsRun(page);
-    await press("open the menu", () => page.getByRole("button", { name: "More", exact: true }).click());
-    await expect(sheet).toBeVisible();
-    await press("close the menu", () => sheet.getByRole("button", { name: "Close", exact: true }).click());
-    await expect(sheet).toBeHidden();
+    // An open roll sheet has the phone's bottom bar for itself.
+    if (name !== "roll") {
+      await press("open the menu", () => page.getByRole("button", { name: "More", exact: true }).click());
+      await expect(sheet).toBeVisible();
+      await press("close the menu", () => sheet.getByRole("button", { name: "Close", exact: true }).click());
+      await expect(sheet).toBeHidden();
+    }
     await press("open ask", () => page.getByRole("link", { name: "Ask or search", exact: true }).click());
     await expect(ask).toBeFocused();
     await press("type in ask", () => page.keyboard.press("b"));

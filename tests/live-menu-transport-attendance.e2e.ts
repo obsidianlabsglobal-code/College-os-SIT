@@ -50,7 +50,7 @@ test("teachers see Take attendance on Today", async ({ page }) => {
   await signIn(page, "faculty");
   await page.goto(`/?institution=${f.institution}&role=faculty`);
   await expect(page.getByRole("region", { name: "Take attendance" })).toBeVisible();
-  await expect(page.getByText("Record attendance for a class you held")).toBeVisible();
+  await expect(page.getByText("Class not listed? Record it")).toBeVisible();
 });
 
 test("the stable Take attendance address opens the roll sheet page, and only for teachers", async ({ page }) => {

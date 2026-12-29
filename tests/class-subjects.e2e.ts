@@ -116,7 +116,7 @@ test("the HOD adds two subjects to a class, a student approved earlier sees both
     await page.goto(`/?institution=${f.institution}&role=faculty`);
     const tz = (await db.query("SELECT timezone FROM institution WHERE id=$1", [f.institution])).rows[0].timezone as string;
     const yesterday = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: tz }).format(new Date(Date.now() - 24 * 3600_000));
-    const held = page.locator("details").filter({ hasText: "Record attendance for a class you held" });
+    const held = page.locator("details").filter({ hasText: "Class not listed?" });
     if (await held.getAttribute("open") === null) await held.locator("summary").click();
     const subject = held.getByLabel("Subject");
     await expect(subject.locator("option", { hasText: `EEE Y class (all subjects) ${tag}` })).toHaveCount(0);

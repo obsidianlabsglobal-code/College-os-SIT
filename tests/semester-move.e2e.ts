@@ -100,7 +100,7 @@ test("the HOD moves a class to its next semester on a phone, reads the result on
     await signIn(page, "student");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/timetable?institution=${f.institution}&role=student`);
-    await expect(page.getByRole("region", { name: "Your next semester" })).toContainText(`${term} starts on`);
+    await expect(page.getByRole("region", { name: "Your next semester" })).toContainText(`${term} starts `);
     await noOverflow(page, 390);
     await page.screenshot({ path: `${evidence}/student-timetable-390.png`, fullPage: true });
 

@@ -162,7 +162,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
       </article></li>)}</ul> : <p className="empty-state">No holdings match.</p>}
       {released.length > 0 && <div className="stack" role="group" id={waiting.length ? undefined : "my-holds"} aria-label="Holds the library released"><h3>Released by the library desk</h3>
-        <ul className="items">{released.map(h => <li key={h.id}><strong>{h.title}</strong>
+        <ul className="items">{released.map(h => <li key={h.id} id={`item-${h.id}`}><strong>{h.title}</strong>
           <p className="meta">The copy is no longer kept for you. Reason: {h.reason}. If you still need it, place a hold again.</p></li>)}</ul></div>}
       {waiting.length > 0 && <div className="stack" role="group" id="my-holds" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
         <ul className="items">{waiting.map(h => <li key={h.id} id={`item-${h.id}`} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>

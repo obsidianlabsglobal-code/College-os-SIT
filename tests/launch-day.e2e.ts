@@ -110,7 +110,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
       // A new teacher first sees the short welcome tour; skip it as a teacher would.
       const skip = page.getByRole("button", { name: "Skip" });
       if (await skip.waitFor({ timeout: 8000 }).then(() => true, () => false)) await skip.click();
-      const held = page.locator("details", { hasText: "Record attendance for a class you held" });
+      const held = page.locator("details", { hasText: "Class not listed?" });
       if (!await held.evaluate(d => (d as HTMLDetailsElement).open)) await held.locator("summary").click();
       await held.locator('select[name="offering"]').selectOption({ label: "Introduction to Programming · Section B" });
       await held.locator('input[name="date"]').fill(yesterday);

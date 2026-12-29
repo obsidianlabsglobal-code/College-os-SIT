@@ -48,7 +48,7 @@ test("the desk sees what is overdue, records a return, and the next person sees 
       await page.setViewportSize({ width, height });
       await page.goto(`/notifications?institution=${f.institution}&role=faculty`);
       await page.getByRole("link", { name: `Ready to collect at the library desk: Ready ${tag}` }).filter({ visible: true }).first().click();
-      await expect(page).toHaveURL(/\/facilities\?.*#my-holds$/);
+      await expect(page).toHaveURL(/\/facilities\?.*#item-[\w-]+$/);
       await expect(page.getByRole("group", { name: "My holds" })).toContainText("Ready to collect");
       await noOverflow(page, width);
       await page.getByRole("region", { name: "Library" }).screenshot({ path: info.outputPath(`ready-to-collect-${width}.png`) });

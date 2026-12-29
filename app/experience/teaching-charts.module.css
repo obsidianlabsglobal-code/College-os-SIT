@@ -87,7 +87,7 @@
 .monthDays a b { font-weight: 700; white-space: nowrap; }
 .monthDays a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .monthDays a:hover { border-color: currentColor; }
-@media (max-width: 40rem) { .monthDays a span, .monthDays a b { display: none; } .monthDays a { min-block-size: 10px; padding: 0; block-size: 10px; } }
+@media (max-width: 40rem) { .monthDays a span, .monthDays a b { display: none; } .monthDays a { min-block-size: 24px; padding: 0; } .monthDays > div { padding-inline: 0; } .dayNumber { padding-inline: .375rem; } }
 
 /* Day and week calendar */
 .calendar { --row: 5.75rem; display: grid; grid-template-columns: 4.25rem repeat(var(--shown-cols, var(--cols, 1)), minmax(0, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--row)); column-gap: 4px; padding-block-start: .5rem; }

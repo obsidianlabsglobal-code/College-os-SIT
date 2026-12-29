@@ -262,6 +262,8 @@ test("a club booking goes to whoever looks after the room, says nothing of the e
   const event = await changeClub(asks, { operation: "event-draft", club, title, location: "To be confirmed", requirements: "Fictional", audience: "club", starts: `${day(20)}T10:00`, ends: `${day(20)}T11:00`, capacity: 10 });
   const room = await changeResource(office, { operation: "create", name: `Club room ${tag}`, kind: "room", location: "Campus" }), alone = await changeResource(office, { operation: "create", name: `Lone room ${tag}`, kind: "room", location: "Campus" });
   await changeResource(office, { operation: "grant", resource: room, account: keeper.account, days: 2 });
+  // Other files may have left such an alert, and one unread alert a day speaks for all.
+  await owner.query("UPDATE notification SET read_at=now() WHERE recipient_id=ANY($1) AND kind='decide_club_booking' AND read_at IS NULL", [[keeper.account, office.account]]);
   const id = await changeResource(asks, { operation: "request", event, resource: room });
   const [alert, ...more] = await inbox(keeper, "club_booking");
   assert.ok(alert?.entity_id === id && !more.length);
