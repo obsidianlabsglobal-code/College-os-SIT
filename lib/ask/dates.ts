@@ -59,7 +59,7 @@ export function readDates(words: Read[], today: string, past = false): { said: S
       const ahead = (from: string) => (weekdays.indexOf(meaning) - new Date(`${from}T00:00:00Z`).getUTCDay() + 7) % 7, days = ahead(today);
       fixed(plusDays(today, last || past && !next ? days ? days - 7 : last ? -7 : 0 : days || (next ? 7 : 0)), [i, ...(next || last ? [i - 1] : [])], base => plusDays(base, ahead(base)));
     } else if (meaning === "HALF") { said.half = true; take(i); if (words[i + 1]?.word === "day") take(i + 1); }
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(word)) add(Number.isNaN(Date.parse(word)) ? null : word, i);
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(word)) { const [y, m, d] = word.split("-").map(Number); add(real(y, m - 1, d), i); }
     else if (/^\d{1,2}[/.-]\d{1,2}([/.-]\d{2,4})?$/.test(word) && !/^\d{1,2}\.(?:1[3-9]|[2-5]\d)$/.test(word)) { const [d, m, y] = word.split(/[/.-]/).map(Number); if (m > 12) add(null, i); else if (y) add(real(y < 100 ? 2000 + y : y, m - 1, d), i); else on(d, m - 1, i); }
     else if (/^\d{1,2}[:.]\d{2}$/.test(word) || n !== null && /^(am|pm)$/.test(after ?? "") || n !== null && words[i - 1]?.word === "at") {
       const [h, m] = word.split(/[:.]/).map(Number), end = /^(am|pm)$/.test(after ?? "") ? after : null, hour = end === "pm" && h < 12 ? h + 12 : end === "am" && h === 12 ? 0 : !end && h < 8 ? h + 12 : h;

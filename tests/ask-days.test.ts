@@ -22,6 +22,7 @@ test("a date is the one people mean: the one just gone, else the coming one, acr
     ["2027-01-02", "is 28 dec a holiday", "2026-12-28"], ["2027-01-02", "leave on 31 dec", "2026-12-31"], ["2027-01-02", "was 31st a holiday", "2026-12-31"], ["2027-01-02", "leave on 5th", "2027-01-05"], ["2026-12-31", "classes on 1 jan", "2027-01-01"], ["2026-12-31", "is tomorrow a holiday", "2027-01-01"],
     ["2027-01-31", "classes on 30th", "2027-01-30"], ["2027-01-31", "leave on 31st", "2027-01-31"], ["2027-02-28", "classes tomorrow", "2027-03-01"], ["2027-03-01", "was 28th a holiday", "2027-02-28"], ["2027-03-01", "classes on 28 feb", "2027-02-28"], ["2028-02-28", "classes on 29 feb", "2028-02-29"],
   ] as const) assert.equal(read(today, words), day, `${words}, said on ${today}`);
+  for (const words of ["classes on 2027-02-30", "is 31/11 a holiday"]) assert.equal(read("2026-12-29", words), null, `${words}: there is no such day, so none is looked up`);
   const span = (today: string, words: string) => { const { from, to } = understand(words, { role: "student", today, subjects: firstYear }).choices[0].details; return [from, to]; };
   assert.deepEqual(span("2026-12-29", "leave from 28 dec to 2 jan"), ["2026-12-28", "2027-01-02"]); assert.deepEqual(span("2026-12-29", "leave from monday to wednesday"), ["2027-01-04", "2027-01-06"]); assert.deepEqual(span("2027-01-31", "leave from 30 to 31 jan"), ["2027-01-30", "2027-01-31"]);
   assert.deepEqual(span("2026-12-29", "leave on friday 28 dec"), [undefined, undefined], "28 December was a Monday: neither is believed");
