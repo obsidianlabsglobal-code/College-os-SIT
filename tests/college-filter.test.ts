@@ -59,6 +59,7 @@ const allowed: [string, Record<string, string>][] = [
     "lib/push.ts#deliverPush": "push_message",
     "lib/quick-alerts.ts#run": "channel_delivery push_message",
     "lib/quick-alerts.ts#runQuickPass": "job push_message",
+    "lib/quick-alerts.ts#runLook": "channel_setting",
     "lib/research-feeds.ts#fetchResearchFeeds": "research_feed",
     "lib/retention.ts#runRetention": "(any)",
   }],

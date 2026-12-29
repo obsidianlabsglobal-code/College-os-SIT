@@ -201,3 +201,28 @@ real times in a browser. A page that was asked for ahead is kept for at most 30 
 
 **The same college again on this build.** Ten core pages, 20 views each: 75% within 22 to 89 ms, slowest 127 ms, 4 to 9 database requests. Many homes at once: 50 in 0.85 to 0.86 s (95%; 1.11 s for the first burst
 after a start), 100 in 1.6 s, 300 in 4.9 s, no failed answer and no missing part.
+
+# Start, crowd, second visit, weight (29 Dec 2026, round 6)
+
+The same college of 1,000 students, a production build, 4 cores shared with other builders; old and new were run in turns.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Requests to the database for the very first page after a start (student home) | 22, over 9 connections | 7, over 1 |
+| A student's home, one person at a time, middle | 55 to 75 ms | 38 to 48 ms |
+| 300 homes at once, 95% within | 4.8 to 5.2 s | 3.3 to 3.8 s |
+| 300 homes at once with three connections, as on Vercel, 95% within | 5.1 to 5.7 s | 3.2 to 4.0 s |
+| First signed-in page, all files compressed | 332 KB | 290 KB |
+
+- **First page.** A server that has just started did not know the columns of its reads, so each ran alone once. It now asks for the columns of all of them in one round trip
+  (PostgreSQL plans them and runs nothing), then joins them as always. The time of the first page is the same here (0.4 to 0.6 s): loading the program is most of it.
+- **300 at once.** Three quarters of the largest request's 29 ms went into planning the same statement again for every view. The few joined requests that keep coming back are now sent under a name, so
+  PostgreSQL may keep their plan, which it does only where that plan is as good (`lib/read-batch.ts`): 5 ms. A plan takes up to 5 MB on each connection, so at most 16 are kept, and 4 behind a pooler, after 20 uses
+  (`NEXUS_DB_KEPT_PLANS`, 0 turns it off). Anything that goes wrong with one, such as a pooler that keeps none, asks once without it and never tries it again. Not tried on Neon. What is left is one process
+  drawing pages, about 15 ms each: neither the pool, nor hashing (0.6 ms), nor a repeated read holds it up. Leaving the closed menu groups out of the page saved half a millisecond and was not kept.
+- **Opened from the phone.** A page seen today opens from its last copy at once and is replaced by the page itself as soon as it has come: for a link, for an address and for the app's icon (`public/sw.js`, rules in
+  `public/offline-copy.js`). The page is fetched once. Never shown at once: a page with a form in it, a copy from another day, older than 12 hours, or from before the last thing saved. The time of the copy appears only
+  when the page cannot be had. Copies belong to one person in one role, go at sign-in, sign-out and when somebody else's page arrives, and end after three days. For staff only timetable, notices, calendar and help are kept.
+- **Weight.** The headline font carried narrow widths that no heading uses. Without them it is 59 KB instead of 100, with the same shapes. Scripts stay at 158 KB: about 130 of them are React and Next.js.
+- **Presses.** The slow phone run (`tests/screens`) times 40 to 50 presses on eleven pages with the browser's own event timing: menu, ask, a student's tick, a form, the next day. It prints the 75th percentile and the slowest, and fails
+  above 200 and 500 ms.

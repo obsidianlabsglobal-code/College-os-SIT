@@ -21,9 +21,11 @@ uses the worker login the host already has. There is no new service, secret, set
 - **Recent work only** (`lib/quick-alerts-sql.ts`). A pass takes work that became due after quick alerts were last switched on (for the very first pass:
   at most 10 minutes before it) and within the last 24 hours. An old backlog is left to the nightly pass, so the count before going live still applies.
 - **Work whose time comes later** (a phone alert held at night, a second try, "due within 24 hours", 48 hours without review) queues nothing new when
-  it falls due. The first request a server answers, and then one request in ten minutes per server, also asks once, after its answer, whether any is
-  due. This is also the fallback if the INFO message were ever lost between the database and the app: alerts then take up to ten minutes of use
-  instead of a second. Nothing runs when nobody uses the app, and an idle database is not kept awake.
+  it falls due. The first request a server answers, and then one request in five minutes per server, also looks once, after its answer, whether any is
+  due; all servers together look once in four minutes (`quick_alert_pass.looked_at`, one short statement on a table of one row). A look also runs the
+  reminder schedules that are due: library, fees, attendance below the minimum and the mentors' digest. They cover all colleges at once, so they wait for the night while any
+  college has switched to "only at night". This is also the fallback if the INFO message were ever lost between the database and the app: alerts then take
+  up to five minutes of use instead of a second. Nothing runs when nobody uses the app, and an idle database is not kept awake.
 - **Night.** From 21:00 to 07:00 notices and reminders appear in the app only. The first request that looks after 07:00 wakes the phones, unless
   the alert is over 18 hours old or its notice has ended.
 - **Not touched:** safety reports, transport reports, SOS and other safety or transport-office phone alerts, and safety texts. They keep their pace until

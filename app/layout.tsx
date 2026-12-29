@@ -14,10 +14,10 @@ import { OpenAhead } from "./experience/open-ahead";
 const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--font-geist" });
 // The headline font comes in two files. The first holds the letters, figures and marks English headings use (app/fonts, cut by Google Fonts from the
 // same font, SIL Open Font License beside it) and is loaded at once. The full file, a third larger, is only fetched for a heading with any other
-// letter, such as an accent in a name. Same shapes, sizes and weights in both.
+// letter, such as an accent in a name. Same shapes, sizes and weights in both. The narrow widths are left out of both: no heading uses them.
 const displayBasic = localFont({ src: "./fonts/bricolage-grotesque-basic.woff2", weight: "200 800", display: "swap", variable: "--font-bricolage-basic", adjustFontFallback: false,
-  declarations: [{ prop: "font-stretch", value: "75% 100%" }, { prop: "unicode-range", value: "U+20-7E, U+A0, U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026" }] });
-const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz", "wdth"], display: "swap", variable: "--font-bricolage", preload: false });
+  declarations: [{ prop: "unicode-range", value: "U+20-7E, U+A0, U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026" }] });
+const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz"], display: "swap", variable: "--font-bricolage", preload: false });
 const kannada = Noto_Sans_Kannada({ subsets: ["kannada"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-noto-kannada", preload: false });
 
 export const metadata: Metadata = {
