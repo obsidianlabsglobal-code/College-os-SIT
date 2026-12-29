@@ -16,7 +16,12 @@ const asked = (r: ClassChangeRequest) => [span(r.requested_start, r.requested_en
 const dutyAsked = (r: DutyChangeRequest) => r.kind === "swap" ? `Swap with ${r.swap_with}` : `Move to ${span(r.requested_start, r.requested_end)}`;
 
 // AGFT-007: the office decides teachers' class-change requests; a teacher sees their own. Nothing moves until approval.
-export function ClassChanges({ requests, current, timezone }: { requests: ClassChangeRequest[]; current: Scope; timezone: string }) {
+/** The one an alert or My work opened stands first and is marked; it shows twice (cards on a phone, a table on a laptop), so it has no address of its own. */
+const chosenFirst = <T extends { id: string }>(requests: T[], chosen?: string) => [...requests].sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen));
+const mark = (id: string, chosen?: string) => id === chosen ? "true" as const : undefined;
+
+export function ClassChanges({ requests: all, current, timezone, chosen }: { requests: ClassChangeRequest[]; current: Scope; timezone: string; chosen?: string }) {
+  const requests = chosenFirst(all, chosen);
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const office = current.role === "admin";
   const decide = (r: ClassChangeRequest) => office && r.state === "pending" && <ActionForm action={classChangeAction} context={current} operation="class-change" label="Record decision">
@@ -31,7 +36,7 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
     <p className="meta">{office ? "Teachers ask for a class to move to another time or another approved room. Approving makes the change after the usual clash, booking and seat checks; declining leaves the class as it is."
       : "Requests you sent from a class page or the scheduling assistant. Your class stays where it is until the office approves."}</p>
     {requests.length ? <>
-      <ul className="items only-phone">{requests.map(r => <li key={r.id} className="stack">
+      <ul className="items only-phone">{requests.map(r => <li key={r.id} className="stack" aria-current={mark(r.id, chosen)}>
         <div className="row spread"><strong>{r.course} · {r.section}</strong><span className={r.state === "pending" ? "tag tag-attention" : "tag"}>{status[r.state]}</span></div>
         <p className="meta">Now {when.format(r.current_start)} · {r.room}{office ? ` · ${r.teacher}` : ""}</p>
         <p>Requested {asked(r)}</p>
@@ -41,7 +46,7 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
       </li>)}</ul>
       <div className="table-scroll only-laptop"><table aria-label="Class-change requests">
         <thead><tr><th scope="col">Class</th>{office && <th scope="col">Teacher</th>}<th scope="col">Now</th><th scope="col">Requested</th><th scope="col">Reason</th><th scope="col">Status</th>{office && <th scope="col">Decision</th>}</tr></thead>
-        <tbody>{requests.map(r => <tr key={r.id}><td>{r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
+        <tbody>{requests.map(r => <tr key={r.id} aria-current={mark(r.id, chosen)}><td>{r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
           <td>{asked(r)}</td><td>{r.reason}</td><td>{outcome(r)}</td>{office && <td>{decide(r) || "Decided"}</td>}</tr>)}</tbody>
       </table></div>
     </> : <p className="empty-state">No class-change requests waiting or decided in the last 30 days.</p>}
@@ -49,7 +54,8 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
 }
 
 // AGFT-007: the exam cell decides invigilators' swap or reschedule requests; a teacher sees their own. Nothing changes until approval.
-export function DutyChanges({ requests, current, timezone, office }: { requests: DutyChangeRequest[]; current: Scope; timezone: string; office: boolean }) {
+export function DutyChanges({ requests: all, current, timezone, office, chosen }: { requests: DutyChangeRequest[]; current: Scope; timezone: string; office: boolean; chosen?: string }) {
+  const requests = chosenFirst(all, chosen);
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const decide = (r: DutyChangeRequest) => office && r.state === "pending" && <ActionForm action={classChangeAction} context={current} operation="duty-change" label="Record duty decision">
     <input type="hidden" name="request" value={r.id} />
@@ -63,7 +69,7 @@ export function DutyChanges({ requests, current, timezone, office }: { requests:
     <p className="meta">{office ? "Invigilators ask to swap a duty with another teacher or to move the sitting. Approving makes the change after the usual exam clash checks; declining leaves the duty as it is."
       : "Requests you sent from the scheduling assistant. Your duty stays as it is until the exam cell approves."}</p>
     {requests.length ? <>
-      <ul className="items only-phone">{requests.map(r => <li key={r.id} className="stack">
+      <ul className="items only-phone">{requests.map(r => <li key={r.id} className="stack" aria-current={mark(r.id, chosen)}>
         <div className="row spread"><strong>{r.title}</strong><span className={r.state === "pending" ? "tag tag-attention" : "tag"}>{dutyStatus[r.state]}</span></div>
         <p className="meta">{r.course} · {r.section} · now {when.format(r.current_start)} · {r.room}{office ? ` · ${r.teacher}` : ""}</p>
         <p>Requested: {dutyAsked(r)}</p>
@@ -73,7 +79,7 @@ export function DutyChanges({ requests, current, timezone, office }: { requests:
       </li>)}</ul>
       <div className="table-scroll only-laptop"><table aria-label="Invigilation requests">
         <thead><tr><th scope="col">Exam</th>{office && <th scope="col">Invigilator</th>}<th scope="col">Now</th><th scope="col">Requested</th><th scope="col">Reason</th><th scope="col">Status</th>{office && <th scope="col">Decision</th>}</tr></thead>
-        <tbody>{requests.map(r => <tr key={r.id}><td>{r.title} · {r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
+        <tbody>{requests.map(r => <tr key={r.id} aria-current={mark(r.id, chosen)}><td>{r.title} · {r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
           <td>{dutyAsked(r)}</td><td>{r.reason}</td><td>{outcome(r)}</td>{office && <td>{decide(r) || "Decided"}</td>}</tr>)}</tbody>
       </table></div>
     </> : <p className="empty-state">No invigilation requests waiting or decided in the last 30 days.</p>}

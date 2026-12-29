@@ -9,7 +9,7 @@ import { FilledNote } from "../search/filled-note";
 import { caseAction } from "../actions/cases";
 import { recordOpened } from "../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind, privateKinds } from "../../lib/cases";
+import { caseKind, caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind, privateKinds } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
 import { selectedItem } from "../../lib/queue-detail";
 import { RepresentativeDesk, Representatives } from "./representatives";
@@ -40,7 +40,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const kinds = caseKinds[current.role];
-  const kind = kinds.find(k => k === params.kind) ?? kinds[0];
+  const asKind = params.kind ?? (params.item && await caseKind(current, params.item));
+  const kind = kinds.find(k => k === asKind) ?? kinds[0];
   const [rows, summary, staff, students, departments, policy, assessments, response] = await Promise.all([cases(current, kind), caseSummary(current, kind),
     caseStaff(current, kind), supportStudents(current), studentDepartments(current), integrityPolicy(current), assessmentHistory(current),
     kind === "safety" ? responsePolicy(current) : null]);

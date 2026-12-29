@@ -309,7 +309,7 @@ export default async function ClubHome({ params,searchParams }: {
                 .map(person => <option key={person.account_id} value={person.account_id}>{person.name}</option>)}</select></label>
               <label>Handover documentation<textarea name="note" maxLength={4000} required /></label>
             </ClubForm>}
-          {handovers.map(handover => <div key={handover.id}>
+          {handovers.map(handover => <div key={handover.id} id={`item-${handover.id}`}>
             <h3>{handover.name} · {handover.approved_at ? "Approved" : handover.cancelled_at ? "Cancelled" : "Awaiting approval"}</h3>
             <Checklist title={`Handover checklist for ${handover.name}`} items={[
               { key:"incoming",label:"Incoming lead chosen",state:"done",detail:handover.name },

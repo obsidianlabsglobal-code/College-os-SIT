@@ -102,7 +102,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
             <label>Time to set aside (h)<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
           </ActionForm></details>}
       </>}
-      {records.length ? <ul className="items nx-timeline">{records.map(r => <li key={r.id}><article aria-label={r.title} className="stack">
+      {records.length ? <ul className="items nx-timeline">{records.map(r => <li key={r.id} id={`item-${r.id}`}><article aria-label={r.title} className="stack">
         <div className="row spread"><h3>{r.title}</h3><span className={r.state === "submitted" ? "tag tag-attention" : "tag"}>{devState[r.state]}</span></div>
         <p className="meta">{r.faculty} · {r.department} · {r.completed_on} · {r.hours} h · {r.evidence}{r.decision_reason && ` · ${r.decision_reason}`}</p>
         {current.role === "hod" && r.state === "submitted" && <ActionForm action={planningAction} context={current} operation="dev-decide" label="Record verification">
@@ -141,7 +141,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Title<input name="title" required maxLength={200} /></label>
           <label>Summary<textarea name="summary" required maxLength={2000} /></label>
         </ActionForm></details>}
-      {projects.length ? <ul className="items">{projects.map(p => <li key={p.id}><article aria-label={p.title} className="stack">
+      {projects.length ? <ul className="items">{projects.map(p => <li key={p.id} id={`item-${p.id}`}><article aria-label={p.title} className="stack">
         <div className="row spread"><h3>{p.title}</h3><span className={p.state === "proposed" ? "tag tag-attention" : "tag"}>{projectState[p.state]}</span></div>
         <p className="meta">{p.department} · Lead {p.lead}{p.disclosure === "institution" && " · Disclosed to the institution"}{p.decision_reason && ` · ${p.decision_reason}`}</p>
         {current.role !== "principal" && <p>{p.summary}</p>}

@@ -22,12 +22,15 @@ import { shellFacts } from "../lib/shell";
 import { pendingStudentCount } from "../lib/student-admission";
 import { pendingStaffCount } from "../lib/staff-join";
 import { redirect } from "next/navigation";
+import { waitingFor } from "../lib/waiting";
 
 export { roleLabels };
 
 /** The transport module is part of every build (app/transport); search still asks. */
 export const transportBuilt = true;
 
+/** Joiners have a badge of their own, so they are not counted twice. */
+const decidedHere = (rows: Awaited<ReturnType<typeof waitingFor>>) => rows.reduce((n, r) => n + (["student_joining", "staff_joining"].includes(r.key) ? 0 : r.n), 0);
 /** A badge that cannot be counted is left out; the page around it stays. */
 const noBadge = (error: unknown) => { reportPart("menu.badge", error); return 0; };
 
@@ -46,11 +49,13 @@ export async function Chrome({ user, current, section = "/", title, children, sk
 }) {
   // A college that requires the privacy notice shows it before any workspace page. Read together with the menu's own facts
   // (lib/shell.ts, one round trip); the redirect still happens before anything renders.
-  const [shell, options, cookieJar, chosen, studentsWaiting, staffWaiting] = await Promise.all([current ? shellFacts(current) : null,
+  const [shell, options, cookieJar, chosen, studentsWaiting, staffWaiting, decisions] = await Promise.all([current ? shellFacts(current) : null,
     workspaces(user.id), cookies(), current ? preferences(current) : null,
     // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
     // office's college (the same rule as the approvals list; other roles count 0).
-    current ? pendingStudentCount(current).catch(noBadge) : 0, current ? pendingStaffCount(current).catch(noBadge) : 0]);
+    current ? pendingStudentCount(current).catch(noBadge) : 0, current ? pendingStaffCount(current).catch(noBadge) : 0,
+    // Everything somebody asked and this person decides (lib/waiting.ts); the home and My work ask for the same and share the answer.
+    current && current.role !== "student" ? waitingFor(current.institution, current.account, current.role).then(decidedHere, noBadge) : 0]);
   const branding = shell?.branding, unread = noticesRead ? 0 : shell?.unread ?? 0;
   if (current && shell?.consent && !skipConsent) redirect(`/consent?${workspaceQuery(current)}`);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
@@ -59,9 +64,9 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   // Which pages this role is offered, and in which group: lib/workspace-menu.ts. The office and HOD have no Transport page (it
   // answers 404 for them), so their menus leave it out.
   const menu = current ? workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }) : null;
-  const badges: Partial<Record<PagePath, number>> = { "/notices": unread, "/approvals/students": studentsWaiting, "/approvals/staff": staffWaiting };
+  const badges: Partial<Record<PagePath, number>> = { "/notices": unread, "/approvals/students": studentsWaiting, "/approvals/staff": staffWaiting, "/work": decisions };
   const link = ({ path, href, label, short, icon, hint }: MenuItem) => ({ href, label, short, icon, hint, area: areaOf(path), active: path === section && !onAction,
-    badge: badges[path], badgeLabel: path.startsWith("/approvals/") ? "waiting" : undefined });
+    badge: badges[path], badgeLabel: path.startsWith("/approvals/") || path === "/work" ? "waiting" : undefined });
   // The page's part of the college: one colour and one icon, in the menu and at the top of the page alike.
   const area: Area = onAction ? "attendance" : areaOf(section), mark: IconName = onAction ? "check" : menuPages[section].icon;
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";

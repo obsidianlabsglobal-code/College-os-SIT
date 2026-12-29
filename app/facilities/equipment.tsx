@@ -30,7 +30,7 @@ export function EquipmentRequests({ current, items, requests, teachers, steps }:
         {current.role === "student" && <label>Supervising teacher<select name="supervisor" required defaultValue=""><option value="" disabled>Choose</option>
           {teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
       </ActionForm></details>}
-    {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}><article aria-label={`${r.item} · ${r.purpose}`} className="stack">
+    {requests.length ? <ul className="items">{requests.map(r => <li key={r.id} id={`item-${r.id}`}><article aria-label={`${r.item} · ${r.purpose}`} className="stack">
       <div className="row spread"><h3>{r.item}</h3><span className={r.state === "requested" || r.hand_over_today ? "tag tag-attention" : "tag"}>
         {requestState[r.state]}{r.state === "returned" && r.condition ? ` · ${condition[r.condition]}` : ""}</span></div>
       <p className="meta">{r.from_on === r.to_on ? r.from_on : `${r.from_on} to ${r.to_on}`} · {r.purpose} · {r.requester}{r.supervisor ? ` · supervised by ${r.supervisor}` : ""} · {r.location}</p>
@@ -84,7 +84,7 @@ export function EquipmentRegister({ current, items, steps }: { current: Scope; i
         <td>{(steps.get(e.id)?.length ?? 0) + e.history.length ? `${(steps.get(e.id)?.length ?? 0)} recorded ${(steps.get(e.id)?.length ?? 0) === 1 ? "step" : "steps"}` : "—"}</td></tr>)}</tbody>
     </table>{items.some(e => e.history.length || steps.get(e.id)?.length) && <div className="stack">{items.map(e => <div key={e.id}>{history(e)}</div>)}</div>}</div>
     {proposals.length > 0 && <div className="stack" role="group" aria-label="Disposals waiting for the principal"><h3>Disposals waiting for the principal</h3>
-      <ul className="items">{proposals.map(e => <li key={e.id}><article aria-label={`Disposal of ${e.name}`} className="stack">
+      <ul className="items">{proposals.map(e => <li key={e.id} id={`item-${e.id}`}><article aria-label={`Disposal of ${e.name}`} className="stack">
         <p><strong>{e.name}</strong> · {e.location}</p><p className="meta">Proposed by {e.proposal!.proposer}: {e.proposal!.reason}</p>
         {current.role === "principal" && <ActionForm action={equipmentAction} context={current} operation="disposal" label="Record decision">
           <input type="hidden" name="change" value={e.proposal!.id} />

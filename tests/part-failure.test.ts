@@ -58,7 +58,7 @@ test("a home whose main content cannot be read fails as a whole", async () => {
 test("a leader's list that is only partly there is not called clear", async () => {
   const { value } = await without("staff_leave", () => homeView(as.get("principal")!, zone));
   assert.ok(!(value instanceof Error));
-  assert.ok(value.missing!.includes("leave requests"));
+  assert.ok(value.missing!.includes("leave requests to decide"));
   assert.notEqual(value.main.title, "Nothing is waiting for you");
 });
 

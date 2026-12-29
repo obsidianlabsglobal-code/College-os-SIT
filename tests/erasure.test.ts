@@ -5,9 +5,10 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { Pool, type PoolClient } from "pg";
 import { db, joinTransaction } from "../lib/db";
-import { carryOutErasure, erasures, erasuresDone, erasuresWaiting, partWords, prepareErasure, stopErasure } from "../lib/erasure";
+import { carryOutErasure, erasures, erasuresDone, partWords, prepareErasure, stopErasure } from "../lib/erasure";
+import { myWork } from "../lib/work";
 import type { Scope } from "../lib/scope";
-import { answerDeletion, askDeletion, myDeletionRequests } from "../lib/your-data";
+import { answerDeletion, askDeletion, myDeletionRequests, withdrawDeletion } from "../lib/your-data";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 import { leftOf, tablesWith } from "./support/person-left";
 
@@ -15,6 +16,7 @@ const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL })
 const as = new Map<string, Scope>(), one = (alias: string) => as.get(alias)!, tag = randomUUID().slice(0, 6), i = f.institution;
 const admin2: Scope = { institution: i, account: `erase-admin-${tag}`, role: "admin" };
 const made: string[] = [admin2.account];
+const toDelete = async (who: Scope) => (await myWork(who, "q")).filter(w => w.source === "Data to delete");
 before(async () => {
   for (const url of [process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL]) assert.ok(url && ["127.0.0.1", "localhost"].includes(new URL(url).hostname));
   for (const [alias, [, , role]] of Object.entries(personas)) {
@@ -193,9 +195,9 @@ test("nothing goes without an agreed request, two different people and the typed
   await refused(() => prepareErasure(first, { request: a.request, name: " " }), /Type the person/);
   await prepareErasure(first, { request: a.request, name });
   assert.deepEqual(await kept(a.who.account), before, "the first check deletes nothing");
-  assert.equal((await erasuresWaiting(first)).n, 0, "it is not the first person's to decide");
-  assert.equal((await erasuresWaiting(admin2)).n, 1);
-  assert.equal((await erasuresWaiting(one("principal"))).n, 1);
+  assert.equal((await toDelete(first)).length, 0, "it is not the first person's to decide");
+  assert.equal((await toDelete(admin2)).length, 1);
+  assert.equal((await toDelete(one("principal"))).length, 1);
   await refused(() => carryOutErasure(first, { request: a.request, name }), /a second person/);
   await refused(() => carryOutErasure(admin2, { request: a.request, name: "Someone Else" }), /name does not match/);
   await owner.query("UPDATE erasure SET prepared_at=now()-interval '15 days' WHERE request_id=$1", [a.request]);
@@ -216,6 +218,30 @@ test("nothing goes without an agreed request, two different people and the typed
   assert.deepEqual((await owner.query("SELECT action FROM audit_event WHERE entity_id=$1 ORDER BY id", [a.request])).rows.map(r => r.action),
     ["privacy.deletion_asked", "privacy.deletion_agreed", "privacy.erasure_prepared", "privacy.erasure_stopped", "privacy.erasure_prepared", "privacy.erasure_done"]);
   assert.deepEqual(await myDeletionRequests({ ...a.who }).then(r => r.length), 1);
+});
+
+test("the person can take an agreed deletion back until the second press, and not after it", async () => {
+  const a = await student(7), before = await kept(a.who.account), first = one("admin");
+  await a.agree();
+  assert.equal((await myDeletionRequests(a.who))[0].open, true);
+  const waited = (await toDelete(admin2)).length;
+  await prepareErasure(first, { request: a.request, name: a.name });
+  assert.equal((await toDelete(admin2)).length, waited + 1);
+  await assert.rejects(withdrawDeletion(one("faculty"), a.request), /already/);
+  await withdrawDeletion(a.who, a.request);
+  assert.equal((await toDelete(admin2)).length, waited, "nobody is asked for it any more");
+  await assert.rejects(carryOutErasure(admin2, { request: a.request, name: a.name }), /./);
+  await assert.rejects(prepareErasure(first, { request: a.request, name: a.name }), /agreed request/);
+  assert.deepEqual(await kept(a.who.account), before, "nothing was deleted");
+  // Both press at the same moment: either it is taken back and nothing goes, or it is done and taking back is refused.
+  const b = await student(8);
+  await b.agree();
+  await prepareErasure(first, { request: b.request, name: b.name });
+  const [back, done] = await Promise.allSettled([withdrawDeletion(b.who, b.request), carryOutErasure(admin2, { request: b.request, name: b.name })]);
+  assert.notEqual(back.status, done.status);
+  assert.equal((await kept(b.who.account)).goals, done.status === "fulfilled" ? 0 : 1);
+  if (done.status === "rejected") await carryOutErasure(admin2, { request: b.request, name: b.name }).then(() => assert.fail("deleted after it was taken back"), () => undefined);
+  else await assert.rejects(withdrawDeletion(b.who, b.request), /already/);
 });
 
 test("what has to be finished first is said, staff work is never taken away, and another college keeps its part", async () => {

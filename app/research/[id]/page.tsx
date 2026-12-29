@@ -26,7 +26,7 @@ function Outputs({ actor, space, milestone, when }: { actor: Scope; space: Works
     <div className="row spread"><h3>{milestone.title}</h3>
       <span className={milestone.overdue && !accepted ? "tag tag-attention" : "tag"}>{milestone.done ? "Done" : accepted ? "Output accepted" : milestone.overdue ? "Overdue" : "Open"}</span></div>
     <p className="meta">Due {milestone.due_on}</p>
-    {milestone.outputs.length ? <ul className="items" aria-label={`Outputs for ${milestone.title}`}>{milestone.outputs.map(o => <li key={o.id} className="stack">
+    {milestone.outputs.length ? <ul className="items" aria-label={`Outputs for ${milestone.title}`}>{milestone.outputs.map(o => <li key={o.id} id={`item-${o.id}`} className="stack">
       <div className="row spread"><strong>{o.author}</strong><span className={o.state === "submitted" ? "tag tag-attention" : "tag"}>{outputState[o.state]}</span></div>
       <p className="meta">Sent {when(o.submitted_at)}{o.late ? " · after the due date" : ""}</p>
       <p style={{ whiteSpace: "pre-wrap" }}>{o.summary}</p>

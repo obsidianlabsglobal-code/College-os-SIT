@@ -58,7 +58,7 @@ export async function ResumeReviewQueue({ actor }: { actor: Scope }) {
   const when = date();
   return <section className="panel stack" aria-labelledby="resume-queue-title">
     <h2 id="resume-queue-title">Résumés to review</h2>
-    {queue.length ? <ul className="items">{queue.map(r => <li key={r.id}><article className="stack" aria-label={`Résumé from ${r.student}`}>
+    {queue.length ? <ul className="items">{queue.map(r => <li key={r.id} id={`item-${r.id}`}><article className="stack" aria-label={`Résumé from ${r.student}`}>
       <h3>{r.student}</h3>
       <p className="meta">Draft version {r.revision} · shared {when.format(r.requested_at)}</p>
       <pre className="prose-text" style={{ whiteSpace: "pre-wrap" }}>{r.body}</pre>

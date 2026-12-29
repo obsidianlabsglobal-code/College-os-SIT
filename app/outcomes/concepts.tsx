@@ -40,7 +40,7 @@ export function StaffConcepts({ current, concepts, outcomes, questions }: { curr
     <h2 id="concept-list-title">Concepts</h2>
     <p className="meta">Concepts sit under an approved course outcome. Tag practice-quiz questions with them so each student sees their own practice evidence per concept. It is never a grade and never counts towards attainment.</p>
     <p className="meta">The department head approves each concept before it can be used in graded questions and assessments. A retired concept stays on questions that already use it but cannot be chosen again.</p>
-    {concepts.length ? <ul className="items">{concepts.map(k => <li key={k.id}><article aria-label={`Concept ${k.name}`} className="stack">
+    {concepts.length ? <ul className="items">{concepts.map(k => <li key={k.id} id={`item-${k.id}`}><article aria-label={`Concept ${k.name}`} className="stack">
       <div className="row spread"><span><strong>{k.course} · {k.code} · {k.name}</strong>{k.description ? ` · ${k.description}` : ""}</span>
         <span className={k.state === "proposed" ? "tag tag-attention" : "tag"}>{conceptStateLabel[k.state]}</span></div>
       <span className="meta">{k.questions} tagged practice question{k.questions === 1 ? "" : "s"}{k.reason ? ` · ${k.reason}` : ""}{k.retire_reason ? ` · Retired: ${k.retire_reason}` : ""}</span>

@@ -83,7 +83,7 @@ export async function OfficeChallenges({ actor }: { actor: Scope }) {
         <input type="hidden" name="challenge" value={b.id} /></ActionForm>}
     </article></li>)}</ul> : <p className="empty-state">No problem briefs yet.</p>}
     <h3>Submitted proposals</h3>
-    {queue.length ? <ul className="items">{queue.map(p => <li key={p.id}><article aria-label={`Proposal ${p.title}`} className="stack">
+    {queue.length ? <ul className="items">{queue.map(p => <li key={p.id} id={`item-${p.id}`}><article aria-label={`Proposal ${p.title}`} className="stack">
       <div className="row spread"><h4>{p.title}</h4><span className={p.state === "submitted" ? "tag tag-attention" : "tag"}>{proposalStateLabel[p.state]}</span></div>
       <p className="meta">For {p.challenge} · {p.partner} · Team: {p.members.join(", ")}</p>
       <p className="prose-text">{p.summary}</p>

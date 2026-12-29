@@ -5,6 +5,7 @@ import { requestCategories, type RequestCategory } from "./connected";
 import { db, transaction } from "./db";
 import { marksPercent, publishedMarksOf, type PublishedMarks } from "./published-marks";
 import type { Scope } from "./scope";
+import { tellDeciders } from "./waiting";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
 import { tripServiceStateSql } from "./transport/service-state";
@@ -82,6 +83,7 @@ export const authorizedFacultySql = (institution: string, student: string, accou
 async function log(client: Pick<PoolClient, "query">, institution: string, actor: string, entity: string, action: string, subject?: string) {
   await client.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id) VALUES ($1,$2,$3,$4,$5)",
     [institution, actor, entity, action, subject ?? null]);
+  await tellDeciders(client, institution, actor, entity, action);
 }
 
 async function holdMember(client: PoolClient, scope: Scope, role: "admin" | "student") {
@@ -681,6 +683,7 @@ export function requestGuardianMeeting(actor: GuardianActor, raw: unknown) {
     if (!ok.window) throw new WorkflowError("Choose a time at least 12 hours from now and within 60 days.");
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO guardian_meeting (institution_id,link_id,faculty_id,requested_by,topic,starts_at)
       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [access.institution_id, input.link, input.faculty, actor.id, input.topic, ok.at]);
+    await log(client, access.institution_id, actor.id, row.id, "guardian.meeting_requested", access.student_id);
     return row.id;
   });
 }

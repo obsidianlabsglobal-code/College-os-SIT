@@ -84,7 +84,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
               text:b.state==="confirmed"?"Confirmed":"Awaiting decision",tone:b.state}))}
             note="Bookings for the resources you look after. Green is confirmed; amber waits for a custodian decision." />; })()}
         {!bookings.length && <p className="empty-state">No bookings are available on this page for your current custodian assignments.</p>}
-        {bookings.slice(0,25).map(booking=><article key={booking.id} className="stack">
+        {bookings.slice(0,25).map(booking=><article key={booking.id} id={`item-${booking.id}`} className="stack">
           <h3>{booking.name}</h3><p>{date.format(booking.starts)} to {date.format(booking.ends)} ({timezone})</p>
           <p>{states[booking.state as keyof typeof states]}</p>
           <EquipmentCustody current={actor} booking={booking} custody={equipment.get(booking.id)} custodian date={date}/>

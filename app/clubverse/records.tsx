@@ -44,7 +44,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
     </details>
     <details className={styles.detail}><summary>Achievements</summary>
       {!data.achievements.length&&<p className="empty-state">No achievement claims are visible to you.</p>}
-      {data.achievements.map(item=><article key={item.id} className="stack">
+      {data.achievements.map(item=><article key={item.id} id={`item-${item.id}`} className="stack">
         <h3>{item.title}</h3><p>{item.requester} · Evidence: {item.source}</p>
         <p>{item.decision==="verified"?"Verified":item.decision==="declined"?"Not verified":"Awaiting review"}</p>
         {(office||officer) && !item.mine && !item.decision && form("achievement-review","Record achievement decision",
@@ -59,7 +59,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
     </details>
     <details className={styles.detail}><summary>Community archive</summary>
       {!data.archive.length&&<p className="empty-state">No archive records are visible to you.</p>}
-      {data.archive.map(item=><article key={item.id} className="stack">
+      {data.archive.map(item=><article key={item.id} id={`item-${item.id}`} className="stack">
         <h3>{item.title}</h3><p>{archiveLabels[item.kind]} · {item.reference}</p><p className="prose-text">{item.summary}</p>
         {(office||officer)&&<p>{item.decision==="approved"?"Approved":item.decision==="declined"?"Declined":"Awaiting office review"}</p>}
         {office && !item.decision && form("archive-review","Record archive decision",

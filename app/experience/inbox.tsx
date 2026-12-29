@@ -5,31 +5,10 @@ import { automation } from "../actions/automation";
 import styles from "./inbox.module.css";
 import { formats } from "../../lib/locale-format";
 import { preferences } from "../../lib/preferences";
+import { notificationLink } from "../../lib/notification-link";
 
-type Item = { id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null };
-/** Where a notification opens. Shared with the delivery history (SL-011). */
-export const notificationLink = (item: Pick<Item, "kind" | "entity_id">, query: string) =>
-  ["assignment", "reminder", "result"].includes(item.kind) ? `/assignments/${item.entity_id}?${query}`
-  : item.kind === "class" || item.kind === "attendance" || item.kind === "cover" ? `/timetable?${query}&session=${item.entity_id}#class-details`
-  : item.kind === "notice" ? `/notices?${query}&notice=${item.entity_id}#notice-${item.entity_id}`
-  : item.kind === "student_record" ? `/activity-points?${query}#record-${item.entity_id}`
-  : item.kind === "material" ? `/materials?${query}#material-${item.entity_id}`
-  : item.kind === "case" ? `/cases?${query}`
-  : item.kind === "correction" ? `/timetable?${query}#corrections`
-  : item.kind === "partnership" ? `/partnerships?${query}`
-  : item.kind === "meeting" ? `/meetings?${query}`
-  : item.kind === "escalation" ? `/automation?${query}`
-  : item.kind === "mail_limit" ? `/admin/channels?${query}`
-  : item.kind === "account" ? `/settings?${query}#password-title`
-  : item.kind === "fee" ? `/fees?${query}`
-  : item.kind === "library_hold" ? `/facilities?${query}#my-holds`
-  : item.kind === "loan_due" ? `/facilities?${query}#loans-title`
-  : item.kind === "bus" || item.kind === "bus_eta" ? `/transport?${query}#bus-alerts`
-  : item.kind === "exam_seat" ? `/exams?${query}`
-  : item.kind === "sport" ? `/sports?${query}`
-  : item.kind === "attendance_shortage" ? `/timetable?${query}#attendance`
-  : item.kind === "attendance_digest" ? `/mentoring?${query}#mentee-attendance` : `/requests?${query}`;
-
+export { notificationLink };
+type Item = { id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; place?: string | null };
 /** Automation inbox shared by every role. Items are already access-checked by `notifications()`. */
 export async function Inbox({ items, current, query, title, timezone, className }: {
   items: Item[]; current: Scope; query: string; title: string; timezone: string; className?: string;

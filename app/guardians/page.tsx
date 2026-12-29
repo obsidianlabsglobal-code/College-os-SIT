@@ -67,7 +67,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
         <h2 id="identity-checks">Identity checks</h2>
         <p className="meta">Check the person in person against a document. Record only what you checked and the outcome. Do not upload or copy the document.</p>
         {!waiting.length && <p className="empty-state">No guardian is waiting for a check.</p>}
-        {waiting.map(l => <article key={l.id} className="stack" aria-label={`Check ${l.guardian_name} for ${l.student}`}>
+        {waiting.map(l => <article key={l.id} id={`item-${l.id}`} className="stack" aria-label={`Check ${l.guardian_name} for ${l.student}`}>
           <h3>{l.guardian_name} · {relationshipLabel[l.relationship]} of {l.student}</h3>
           <p className="meta">{l.guardian_email} · {l.initiated_by === "office" ? "Recorded by the office" : "Invited by the student"}</p>
           <ActionForm action={guardianWorkspace} context={current} operation="check-identity" label="Record check">
@@ -130,7 +130,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
               return <td key={l.id}>{on ? <span className="tag">Shared</span> : <span className="meta">No</span>}</td>; })}</tr>)}</tbody>
         </table></div>
       </section>}
-      {links.map(l => <section key={l.id} className="panel stack" aria-label={`Guardian ${l.guardian_name ?? l.guardian_email}`}>
+      {links.map(l => <section key={l.id} id={`item-${l.id}`} className="panel stack" aria-label={`Guardian ${l.guardian_name ?? l.guardian_email}`}>
         <h2>{l.guardian_name ?? l.guardian_email} · {relationshipLabel[l.relationship]}</h2>
         <p className="meta">{l.guardian_email} · {stateLabel[l.state]}</p>
         {verificationStep(l.state) !== null && <VerificationStepper current={verificationStep(l.state)!} done={l.state === "active"} />}
@@ -199,7 +199,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
     <section className="panel stack" aria-labelledby="guardian-meetings">
       <h2 id="guardian-meetings">Meeting requests</h2>
       {!inbox.meetings.length && <p className="empty-state">No meeting requests.</p>}
-      {inbox.meetings.map(m => <article key={m.id} className="stack" aria-label={`Meeting with ${m.guardian}`}>
+      {inbox.meetings.map(m => <article key={m.id} id={`item-${m.id}`} className="stack" aria-label={`Meeting with ${m.guardian}`}>
         <h3>{m.guardian} · about {m.student}</h3>
         <p className="meta">{when(m.starts_at)} · {meetingState[m.state] ?? m.state}{m.place ? ` · ${m.place}` : ""}{m.note ? ` · ${m.note}` : ""}</p>
         <p className="prose-text">{m.topic}</p>

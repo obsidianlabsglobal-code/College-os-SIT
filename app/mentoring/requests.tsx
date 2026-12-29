@@ -23,7 +23,7 @@ export async function MentorshipRequests({ current }: { current: Scope }) {
         {listings?.listings.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
       <label>Why you would like a mentor<textarea name="reason" required maxLength={500} /></label>
     </ActionForm>}
-    {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}><article aria-label={`Mentor request from ${r.student}`} className="stack">
+    {requests.length ? <ul className="items">{requests.map(r => <li key={r.id} id={`item-${r.id}`}><article aria-label={`Mentor request from ${r.student}`} className="stack">
       <div className="row spread"><strong>{current.role === "student" ? (r.mentor ? `Mentor: ${r.mentor}` : "Mentor chosen by the office") : r.student}</strong>
         <span className={r.state === "pending" ? "tag tag-attention" : "tag"}>{stateLabel[r.state]}</span></div>
       <p className="prose-text">{r.reason}</p>

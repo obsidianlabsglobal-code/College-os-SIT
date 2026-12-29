@@ -18,6 +18,7 @@ export const retentionRules = [
   { table: "sign_in_lock", column: "last_at", keep: "2 days", days: 2, label: "Wrong password counts (the wait at sign-in)" },
   { table: "search_recent", column: "searched_at", keep: "90 days", days: 90, label: "Recent searches", perCollege: { floor: 7, ceiling: 180 } },
   { table: "record_access", column: "opened_at", keep: "365 days", days: 365, label: "Who opened a student's records" },
+  { table: "record_watch", column: "noticed_at", keep: "365 days", days: 365, label: "Alerts about many records opened" },
 ] as const;
 
 type Rule = (typeof retentionRules)[number];

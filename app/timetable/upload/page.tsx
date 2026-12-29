@@ -46,7 +46,7 @@ export default async function TimetableUpload({ searchParams }: { searchParams: 
 
     {saver && waiting.length > 0 && !opened && <section className="panel" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Sent by teachers ({waiting.length})</h2>
-      <ul className={styles.uploads}>{waiting.map(u => <li key={u.id}>
+      <ul className={styles.uploads}>{waiting.map(u => <li key={u.id} id={`item-${u.id}`}>
         <p><strong>{u.section}</strong> · {u.file_name}</p>
         <p className="meta">Sent by {u.uploader} · {when.dateTime(u.created_at)}</p>
         <div className={styles.uploadActions}>

@@ -8,6 +8,7 @@ import { handedOverSince } from "./class-revision";
 import { decidesCorrection } from "./corrections";
 import { currentPushStatus, nightHeldKinds } from "./push";
 import { heldCase, quickWindow } from "./quick-alerts-sql";
+import { stillWaiting, waitingKinds } from "./waiting";
 import { notSuspendedSql } from "./suspension-sql";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
@@ -448,18 +449,19 @@ export const roleKinds: Record<Scope["role"], string[]> = {
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
 export async function notifications(current: Scope) {
-  return (await notificationRows(current, false, 20)).map(row => ({ id: row.id, kind: row.kind, entity_id: row.entity_id, title: row.title, created_at: row.created_at, read_at: row.read_at }));
+  return (await notificationRows(current, false, 20)).map(row => ({ id: row.id, kind: row.kind, entity_id: row.entity_id, title: row.title, created_at: row.created_at, read_at: row.read_at, place: row.place }));
 }
 
 /** SL-011: the member's own in-app delivery history under the same access checks, muted kinds included and marked. */
 export const inAppHistory = (current: Scope, limit = 50) => notificationRows(current, true, limit);
 
 async function notificationRows(current: Scope, includeMuted: boolean, limit: number) {
-  return (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; muted: boolean }>(
-    `SELECT n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
+  return stillWaiting(current, (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; muted: boolean; place: string | null }>(
+    `SELECT CASE WHEN n.kind='exam_seat' THEN CASE $3 WHEN 'student' THEN (SELECT ps.sitting_id::text FROM exam_seat ps WHERE ps.institution_id=n.institution_id AND ps.plan_id=n.entity_id AND ps.student_id=n.recipient_id LIMIT 1)
+         ELSE (SELECT pv.room_id::text FROM exam_seating_invigilator pv WHERE pv.institution_id=n.institution_id AND pv.plan_id=n.entity_id AND pv.account_id=n.recipient_id AND pv.live ORDER BY pv.room_id LIMIT 1) END END AS place,n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
-     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='cover' AND $3='faculty')
+     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='record_watch' AND $3 IN ('admin','principal')) OR (n.kind='cover' AND $3='faculty')
          OR (n.kind='exam_seat' AND $3 IN ('student','faculty')) OR n.kind='account'
          OR (n.kind IN ('bus','bus_eta') AND $3 IN ('student','faculty')))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
@@ -525,14 +527,18 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          WHEN n.kind='bus_eta' THEN n.created_at>clock_timestamp()-interval '3 hours'
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.
          WHEN n.kind='mail_limit' THEN $3='admin' AND n.entity_id=n.institution_id
+         -- Something this person decides (lib/waiting.ts): the caller leaves out what no longer waits for them. Not mutable, like a class to cover.
+         WHEN n.kind LIKE 'decide\\_%' THEN true
+         -- Many private records opened (lib/record-access.ts): policy, so not mutable.
+         WHEN n.kind='record_watch' THEN EXISTS (SELECT 1 FROM record_watch rw WHERE rw.institution_id=n.institution_id AND rw.id=n.entity_id AND rw.reader_id<>n.recipient_id)
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
            SELECT 1 FROM partnership_agreement a WHERE a.institution_id=n.institution_id AND a.id=n.entity_id AND a.state='approved')
          -- Request items: the office's queue alerts, and a student's own request closing.
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id AND ($3<>'student' OR q.student_id=n.recipient_id))
        END
      ORDER BY n.created_at DESC LIMIT $6`,
-    [current.institution, current.account, current.role, roleKinds[current.role], includeMuted, limit],
-  )).rows;
+    [current.institution, current.account, current.role, [...roleKinds[current.role], ...waitingKinds(current.role)], includeMuted, limit],
+  )).rows);
 }
 
 export async function markNotificationRead(current: Scope, id: string) {

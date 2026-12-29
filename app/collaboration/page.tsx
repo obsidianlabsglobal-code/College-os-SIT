@@ -30,7 +30,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
       <DoneNotice done={params.done} messages={doneMessages} />
       <section className="panel stack" aria-labelledby="approvals-title">
         <h2 id="approvals-title">Awaiting your approval</h2>
-        {pending.length ? <ul className="items">{pending.map(share => <li key={share.id}><article aria-label={share.title} className="stack">
+        {pending.length ? <ul className="items">{pending.map(share => <li key={share.id} id={`item-${share.id}`}><article aria-label={share.title} className="stack">
           <div className="row spread"><h3>{share.title}</h3><span className="tag tag-attention">{itemKindLabel[share.kind]}</span></div>
           <p className="meta">{share.owner} wants to share this with {share.collaborator} · {share.department} · {when.format(share.created_at)}</p>
           {share.note && <p className="prose-text">{share.note}</p>}

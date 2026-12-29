@@ -76,7 +76,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
 
     <section className="panel stack" aria-labelledby="history-title">
       <h2 id="history-title">Versions</h2>
-      {sets.length ? <ul className="items">{sets.map(s => <li key={s.id} className="stack">
+      {sets.length ? <ul className="items">{sets.map(s => <li key={s.id} id={`item-${s.id}`} className="stack">
         <div className="row spread"><strong>Version {s.version}</strong><span className={s.state === "proposed" || s.state === "returned" ? "tag tag-attention" : "tag"}>{stateLabel[s.state]}</span></div>
         <span className="meta">{s.indicators.map(i => `${i.label} ${direction[i.direction]} ${i.target}%`).join(" · ")}</span>
         <span className="meta">Proposed by {s.proposer} on {day.format(s.proposed_at)}{s.decider ? ` · decided by ${s.decider}${s.decided_at ? ` on ${day.format(s.decided_at)}` : ""}: ${s.reason}` : ""}</span>

@@ -58,7 +58,7 @@ export default async function ImprovementPlans({ searchParams }: { searchParams:
     </section>}
     {waiting.length > 0 && <section className="panel stack" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Awaiting your decision</h2>
-      <ul className="items">{waiting.map(p => <li key={p.id}><article className="stack" aria-label={`Decide ${p.title}`}>
+      <ul className="items">{waiting.map(p => <li key={p.id} id={`item-${p.id}`}><article className="stack" aria-label={`Decide ${p.title}`}>
         <h3>{p.title}</h3><p>{p.purpose}</p>
         <p className="meta">{p.department ?? "Whole college"} · {p.starts_on} to {p.ends_on} · Version {p.revision} · Sent by {p.submitted_by}</p>
         <ol className="items">{p.goals.map(g => <li key={g.id}><strong>{g.goal}</strong> · Target: {g.target}</li>)}</ol>

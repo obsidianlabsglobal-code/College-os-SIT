@@ -75,7 +75,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
 
     <section className="panel stack" aria-labelledby="co-title">
       <h2 id="co-title">Course outcomes</h2>
-      {outcomes.length ? <ul className="items">{outcomes.map(k => <li key={k.id}><article aria-label={`${k.course} ${k.code}`} className="stack">
+      {outcomes.length ? <ul className="items">{outcomes.map(k => <li key={k.id} id={`item-${k.id}`}><article aria-label={`${k.course} ${k.code}`} className="stack">
         <div className="row spread"><h3>{k.course} · {k.code}</h3><span className={k.state === "proposed" ? "tag tag-attention" : "tag"}>{{ proposed: "Awaiting decision", approved: "Approved", returned: "Returned" }[k.state]}</span></div>
         <p>{k.statement}</p>
         <p className="meta">Maps to {k.mapping.map(m => `${m.code} (${m.level})`).join(", ")} · proposed by {k.proposer}{k.reason ? ` · ${k.reason}` : ""}</p>

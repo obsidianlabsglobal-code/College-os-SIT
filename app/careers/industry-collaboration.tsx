@@ -27,7 +27,7 @@ export async function StudentCollaborations({ actor }: { actor: Scope }) {
   return <section className="panel stack" aria-labelledby="my-collab-title">
     <h2 id="my-collab-title">Industry collaborations</h2>
     <p className="meta">You take part only if you agree, and you can withdraw at any time. {protectedNote}</p>
-    <ul className="items">{rows.map(c => <li key={c.id}><article aria-label={c.title} className="stack">
+    <ul className="items">{rows.map(c => <li key={c.id} id={`item-${c.id}`}><article aria-label={c.title} className="stack">
       <div className="row spread"><h3>{c.title}</h3><span className={c.my_state === "invited" ? "tag tag-attention" : "tag"}>{participantStateLabel[c.my_state]}</span></div>
       <p className="meta">{c.partner} · Until {c.ends_on} · {collaborationStateLabel[c.state]}</p>
       <p className="prose-text">{c.scope}</p>
@@ -65,7 +65,7 @@ export async function OfficeCollaborations({ actor }: { actor: Scope }) {
     {rows.length ? <ul className="items">{rows.map(c => {
       const consented = c.participants.filter(p => p.state === "consented");
       const live = c.state === "approved" && c.current;
-      return <li key={c.id}><article aria-label={`Collaboration ${c.title}`} className="stack">
+      return <li key={c.id} id={`item-${c.id}`}><article aria-label={`Collaboration ${c.title}`} className="stack">
         <div className="row spread"><h3>{c.title}</h3><span className={c.state === "proposed" ? "tag tag-attention" : "tag"}>{collaborationStateLabel[c.state]}</span></div>
         <p className="meta">{c.partner} · Until {c.ends_on}{c.decision_note ? ` · Principal’s note: ${c.decision_note}` : ""}</p>
         <p className="prose-text">{c.scope}</p>

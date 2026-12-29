@@ -39,7 +39,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
     </section>
     <section className="panel stack" aria-labelledby="meetings-title">
       <h2 id="meetings-title">Your meetings</h2>
-      {rows.length ? <ul className="items">{rows.map(m => <li key={m.id}><article aria-label={m.title} className="stack">
+      {rows.length ? <ul className="items">{rows.map(m => <li key={m.id} id={`item-${m.id}`}><article aria-label={m.title} className="stack">
         <div className="row spread"><h3>{m.title}</h3><span className="tag">{when.format(m.starts_at)} · {m.duration_minutes} min</span></div>
         <p className="meta">Organizer {m.organizer} · {m.participants.map(p => p.name).join(", ")}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{m.agenda}</p>

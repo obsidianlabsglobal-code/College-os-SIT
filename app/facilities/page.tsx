@@ -120,7 +120,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     <section className="panel stack" aria-labelledby="bookings-title">
       <h2 id="bookings-title">{admin ? "Booking requests" : "My bookings"}</h2>
       {(admin || current.role === "hod") && <p><Link href={`/facilities/labs?${query}`}>{admin ? "Department labs and lab allocation requests" : "Department laboratories"}</Link></p>}
-      {booked.length ? <ul className="items">{booked.map(b => <li key={b.id}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
+      {booked.length ? <ul className="items">{booked.map(b => <li key={b.id} id={`item-${b.id}`}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
         <div className="row spread"><h3>{b.room}</h3><span className={b.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[b.state]}</span></div>
         <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}
           {b.expected_attendance ? ` · ${b.expected_attendance} expected` : ""}</p>
@@ -165,7 +165,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <ul className="items">{released.map(h => <li key={h.id}><strong>{h.title}</strong>
           <p className="meta">The copy is no longer kept for you. Reason: {h.reason}. If you still need it, place a hold again.</p></li>)}</ul></div>}
       {waiting.length > 0 && <div className="stack" role="group" id="my-holds" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
-        <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
+        <ul className="items">{waiting.map(h => <li key={h.id} id={`item-${h.id}`} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
           {h.ready_at ? <span className="tag tag-attention">Ready to collect</span> : <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span>}</li>)}</ul>
         {!admin && waiting.some(h => h.ready_at) && <p className="meta">Collect it at the library desk. If you no longer need it, cancel the hold so the next person can have it.</p>}</div>}
       {admin && <details><summary>Add a holding</summary>
@@ -183,7 +183,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
             {choices.equipment.map(e => <option key={e.id} value={`equipment:${e.id}`}>Equipment · {e.name}</option>)}</select></label>
           <label>Borrower<select name="borrower" required>{choices.people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label>Due<input type="date" name="due" required /></label></ActionForm></details>}
-      {myLoans.length ? <ul className="items">{myLoans.map(l => <li key={l.id}><article aria-label={`${l.item} · ${l.borrower}`} className="stack">
+      {myLoans.length ? <ul className="items">{myLoans.map(l => <li key={l.id} id={`item-${l.id}`}><article aria-label={`${l.item} · ${l.borrower}`} className="stack">
         <div className="row spread"><h3>{l.item}</h3><span className={l.overdue ? "tag tag-attention" : "tag"}>{l.returned_at ? `Returned · ${l.condition}` : l.overdue ? "Overdue" : `Due ${l.due_on}`}</span></div>
         <p className="meta">{l.kind === "book" ? "Book" : "Equipment"} · {l.borrower}</p>
         {l.renewable && <ActionForm action={operationsAction} context={current} operation="renew" label="Renew for 14 days" secondary><input type="hidden" name="loan" value={l.id} /></ActionForm>}

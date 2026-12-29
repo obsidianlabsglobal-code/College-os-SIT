@@ -30,6 +30,7 @@ export function changeMentorDiscovery(scope: Scope, raw: unknown) {
       await client.query(`INSERT INTO mentor_listing(institution_id,faculty_id,expertise,state) VALUES($1,$2,$3,'pending')
         ON CONFLICT(institution_id,faculty_id) DO UPDATE SET expertise=EXCLUDED.expertise,state='pending',revision=mentor_listing.revision+1`,
       [institution,account,input.expertise]);
+      await audit(client,scope,institution,"mentor.offered",undefined,account);
     } else if (input.operation === "withdraw") {
       const changed = await client.query("UPDATE mentor_listing SET state='withdrawn',revision=revision+1 WHERE institution_id=$1 AND faculty_id=$2 AND state<>'withdrawn'",[institution,account]);
       if (!changed.rowCount) throw unavailable();

@@ -389,7 +389,7 @@ export async function AdminBoard({ current, timezone, settings, attendance, all 
     </section>
     {waiting.length > 0 && <section className="panel" aria-labelledby="allocation-decisions">
       <h2 id="allocation-decisions">Teaching allocation proposals</h2>
-      <ul className={styles.people}>{waiting.map(p => <li key={p.id}>
+      <ul className={styles.people}>{waiting.map(p => <li key={p.id} id={`item-${p.id}`}>
         <h3>{p.faculty} → {p.offering}</h3><p className="meta">Proposed by {p.proposed_by}: {p.reason}</p>
         <ActionForm action={planningAction} context={current} operation="allocation-decide" label="Record allocation decision">
           <input type="hidden" name="proposal" value={p.id} />

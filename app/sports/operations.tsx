@@ -66,7 +66,7 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Return at<input type="datetime-local" name="end" required /></label>
           <p className="meta">The sports office reviews your request and, if it approves, assigns one of the college&apos;s own vehicles. Nothing is booked with outside companies.</p>
         </ActionForm></details>}
-      {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id}><RouteCard title={t.destination} tag={labels[t.state]} tone={t.state==="requested"?"attention":"calm"}
+      {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id} id={`item-${t.id}`}><RouteCard title={t.destination} tag={labels[t.state]} tone={t.state==="requested"?"attention":"calm"}
         from={{label:"From",place:college ?? "The college",time:`Leaves ${when.format(t.depart_at)}`}} to={{label:"To",place:t.destination,time:`Back ${when.format(t.return_at)}`}}
         facts={[["Squad",`${t.seats} seats`],["Vehicle",t.vehicle ?? (t.state==="requested"?"Office assigns on approval":"None assigned")]]}>
         <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>

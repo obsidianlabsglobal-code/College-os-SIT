@@ -14,7 +14,7 @@ const span = (l: LeaveRow, f: Formatters) => `${f.day(l.starts_on)}${l.ends_on !
 const days = (l: LeaveRow) => l.half_day ? "½ day" : `${(Date.parse(l.ends_on) - Date.parse(l.starts_on)) / 86400000 + 1} day${l.ends_on === l.starts_on ? "" : "s"}`;
 
 export function LeaveCard({ leave, f, teacher, children }: { leave: LeaveRow; f: Formatters; teacher?: boolean; children?: ReactNode }) {
-  return <li className={styles.card} data-state={leave.state}>
+  return <li id={`item-${leave.id}`} className={styles.card} data-state={leave.state}>
     <h3>{teacher ? `${leave.teacher} · ` : ""}{leave.kind} · {span(leave, f)}</h3>
     <p><span className={leave.state === "declined" ? "tag tag-attention" : "tag"}>{stateLabel[leave.state]}</span> <span className="meta">{days(leave)}{leave.recorded_by_hod ? " · recorded by the department head" : ""}</span></p>
     <p className="meta">Reason: {leave.reason}</p>

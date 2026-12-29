@@ -55,7 +55,7 @@ export default async function Partnerships({ searchParams }: { searchParams: Pro
     </section>}
     <section className="panel stack" aria-labelledby="agreements-title">
       <h2 id="agreements-title">Agreements</h2>
-      {rows.length ? <ul className="items">{rows.map(a => <li key={a.id}><article className="stack" aria-label={a.partner}>
+      {rows.length ? <ul className="items">{rows.map(a => <li key={a.id} id={`item-${a.id}`}><article className="stack" aria-label={a.partner}>
         <div className="row spread"><h3>{a.partner}</h3>{tag(a)}</div>
         <p>{a.purpose}</p>
         <p className="meta">{a.department ?? "Whole college"} · {a.starts_on} to {a.ends_on} · Recorded by {a.recorded_by}{a.decided_by ? ` · ${a.decided_by}: ${a.decision_reason}` : ""}</p>

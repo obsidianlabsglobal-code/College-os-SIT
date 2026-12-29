@@ -5,7 +5,8 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db, routeDatabase } from "../lib/db";
 import { draftNotice, markNoticesRead, notices, publishNotice, unreadNotices } from "../lib/connected";
-import { notifications, runJobs } from "../lib/automation";
+import { notifications, roleKinds, runJobs } from "../lib/automation";
+import { phoneKinds, preferences, saveSubscriptions } from "../lib/preferences";
 import { transportRoutesPublished } from "../lib/transport/catalog";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -75,6 +76,16 @@ test("the principal publishes to the whole college; every member is told once, i
   assert.equal((await told(id)).length, expected);
 
   const student = as.get("student")!;
+  // A person who switched phone alerts for notices off gets none on the phone; in the app the notice is there as before.
+  const phone = async () => (await owner.query<{ state: string }>(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind) VALUES ($1,$2,'Fictional','Fictional','/notices','notice') RETURNING phone_state AS state`,
+    [student.institution, student.account])).rows[0].state;
+  const saved = await preferences(student), in_app = roleKinds.student.filter(k => !saved.muted_kinds.includes(k)), on = phoneKinds.filter(k => k !== "transport" && !saved.muted_push_kinds.includes(k));
+  try {
+    await saveSubscriptions(student, roleKinds.student, { in_app, phone: on.filter(k => k !== "notice") });
+    assert.equal(await phone(), "muted");
+  } finally { await saveSubscriptions(student, roleKinds.student, { in_app, phone: on }); }
+  assert.equal(await phone(), "waiting");
+  await owner.query("DELETE FROM push_message WHERE account_id=$1 AND title='Fictional'", [student.account]);
   assert.ok((await notifications(student)).some(n => n.kind === "notice" && n.entity_id === id && !n.read_at), "the student's inbox lists it");
   assert.ok(await unreadNotices(student) >= 1);
   assert.equal((await notices(student, "published")).find(n => n.id === id)?.unread, true);

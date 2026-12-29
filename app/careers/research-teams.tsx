@@ -56,7 +56,7 @@ export async function StudentResearchTeams({actor,selected}: {actor:Scope;select
           <TeamAction actor={actor} project={invitation.project} operation="decline" label="Decline invitation" /></div>
       </li>)}</ul> : <p className="empty-state">No pending team invitations.</p>}
     </div>}
-    {teams.length ? <ul className="items">{teams.slice(0,12).map(team=><li key={team.project_id}>
+    {teams.length ? <ul className="items">{teams.slice(0,12).map(team=><li key={team.project_id} id={`item-${team.project_id}`}>
       <h3>{team.title}</h3><TeamDetails team={team}/>
       {team.joined && <p><Link href={`/research/${team.project_id}?${workspaceQuery(actor)}`}>Open the project workspace for {team.title}</Link></p>}
       {team.joined ? <TeamAction actor={actor} project={team.project_id} operation="leave" label="Leave team"/>

@@ -67,7 +67,8 @@ export default async function YourData({ searchParams }: { searchParams: Promise
         <strong>{request.what === "everything" ? "Everything the college may delete" : request.details}</strong>
         <span><span className="tag">{deletionStates[request.state]}</span> Asked on {when.format(request.asked_at)}</span>
         {request.answer && <span>The college wrote: {request.answer}</span>}
-        {request.state === "open" && <ActionForm action={yourDataAction} context={current} operation="delete-withdraw" label="Take back this request" secondary><input type="hidden" name="request" value={request.id} /></ActionForm>}
+        {request.state === "agreed" && request.open && <span className="meta">Nothing is deleted yet. You can still take this back.</span>}
+        {request.open && <ActionForm action={yourDataAction} context={current} operation="delete-withdraw" label="Take back this request" secondary><input type="hidden" name="request" value={request.id} /></ActionForm>}
       </li>)}</ul>}
       {!waiting && <ActionForm action={yourDataAction} context={current} operation="delete-ask" label="Send to the college office">
         <fieldset><legend>What to delete</legend>

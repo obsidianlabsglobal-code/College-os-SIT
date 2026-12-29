@@ -38,7 +38,7 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <label>Idea name<input name="title" required maxLength={160} /></label>
           <label>Summary<textarea name="summary" required maxLength={3000} /></label>
         </ActionForm></details>
-      {mine.length ? <ul className="items">{mine.map(idea => <li key={idea.id}><FounderIdea idea={idea} actor={current} projects={projects} /></li>)}</ul>
+      {mine.length ? <ul className="items">{mine.map(idea => <li key={idea.id} id={`item-${idea.id}`}><FounderIdea idea={idea} actor={current} projects={projects} /></li>)}</ul>
         : <p className="empty-state">No ideas yet. A new idea is private until you choose to share it.</p>}
     </section>}
 
@@ -59,7 +59,7 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <td>{idea.application ? applicationLabel[idea.application.state] : "No application"}</td>
           <td>{idea.application ? `${idea.application.milestones.filter(m => m.state === "met").length} of ${idea.application.milestones.length}` : ""}</td></tr>)}</tbody>
       </table></div>}
-      {cell.length ? <ul className="items">{cell.map(idea => <li key={idea.id}><CellIdea idea={idea} actor={current} /></li>)}</ul>
+      {cell.length ? <ul className="items">{cell.map(idea => <li key={idea.id} id={`item-${idea.id}`}><CellIdea idea={idea} actor={current} /></li>)}</ul>
         : <p className="empty-state">No idea has been shared with the incubation cell.</p>}
     </section>}
 
@@ -71,14 +71,14 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <label>Invention title<input name="title" required maxLength={160} /></label>
           <label>Description<textarea name="description" required maxLength={5000} rows={6} /></label>
         </ActionForm></details>
-      {filed.length ? <ul className="items">{filed.map(d => <li key={d.id}><InventorDisclosure d={d} actor={current} /></li>)}</ul>
+      {filed.length ? <ul className="items">{filed.map(d => <li key={d.id} id={`item-${d.id}`}><InventorDisclosure d={d} actor={current} /></li>)}</ul>
         : <p className="empty-state">No disclosures yet.</p>}
     </section>}
 
     {current.role === "principal" && <section className="panel stack" aria-labelledby="ip-review-title">
       <h2 id="ip-review-title">Invention disclosures to review</h2>
       <p className="meta">Only you can review these. Each time this page shows a disclosure, the audit log records that you read it.</p>
-      {filed.length ? <ul className="items">{filed.map(d => <li key={d.id}><ReviewerDisclosure d={d} actor={current} /></li>)}</ul>
+      {filed.length ? <ul className="items">{filed.map(d => <li key={d.id} id={`item-${d.id}`}><ReviewerDisclosure d={d} actor={current} /></li>)}</ul>
         : <p className="empty-state">No disclosures are waiting.</p>}
     </section>}
   </Chrome>;
