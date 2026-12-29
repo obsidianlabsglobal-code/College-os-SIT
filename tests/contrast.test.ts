@@ -90,3 +90,11 @@ test("the menu's big button reads on its own page too, where it is the current p
 test("a clash and a cancelled class read on every subject's colour", () => {
   assert.deepEqual(failing(["danger"], families.map(f => `${f}-tint`), 4.5), []);
 });
+test("in high contrast what is chosen is filled with the device's own colour, and marks without words are drawn", () => {
+  const block = readFileSync("app/nexus.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").match(/@media \(forced-colors: active\) \{\s*\.nx-slab([\s\S]*?)\n\}/)?.[1] ?? "", rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const rule = (part: string, says: RegExp) => rules.some(([, at, what]) => at.includes(part) && says.test(what));
+  for (const chosen of ["[aria-current]", '[aria-pressed="true"]', '[role="tab"][aria-selected="true"]', '.more-trigger[data-current="true"]'])
+    assert.ok(rule(chosen, /background: Highlight !important[\s\S]*color: HighlightText !important/), chosen);
+  assert.ok(rule("label:has(input:checked)", /outline: \dpx solid Highlight/), "a ticked box whose own square is hidden");
+  for (const mark of [".nx-more-dots b", "i[data-count]", ".app-main .hero::before"]) assert.ok(rule(mark, /background: CanvasText/), mark);
+});

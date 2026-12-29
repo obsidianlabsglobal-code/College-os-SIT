@@ -76,3 +76,31 @@ test("the timetable page shows a class once: a line for a day, a grid or a list 
   assert.match(page, /className=\{grid \? "only-phone" : undefined\}/);
   assert.match(page, /nextElsewhere = upcoming && !sessions\.some/);
 });
+
+test("a class in the laptop's week says its short name, when it begins and where, each as a whole line", async () => {
+  const { DayCalendar } = await import("../app/experience/teaching-charts"), full = "Programming Fundamentals and Computational Thinking Laboratory", at = (clock: string) => new Date(`2027-01-04T${clock}:00+05:30`);
+  const html = renderToStaticMarkup(createElement(DayCalendar, { days: ["2027-01-04"], timezone, label: "Week", entries: [{ id: "a", title: full, short: "Programming Fundamentals Lab", lines: ["Lecture hall 204"], start: at("09:05"), finish: at("10:55"),
+    kind: "lab", cancelled: false, clash: false, href: "#a", who: "Dr. Venkataramana Fictional" }] })), block = html.match(/<a [^>]*class="block"[\s\S]*?<\/a>/)![0];
+  assert.equal(words(block.replace(/<span class="sr-only">.*?<\/span>/g, "")).trim(), "Programming Fundamentals Lab 9:05 AM Lecture hall 204");
+  assert.ok(block.includes(`<span class="sr-only">${full}</span>`) && /title="[^"]*9:05 AM to 10:55 AM[^"]*Venkataramana/.test(block), "the rest is one look away");
+  const css = readFileSync("app/experience/teaching-charts.module.css", "utf8"), rule = css.match(/\n\.block \{([^}]*)\}/)![1] + css.match(/\n\.block strong \{([^}]*)\}/)![1] + css.match(/\n\.block small \{([^}]*)\}/)![1];
+  assert.match(rule, /flex-flow: column wrap/);
+  assert.doesNotMatch(rule, /ellipsis|nowrap/);
+  const draw = (minutes: number, lines: string[]) => renderToStaticMarkup(createElement(DayCalendar, { days: ["2027-01-04"], timezone, label: "Week", entries: [{ id: "a", title: full, short: "Programming Fundamentals Lab", lines, start: at("09:00"),
+    finish: new Date(+at("09:00") + minutes * 60_000), kind: "lab", cancelled: false, clash: false, href: "#a" }] })).replace(/title="[^"]*"/, "");
+  assert.doesNotMatch(draw(55, ["Room 1"]), /Room 1/, "a name of three lines and the time fill an hour");
+  assert.match(draw(110, ["Section D", "Room 1"]), /Section D<[\s\S]*Room 1</);
+});
+test("the timetable page offers the week once, and no core page speaks of the system or of authority", () => {
+  const page = readFileSync("app/timetable/page.tsx", "utf8");
+  assert.doesNotMatch(page, /"My week"|Present marks divided/);
+  assert.doesNotMatch(readFileSync("app/transport/passes.tsx", "utf8"), /pass in NEXUS/);
+  assert.doesNotMatch(readFileSync("app/timetable/attendance-group-copy.tsx", "utf8"), /authorized/);
+});
+test("a part of a section has the next heading level: rooms, a mentee's figures, a class of the department", async () => {
+  const { CampusTwin, EvidenceCard } = await import("../app/experience/campus3-charts");
+  const html = renderToStaticMarkup(createElement(CampusTwin, { title: "Rooms", rooms: [{ id: "r", name: "Room 1", location: "Block B", kind: "room", busy: null }] as never }))
+    + renderToStaticMarkup(createElement(EvidenceCard, { name: "Asha", subjects: [{ key: "s", course: "Physics", scored: 8, max: 10, low: false }], weeks: [{ week: "2027-01-04", present: 3, recorded: 4 }] }));
+  assert.deepEqual([...html.matchAll(/<h(\d)/g)].map(m => m[1]), ["3", "3", "3"]);
+  assert.doesNotMatch(readFileSync("app/leadership/boards.tsx", "utf8"), /<h4/);
+});

@@ -140,3 +140,5 @@
 .tile p:last-child { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .badge { display: inline-grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 12px; background: var(--tile); color: var(--on-accent);
   font: 700 var(--text-sm)/1 var(--font-body); }
+/* High contrast: a mark that is only a filled background is drawn in the colour of the text. */
+@media (forced-colors: active) { .checklist li:is([data-state="done"], [data-state="missing"], [data-state="stopped"]) .mark { background: CanvasText; } .checklist .mark { forced-color-adjust: none; border-color: CanvasText !important; } .checklist li[data-state="done"] .mark::after { border-color: Canvas; } }

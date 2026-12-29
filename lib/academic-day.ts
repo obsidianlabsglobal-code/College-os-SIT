@@ -47,11 +47,11 @@ const ownSubjects = `ARRAY(SELECT mr.offering_id FROM roster mr JOIN membership 
 type Session = {
   id:string; offering_id:string; section_id:string; room_id:string; faculty_id:string;
   state:"draft"|"published"|"cancelled"|"conducted"; revision:number; series_id:string; change_reason:string|null;
-  start:Date; finish:Date; course:string; section:string; room:string; teacher:string; substitute:string|null; substitute_id:string|null; attendance:"present"|"absent"|"late"|"bus delay excuse"|null;
+  start:Date; finish:Date; course:string; /** The code or short name the college entered. */ code:string|null; section:string; room:string; teacher:string; substitute:string|null; substitute_id:string|null; attendance:"present"|"absent"|"late"|"bus delay excuse"|null;
 };
 
 const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.faculty_id,s.state,s.revision,s.series_id,s.change_reason,
-  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,coalesce(s.teacher_pending,u.name) AS teacher,
+  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,c.code,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,coalesce(s.teacher_pending,u.name) AS teacher,
   mark.effective AS attendance,cover.name AS substitute,cover.id AS substitute_id
   FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -99,7 +99,7 @@ export async function nextClass(scope:Scope) {
 /** A teacher's own classes, and those they cover, for the week from `today`: what their home draws as the line of the day. */
 export async function teacherDays(scope:Scope, today:string) {
   if (scope.role!=="faculty") return [];
-  return (await db.query<{id:string;course:string;section:string;start:Date;finish:Date}>(`SELECT s.id,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,lower(s.slot) AS start,upper(s.slot) AS finish
+  return (await db.query<{id:string;course:string;code:string|null;section:string;start:Date;finish:Date}>(`SELECT s.id,c.name AS course,c.code,sec.name||coalesce(' · '||lb.name,'') AS section,lower(s.slot) AS start,upper(s.slot) AS finish
     FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
     LEFT JOIN lab_batch lb ON (lb.institution_id,lb.id)=(s.institution_id,s.batch_id)

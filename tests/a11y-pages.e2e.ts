@@ -10,7 +10,7 @@ import type { Role } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import { signInAs } from "./support/core-jobs";
 import { fullDay } from "./support/full-day";
-import { collectPage, judgePage, type Fault } from "./support/page-check";
+import { collectPage, judgePage, unseenInHighContrast, type Fault } from "./support/page-check";
 import { rolePages } from "./support/role-pages";
 
 const people: [Role, string, number, number][] = [["student", "student", 60, 2], ["faculty", "faculty", 60, 2], ["hod", "hod", 60, 2], ["admin", "admin", 60, 2], ["principal", "principal", 60, 2], ["transport", "replacement", 60, 1], ["driver", "replacement", 60, 1]];
@@ -79,6 +79,24 @@ test("a full day, the roll sheet and the menu on it", async ({ page }) => {
       faults.push(...(await look(page, inCollege(path, day.institution, role))).map(x => `${role} ${short(path)} at ${x.width} ${x.theme}, ${x.rule}: ${x.at} ${x.detail ?? ""}`));
       // Someone who asked for less motion gets a page that stands still. (What follows the scrolling is not a movement of its own.)
       faults.push(...await page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSAnimation && a.timeline instanceof DocumentTimeline && a.playState === "running").map(a => `moves although less motion is asked for: ${(a as CSSAnimation).animationName}`)));
+    }
+  }
+  expect(faults).toEqual([]);
+});
+
+test("high contrast shows what is chosen, ticked and marked", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  const day = await fullDay(), faults: string[] = [];
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce", forcedColors: "active" });
+  for (const [person, role, paths] of [[day.student, "student", busy], [day.teacher, "faculty", ["/", "/timetable", "/timetable?view=week", `/attendance/take?session=${day.session}`]]] as const) {
+    await signInAs(page, person);
+    for (const path of paths) for (const [width, height] of [[390, 844], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(inCollege(path, day.institution, role));
+      await settled(page);
+      faults.push(...(await page.evaluate(unseenInHighContrast)).map(what => `${role} ${short(path)} at ${width}: ${what}`));
+      // The timetable is the page this was missed on: it always has a chosen day and a chosen view.
+      if (path.startsWith("/timetable")) expect(await page.locator("main nav [aria-current], main ol [aria-current]").count()).toBeGreaterThan(1);
     }
   }
   expect(faults).toEqual([]);

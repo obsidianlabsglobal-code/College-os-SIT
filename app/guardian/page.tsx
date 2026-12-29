@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "../../lib/auth";
+import { firstName } from "../../lib/first-name";
 import { guardianHome, relationshipLabel, type LinkState } from "../../lib/guardian";
 import { viewerLocale } from "../../lib/locale-format";
 import { Chrome } from "../chrome";
@@ -35,11 +36,11 @@ export default async function GuardianHome() {
   const user = session.user;
   const { invitations, links } = await guardianHome({ id: user.id, email: user.email });
   const day = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(d);
-  const name = user.name.includes("@") ? "" : user.name.trim().split(/\s+/)[0];
+  const name = user.name.includes("@") ? "" : firstName(user.name);
   return <Chrome user={user} current={null}>
     <div className={homeStyles.home}>
       <header className={homeStyles.head}>
-        <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}.</> : "Welcome."}</h1>
+        <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}{name.endsWith(".") ? "" : "."}</> : "Welcome."}</h1>
         <p>Guardian · {user.email}</p>
       </header>
       {invitations.map(i => <section key={i.id} className={`panel stack ${homeStyles.invitation}`} aria-label={`Invitation from ${i.student}`}>

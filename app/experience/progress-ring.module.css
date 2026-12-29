@@ -3,7 +3,8 @@
 .track { fill: none; stroke: var(--lilac); stroke-width: 9; }
 .value { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; }
 .ring[data-met] .value { stroke: var(--success); }
-.target { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+/* What is needed: a dot on the ring itself, never a line beside the figure, which would read as a minus. */
+.target { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
 .ring figcaption { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.15; }
 .ring strong { font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .ring span { max-inline-size: 72cqi; justify-self: center; font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -13,17 +14,16 @@
   @keyframes draw { from { stroke-dasharray: 0 300; } }
 }
 
-/* Living Geometry, full pass: chart grammar. Quiet track, 2 px target tick, figures in tabular numerals; the value draws once and the tick lands after it. */
+/* Living Geometry, full pass: chart grammar. Quiet track, figures in tabular numerals; the value draws once. */
 .track { stroke: var(--chart-track); stroke-width: 8; }
 .value { stroke: var(--chart-1); stroke-width: 8; }
 .ring[data-met] .value { stroke: var(--chart-success); }
-.target { stroke-width: 2; }
 .ring strong { font-weight: 650; }
 @media (prefers-reduced-motion: no-preference) {
   .value { animation-duration: var(--motion-chart); animation-timing-function: var(--motion-easing); }
 }
 
-/* Premium families (10 Dec): met = mint, below = apricot, on a tinted track. The figure and target tick still say it in words. */
+/* Premium families (10 Dec): met = mint, below = apricot, on a tinted track. The figure still says it. */
 .track { stroke: var(--lavender-tint); }
 .value { stroke: var(--lavender-strong); }
 .ring[data-below] .value { stroke: var(--apricot-strong); }
@@ -33,3 +33,4 @@
 .ring[data-hue] { container-type: normal; }
 .ring[data-hue] strong { font: 700 var(--text-lg)/1.2 var(--font-display); }
 .ring[data-hue] span { max-inline-size: none; font-size: var(--text-sm); }
+@media (forced-colors: active) { .track { stroke: GrayText !important; } .value { stroke: Highlight !important; } .target { fill: CanvasText; stroke: Canvas; } }

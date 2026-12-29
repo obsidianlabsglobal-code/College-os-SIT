@@ -134,7 +134,7 @@ export function CampusTwin({ rooms, title }: { rooms: readonly TwinRoomData[]; t
     {[...groups].map(([location, list]) => {
       const busy = list.filter(r => r.busy).length;
       return <div key={location} className={styles.twinGroup}>
-        <div className={styles.twinHead}><h4>{location}</h4><span>{busy} of {list.length} in use now</span></div>
+        <div className={styles.twinHead}><h3>{location}</h3><span>{busy} of {list.length} in use now</span></div>
         <span className={styles.twinStrip} aria-hidden="true">{list.map(r => <i key={r.id} data-busy={r.busy ?? "free"} />)}</span>
         <ul className={styles.twinTiles}>{list.map(r => <li key={r.id} data-busy={r.busy ?? "free"}>
           <strong>{r.name}</strong>
@@ -283,7 +283,7 @@ export function EvidenceCard({ name, subjects, weeks, children }: { name: string
   const pct = (a: number, b: number) => `${Math.round(100 * a / b)}%`;
   return <div className={styles.evidence} role="group" aria-label={`Evidence for ${name}`}>
     {subjects.length > 0 && <div className={styles.evidenceMarks}>
-      <h4>Published internal marks</h4>
+      <h3>Published internal marks</h3>
       <ul>{subjects.map(s => <li key={s.key} data-low={s.low || undefined}>
         <span>{s.course}</span>
         <span className={styles.progressTrack} aria-hidden="true"><span style={{ inlineSize: pct(s.scored, s.max) }} /></span>
@@ -291,7 +291,7 @@ export function EvidenceCard({ name, subjects, weeks, children }: { name: string
       </li>)}</ul>
     </div>}
     {counted.length > 0 && <div className={styles.evidenceTrend}>
-      <h4>Attendance by week</h4>
+      <h3>Attendance by week</h3>
       <Sparkline values={counted.map(w => w.present / w.recorded)} label={`${name} weekly attendance: ${counted.map(w => `${attendancePercentage(w.present, w.recorded)}%`).join(", ")}`} />
       <p className={styles.note}>{counted.length === 1 ? `One week recorded: ${attendancePercentage(counted[0].present, counted[0].recorded)}%.`
         : `Latest week ${attendancePercentage(counted.at(-1)!.present, counted.at(-1)!.recorded)}% · ${counted.length} weeks recorded`}</p>

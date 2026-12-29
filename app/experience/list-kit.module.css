@@ -103,4 +103,4 @@ a.title:focus-visible { outline: none; box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
   .row { transition: background-color var(--motion-hover, 120ms) var(--motion-easing, ease); }
 }
-@media (forced-colors: active) { .slots[data-line] .row { border: 1px solid CanvasText; } .slots[data-line] .row[data-emphasis="live"] { outline: 3px solid Highlight; } .row::before { forced-color-adjust: none; background: CanvasText; } }
+@media (forced-colors: active) { .slots[data-line] .row { border: 1px solid CanvasText; } .slots[data-line] .row[data-emphasis="live"] { outline: 3px solid Highlight; } .row::before, .slots[data-line]::before, .slots[data-line] .slot::before, .free[data-now]::before { forced-color-adjust: none; background: CanvasText; } }

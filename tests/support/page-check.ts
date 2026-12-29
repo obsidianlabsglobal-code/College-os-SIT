@@ -226,3 +226,38 @@ export function collectPage({ focus }: { focus: boolean }): PageFacts {
   }).slice(0, 5).map(el => `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${(el.textContent ?? "").trim().slice(0, 40)}" to ${Math.round(el.getBoundingClientRect().right)} px`) : [];
   return { lang: document.documentElement.lang, title: document.title, width: W, scrollWidth: document.documentElement.scrollWidth, wide, nodes: list };
 }
+
+/** Runs inside the page while the device asks for high contrast: everything on the screen that is chosen (a day, a tab, the current page, a ticked box) is
+ * looked at as it is and as it would be without being chosen. Said are those that look the same but for the weight of their letters, and small marks nobody can see. */
+export function unseenInHighContrast(): string[] {
+  const look = (el: Element) => [el, ...el.querySelectorAll("*")].map(e => { const s = getComputedStyle(e);
+    return [s.backgroundColor, s.borderTopColor, s.borderTopWidth, s.outlineStyle === "none" ? "" : `${s.outlineColor} ${s.outlineWidth}`, s.color].join(" "); }).join("|");
+  const shown = (el: Element) => el.checkVisibility() && el.getBoundingClientRect().width > 2, name = (el: Element) => (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40), found: string[] = [];
+  document.documentElement.append(Object.assign(document.createElement("style"), { textContent: "* { transition: none !important; }" }));
+  for (const state of ["aria-current", "aria-pressed", "aria-selected", "data-current"])
+    for (const el of document.querySelectorAll(`[${state}]:not([${state}="false"])`)) {
+      if (!shown(el)) continue;
+      const was = el.getAttribute(state)!, chosen = look(el);
+      if (state === "aria-current") el.removeAttribute(state); else el.setAttribute(state, "false");
+      if (look(el) === chosen && !(state === "data-current" && el.querySelector("[aria-current]"))) found.push(`chosen looks like not chosen: "${name(el)}" (${state})`);
+      el.setAttribute(state, was);
+    }
+  for (const box of document.querySelectorAll<HTMLInputElement>("label input:checked")) {
+    const label = box.closest("label")!;
+    if (!shown(label) || Number(getComputedStyle(box).opacity) > 0 && box.getBoundingClientRect().width > 8 && getComputedStyle(box).clipPath === "none") continue; // the box itself shows its tick
+    const chosen = look(label.parentElement!);
+    box.checked = false;
+    if (look(label.parentElement!) === chosen) found.push(`ticked looks like not ticked: "${name(label)}"`);
+    box.checked = true;
+  }
+  // Marks without a word of their own: the dots of "More", the count under a day, the page's tile.
+  for (const [css, what, pseudo] of [[".nx-more-dots b", "the dots of More"], ["i[data-count]:not([data-count='0'])", "the mark under a day"], [".app-main .hero", "the page's tile", "::before"]])
+    for (const el of document.querySelectorAll(css)) {
+      if (!shown(el)) continue;
+      let at: Element | null = pseudo ? el : el.parentElement, paper = "rgba(0, 0, 0, 0)";
+      for (; at && /, 0\)$/.test(paper); at = at.parentElement) paper = getComputedStyle(at).backgroundColor;
+      const mark = getComputedStyle(el, pseudo).backgroundColor;
+      if (/, 0\)$/.test(mark) || mark === paper) { found.push(`cannot be seen: ${what}`); break; }
+    }
+  return found;
+}

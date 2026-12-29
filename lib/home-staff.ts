@@ -4,12 +4,13 @@ import { db } from "./db";
 import { escalatedRequests } from "./department";
 import { myRooms } from "./exam-seating";
 import { evaluationTotals } from "./faculty";
-import { dayPhrase, daysAway, LIST, type HomeItem, type HomeTone } from "./home-prompts";
+import { dayPhrase, daysAway, LIST, shortItem, type HomeItem, type HomeTone } from "./home-prompts";
 import { dayLine, dayWord } from "./home-day";
 import { rollSheetHref } from "./roll-entry";
 import { plural, type HomeFigure, type HomeMain, type HomeView } from "./home-view";
 import { orMissing } from "./part-failure";
 import { workspaceQuery, type Scope } from "./scope";
+import { shortWords } from "./short-subject";
 import { pendingStaffCount } from "./staff-join";
 import { pendingStudentCount } from "./student-admission";
 import { clockTime, dateFormat } from "./time-format";
@@ -84,8 +85,10 @@ export async function teacherHome(scope: Scope, timezone: string, { now = new Da
   const later = next && next.start > now ? next : undefined, soon = later && daysAway(later.start, now, timezone) === 0;
   const mark = fresh ?? (soon ? undefined : waiting[0]);
   const hours = (c: { start: Date; finish: Date }) => `${dayWord(c.start, now, timezone)}, ${clockTime(c.start, timezone)} to ${clockTime(c.finish, timezone)}`;
-  const after = later ? `Next: ${later.course}, ${later.section}, ${dayPhrase(later.start, now, timezone)} at ${clockTime(later.start, timezone)}` : undefined;
-  const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, subject: mark.course, detail: `${hours(mark)} · ${mark.room}`, note: after,
+  // The classes of today stand below with their names; one on another day is said here.
+  const after = later && !(soon && days.length) ? `Next: ${later.course}, ${later.section}, ${dayPhrase(later.start, now, timezone)} at ${clockTime(later.start, timezone)}` : undefined;
+  const courses = [...week, ...days].map(c => c.course), note = after && shortWords(after, [...courses, later!.course]);
+  const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, subject: mark.course, detail: `${hours(mark)} · ${mark.room}`, note, fullNote: note === after ? undefined : after,
       action: { label: "Take attendance", href: sheet(mark) } }
     : next ? { eyebrow: next.start <= now ? "Class now" : "Next class", live: next.start <= now, title: `${next.course}, ${next.section}`, subject: next.course, detail: `${hours(next)} · ${next.room}`,
       note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: page(next) } }
@@ -101,7 +104,7 @@ export async function teacherHome(scope: Scope, timezone: string, { now = new Da
     ...totals.pending ? [item("grading", `${plural(totals.pending, "submission")} to check`, "Not marked yet", `/grading?${query}&status=pending`)] : [],
     ...totals.awaiting ? [item("feedback", `${plural(totals.awaiting, "result")} not sent yet`, "Students see marks after you publish", `/grading?${query}&status=awaiting`)] : [],
   ];
-  return { main, missing, day: dayLine(days, now, timezone), ...cut(items, `/?${query}&all=1#home-needs`, all ? items.length : TEACHER_LINES), calm: "Nothing else needs you." };
+  return { main, missing, day: dayLine(days, now, timezone), ...cut(items.map(line => shortItem(line, courses)), `/?${query}&all=1#home-needs`, all ? items.length : TEACHER_LINES), calm: "Nothing else needs you." };
 }
 
 // ---- Department head, college office, principal ----

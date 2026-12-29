@@ -58,13 +58,14 @@ for (const [index, [person, role]] of people.entries())
         const line = main.getByRole("list", { name: /^(Today|Tomorrow|\w+day)/ });
         if (width === 1366 && await line.count()) {
           expect((await main.boundingBox())!.width).toBeGreaterThan(900);
-          await expect(line.getByRole("listitem").first()).toBeVisible();
-          // The mark of the present moment has a lane of its own: it never lies over a class or its name.
-          const mark = main.locator("[style*='--at']");
-          if (await mark.count()) { const [m, l] = [(await mark.boundingBox())!, (await line.boundingBox())!]; expect(m.y + m.height).toBeLessThanOrEqual(l.y); }
+          // Every class has its name on it, whole: nothing is wider or higher than its block.
+          for (const block of await line.getByRole("listitem").all()) {
+            await expect(block.locator("span").first()).toBeVisible();
+            expect(await block.evaluate(el => [el.scrollWidth <= el.clientWidth + 1, el.scrollHeight <= el.clientHeight + 1]), await block.innerText()).toEqual([true, true]);
+          }
         }
-        // One class is said in the card itself; a phone draws the strip of the day only from two classes on.
-        if (width === 390 && await line.count()) expect(await line.getByRole("listitem").count()).toBeGreaterThan(1);
+        // A phone names the next classes, two at most; the one on the card is not said twice.
+        if (width === 390 && await line.count()) expect(await line.locator("li[data-phone]").count()).toBeLessThanOrEqual(2);
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${role} at ${width}`).toBe(width);
         await page.screenshot({ path: info.outputPath(`home-${role}-${width}.png`), fullPage: true });
 

@@ -532,7 +532,20 @@ hr { border: 0; border-top: 1px solid var(--border); }
 @keyframes nx-beat { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes nx-spin { to { transform: rotate(1turn); } }
 @keyframes nx-shimmer { to { background-position: -200% 0; } }
-@media (forced-colors: active) { .nx-slab, .nx-rail { background-image: none; } .nx-avatar, .tag::before, .app-kicker::before { forced-color-adjust: auto; } }
+/* High contrast: the device paints every background in one colour, so a state that is only a background would vanish. What is chosen is filled with the
+   device's own colour for that, on every page; small marks are drawn in the colour of its text. */
+@media (forced-colors: active) {
+  .nx-slab, .nx-rail { background-image: none; } .nx-avatar, .tag::before { forced-color-adjust: auto; }
+  :is(:is(a, button, li:not(:has(a, button, form)), .nx-role-chip)[aria-current]:not([aria-current="false"]), [aria-pressed="true"], [role="tab"][aria-selected="true"], .more-trigger[data-current="true"]) {
+    forced-color-adjust: none; background: Highlight !important; border-color: Highlight !important; color: HighlightText !important; }
+  :is(a, button, li:not(:has(a, button, form)), .nx-role-chip)[aria-current]:not([aria-current="false"]) *, [aria-pressed="true"] *, [role="tab"][aria-selected="true"] *, .more-trigger[data-current="true"] * {
+    background-color: transparent !important; border-color: HighlightText !important; color: HighlightText !important; }
+  :is(a, button)[aria-current] i[data-count]:not([data-count="0"], [data-count=""]), .more-trigger[data-current="true"] .nx-more-dots b { background-color: HighlightText !important; }
+  :is(li, tr)[aria-current]:not([aria-current="false"]):has(a, button, form), label:has(input:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .nx-more-dots b, .nx-live, .app-kicker::before, i[data-count]:not([data-count="0"]) { forced-color-adjust: none; background: CanvasText !important; }
+  /* The page's tile: its icon alone, drawn in the colour of the text. */
+  .app-main .hero::before { forced-color-adjust: none; background: CanvasText; box-shadow: none; -webkit-mask: var(--area-icon) center / contain no-repeat; mask: var(--area-icon) center / contain no-repeat; }
+}
 @media (prefers-reduced-transparency: reduce) { .app-top { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--canvas); } }
 
 /* ---------- Sign-in: ink stage beside a quiet form ---------- */

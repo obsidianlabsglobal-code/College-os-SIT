@@ -17,6 +17,8 @@ import { preferences } from "../../lib/preferences";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { dayWords, visibleActions } from "../../lib/student-actions";
 import styles from "./academics.module.css";
+import { ShortName } from "../experience/short-name";
+import { shortNames } from "../../lib/short-subject";
 import { dateFormat } from "../../lib/time-format";
 
 // My academics: a ring for each subject with whether its class can be missed, what needs the student, what else is theirs (what has no record yet is one quiet line), then every
@@ -39,6 +41,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary, missing } = data;
   // Lowest first: the subject to be careful with leads. A subject with no class counted yet has nothing to say here.
   const standing = subjects.flatMap(s => s.plan?.counted ? [{ s, plan: s.plan, words: standWords(s.plan) }] : []).sort((a, b) => a.plan.present / a.plan.counted - b.plan.present / b.plan.counted || a.s.course.localeCompare(b.s.course));
+  const short = shortNames(subjects.map(({ course }) => ({ course })));
   const all = [...facts, ...missing.includes("your exams") ? [] : [{ key: "exam", label: "Next exam", empty: !summary.exam, value: summary.exam ? summary.exam.course : "", href: `/exams?${query}`,
     detail: summary.exam ? `${dayWords(summary.exam.start, now, timezone)}, ${summary.exam.title}` : "" }]], known = all.filter(fact => !fact.empty), none = all.filter(fact => fact.empty);
   const { shown, more } = visibleActions(actions, FIRST);
@@ -52,7 +55,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
         <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
         <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
           <ProgressRing value={plan.present} total={plan.counted} target={plan.minimum} hue={subjectHue(s.course)} label={`${s.course} attendance`} size={92} />
-          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a></li>)}</ul>
+          <a href={`#subject-${s.id}`}><strong><ShortName short={short(s.course)} full={s.course} /></strong><span className={styles.words}>{words.text}</span></a></li>)}</ul>
       </section>}
 
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">

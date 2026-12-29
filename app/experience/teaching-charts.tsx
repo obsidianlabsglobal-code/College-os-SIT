@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ClassroomConceptEvidence } from "../../lib/concepts";
 import { levelRanges, rubricLevels, type ReportPreview, type RubricMatrixRow, type OutcomeEvidenceCell } from "../../lib/teaching-visuals";
 import { subjectHue } from "../../lib/areas";
+import { ShortName } from "./short-name";
 import styles from "./teaching-charts.module.css";
 
 // Teaching visuals from the Design Bible (p17 Faculty Intelligence OS, p18 Department OS, Boards 03, 06 and 13). Real records only:
@@ -204,7 +205,7 @@ export function ExamCalendar({ sittings, timezone }: { sittings: readonly Calend
   </div>;
 }
 
-export type CalendarEntry = { id: string; title: string; detail: string; start: Date; finish: Date; kind: string; cancelled: boolean; clash: boolean; href: string;
+export type CalendarEntry = { id: string; title: string; /** Its name where space is small. */ short: string; /** Shown under it as long as there is room: who is taught, where. */ lines: readonly string[]; start: Date; finish: Date; kind: string; cancelled: boolean; clash: boolean; href: string;
   group?: string; who?: string };
 const MAX_GROUPS = 8;
 /** Overlap lanes for one set of entries: each entry gets the first lane that is free by its start. */
@@ -217,6 +218,15 @@ function laneFor<T extends { id: string; from: number; to: number }>(list: reado
     return [e.id, i] as const;
   }));
   return { lane, count: Math.max(1, ends.length) };
+}
+/** How many lines these words take where about `letters` fit in one; a word is never broken. */
+const linesOf = (text: string, letters: number) => text.split(" ").reduce((at, word) => at.used + word.length + 1 <= letters ? { ...at, used: at.used + word.length + 1 } : { lines: at.lines + 1, used: word.length }, { lines: 0, used: Infinity }).lines;
+/** What a block of the week has room for: the name, when it begins, then whole lines about where and who, as far as they fit. In pixels: an hour is 92 high,
+ * a line of the name 17.5, any other 15. */
+function fit(e: Pick<CalendarEntry, "short" | "lines">, hours: number, lanes: number) {
+  const high = hours * 92 - 15, name = Math.max(1, Math.floor(high / 17.5));
+  let left = high - Math.min(name, linesOf(e.short, 13 / lanes)) * 17.5 - 15;
+  return { name, lines: e.lines.filter(line => (left -= linesOf(line, 16 / lanes) * 15) >= 0) };
 }
 /** Board 03 "academic day": the timetable as a day or week grid of hours, each class placed at its real start and length.
  *  When the classes belong to several class sections, a row of chips picks one section; on a phone one section always shows
@@ -235,15 +245,15 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
   const groups = prefer && named.includes(prefer) ? [prefer, ...named.filter(g => g !== prefer)] : named;
   const multi = groups.length > 1 && groups.length <= MAX_GROUPS;
   const g = (e: { group?: string }) => (e.group ? groups.indexOf(e.group) : -1);
-  const kindWords: Record<string, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
   const name = `cal-${days[0]}-${days.length}`;
-  const block = (e: (typeof placed)[number], lane: number, lanes: number, glane: number, glanes: number) =>
-    <Link key={e.id} href={e.href} className={styles.block} data-g={multi ? g(e) : undefined}
+  const block = (e: (typeof placed)[number], lane: number, lanes: number, glane: number, glanes: number) => { const room = fit(e, (e.to - e.from) / 60, lanes);
+    return <Link key={e.id} href={e.href} className={styles.block} data-g={multi ? g(e) : undefined}
       data-hue={subjectHue(e.title)} data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
-      style={{ "--top": (e.from - first * 60) / 60, "--len": (e.to - e.from) / 60, "--lane": lane, "--lanes": lanes, "--glane": glane, "--glanes": glanes } as CSSProperties}>
-      <small className={styles.blockTime}>{time.format(e.start)}–{time.format(e.finish)}{e.cancelled ? " · cancelled" : ""}</small>
-      <strong>{e.title}</strong><small>{[e.kind !== "class" && kindWords[e.kind], e.detail].filter(Boolean).join(" · ")}</small>{e.who && <small>{e.who}</small>}
-    </Link>;
+      title={[e.title, `${time.format(e.start)} to ${time.format(e.finish)}`, ...e.lines, e.who].filter(Boolean).join(" · ")}
+      style={{ "--top": (e.from - first * 60) / 60, "--len": (e.to - e.from) / 60, "--fit": room.name, "--lane": lane, "--lanes": lanes, "--glane": glane, "--glanes": glanes } as CSSProperties}>
+      <strong><ShortName short={e.short} full={e.title} /></strong> <small className={styles.blockTime}>{time.format(e.start)}{e.cancelled && <span className="sr-only">, cancelled</span>}</small>
+      {room.lines.map(line => <small key={line}> {line}</small>)}
+    </Link>; };
   const columns = days.map(d => ({ key: d, head: head.format(new Date(`${d}T00:00:00Z`)), list: placed.filter(e => e.day === d), today: d === today }));
   return <div className={styles.figure} data-multi={multi || undefined}>
     {multi && <div className={styles.picker} role="radiogroup" aria-label="Which class to show">
@@ -254,7 +264,7 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
     <div className={styles.scroll} role="region" aria-label={label} tabIndex={0}>
       <div className={styles.calendar} data-days={days.length} style={{ "--cols": columns.length, "--hours": hours.length } as CSSProperties}>
         <span className={styles.corner} aria-hidden="true" />
-        {columns.map(c => <span key={c.key} className={styles.calHead} data-today={c.today || undefined}>{c.head}</span>)}
+        {columns.map(c => <span key={c.key} className={styles.calHead} data-head="" data-today={c.today || undefined}>{c.head}</span>)}
         <div className={styles.hours} aria-hidden="true">{hours.map(h => <span key={h}>{clock(h * 60)}</span>)}</div>
         {columns.map(c => {
           const all = laneFor(c.list);
