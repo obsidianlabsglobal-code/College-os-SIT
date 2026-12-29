@@ -5,6 +5,7 @@ import { guardianHome } from "../lib/guardian";
 import { shellFacts } from "../lib/shell";
 import { tours } from "../lib/guide-content";
 import { mySuspensions } from "../lib/lifecycle";
+import { firstName } from "../lib/first-name";
 import { formats, viewerLocale } from "../lib/locale-format";
 import { account, expectScope, scope, workspaces } from "../lib/scope";
 import { defaultInstitution, myStaffRequests, pendingStaffCount, staffRoleName } from "../lib/staff-join";
@@ -64,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   return <Chrome user={user} current={current}>
     {/* ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1). */}
     {(params.tour === "1" || tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}
-    <HomeScreen name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}>
+    <HomeScreen name={firstName(user.name)} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}>
       {note}{attendance}{steps}
       <InstallBanner inline />
     </HomeScreen>

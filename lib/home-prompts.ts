@@ -2,6 +2,7 @@ import type { AttendancePlan } from "./attendance-insights";
 import { attendancePercentage, attendanceStand, classesNeeded, classesSpare, termPlan } from "./attendance-math";
 import type { MySeat } from "./exam-seating";
 import { inRoom } from "./exam-room";
+import { shortWords } from "./short-subject";
 import { studentActions, WORK_DAYS, type ActionSources, type StudentAction } from "./student-actions";
 import { clockTime, dateFormat } from "./time-format";
 
@@ -20,10 +21,10 @@ export const STUDENT_LINES = 2, LIST = 5, EXAM_SOON_DAYS = 3;
 
 export type HomeTone = "danger" | "attention" | "info" | "neutral";
 /** One line of a home: what it is, why it matters, when (in words), and the one page it opens. */
-export type HomeItem = { key: string; what: string; why: string; when: string; tone: HomeTone; at: Date | null; href: string };
+export type HomeItem = { key: string; what: string; /** `what` and `why` with the whole name of their subject, where they have a short one. */ full?: string; why: string; fullWhy?: string; when: string; tone: HomeTone; at: Date | null; href: string };
 
 /** A class of the student's own timetable: today's (over or not), tomorrow's, and the next one of each subject. */
-export type ComingClass = { id: string; offering_id: string; course: string; section: string; room: string; teacher: string; substitute: string | null;
+export type ComingClass = { id: string; offering_id: string; course: string; /** The code or short name the college entered for it. */ code?: string | null; section: string; room: string; teacher: string; substitute: string | null;
   start: Date; finish: Date; /** The published holiday its day falls on: the class is not held. */ holiday: string | null;
   /** Attendance of this class is saved, so it is in the figures already. */ marked?: boolean };
 
@@ -151,6 +152,12 @@ function changeLine({ now, timezone, query, changes }: HomeSources, away: number
     : `${c.course} class ${off ? "cancelled" : c.change === "time" ? `is now at ${clockTime(c.start, timezone)}` : c.change === "room" ? `moved to ${c.room}` : "changed"}`;
   return [{ key: `class:${c.id}`, what, why: day.length > 1 ? names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(", ") : "", when: away ? "Tomorrow" : "Today", tone: "attention", at: c.start,
     href: `${page}${day.length > 1 ? "#class-schedule" : `&session=${c.id}#class-details`}` }];
+}
+
+/** The same line with the short names of long subjects, and the whole ones for those who listen. */
+export function shortItem(item: HomeItem, courses: readonly string[]): HomeItem {
+  const what = shortWords(item.what, courses), why = shortWords(item.why, courses);
+  return { ...item, what, why, ...what === item.what ? {} : { full: item.what }, ...why === item.why ? {} : { fullWhy: item.why } };
 }
 
 /** The list on the student's home, two lines in all. `rest` is what is left out: the last line then says how many more there are and opens them all. */

@@ -16,7 +16,7 @@ export async function RiderPass({scope}:{scope:Scope}){
   // Row 217: no pass yet. Say what to do instead of showing nothing; the request goes through the existing requests form.
   if(!p)return scope.role!=="student"?null:<section className="panel stack" aria-label="Bus pass">
     <h2>Bus pass</h2>
-    <p className="empty-state">You don’t have a bus pass in NEXUS yet. The transport office issues it for the route you chose here.</p>
+    <p className="empty-state">You don’t have a bus pass yet. The transport office issues it for the route you chose here.</p>
     <p className="meta">Ask at the transport office, or send a request: choose Transport as the kind of request and name your route and stop.</p>
     <p><Link className="button secondary" href={`/requests?${workspaceQuery(scope)}`}>Request a bus pass</Link></p>
   </section>;

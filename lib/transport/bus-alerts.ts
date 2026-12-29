@@ -1,4 +1,5 @@
 import { clockTime } from "../time-format";
+import { firstName } from "../first-name";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { db } from "../db";
@@ -124,7 +125,6 @@ async function deliver(c: Q, tenant: string, event: string, kind: "bus" | "bus_e
     phones.map(i => recipientUrl(tenant, i.recipient))])).rows.map(r => r.id);
 }
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
 export type NoticeText = { en: { title: string; body: string }; kn: { title: string; body: string } };
 /**

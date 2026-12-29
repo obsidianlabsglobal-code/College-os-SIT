@@ -20,7 +20,9 @@ const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL })
 // The college lies where it is nine in the morning now, so the day is as full whenever this runs.
 const ahead = ((9 - new Date().getUTCHours() + 36) % 24) - 12, tz = ahead ? `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}` : "Etc/GMT";
 const i = randomUUID(), tag = i.slice(0, 8), section = randomUUID(), term = randomUUID(), scheme = randomUUID(), department = randomUUID(), rooms = Array.from({ length: 9 }, () => randomUUID());
-const subjects = ["Introduction to Programming", "Engineering Mathematics", "Basic Electrical Engineering", "Engineering Chemistry", "Communicative English", "Digital Electronics"].map(name => ({ name, id: randomUUID() }));
+// Names as long as the university writes them: home has to stay short with these too.
+const subjects = ["Programming Fundamentals and Computational Thinking Laboratory", "Mathematics for Electrical Engineering Stream 1", "Constitution of India, Professional Ethics and Human Rights", "Physics for Electrical Engineering",
+  "Elements of Mechanical Engineering", "Digital Electronics and Logic Design for Electrical Engineers"].map(name => ({ name, id: randomUUID() }));
 const teacher: Scope = { institution: i, account: `words-riya-${tag}`, role: "faculty" }, spare: Scope = { ...teacher, account: `words-spare-${tag}` }, office = `words-office-${tag}`;
 const student = (name: string): Scope => ({ institution: i, account: `words-${name}-${tag}`, role: "student" });
 const q = (sql: string, values: unknown[] = []) => owner.query(sql, values);
@@ -117,7 +119,7 @@ test("a student's and a teacher's first page stays within 90 words and seven pre
   await lesson(3, 4400, 4455);
   await work(1, "Lab 1", -200); await work(3, "Lab 2", -300); const lab3 = await work(1, "Lab 3", 26);
   const late = await draw(student("late"), "Nila");
-  assert.deepEqual(late.view.items.map(x => x.what.replace(/ (is now at|is due) .*/, " $1")), ["Engineering Mathematics class is now at", "Lab 3 is due"], "today's change, then what can still be handed in; closed work takes no line");
+  assert.deepEqual(late.view.items.map(x => x.what.replace(/ (is now at|is due) .*/, " $1")), ["Mathematics class is now at", "Lab 3 is due"], "today's change, then what can still be handed in; closed work takes no line");
   assert.doesNotMatch(late.html, /overdue/i);
 
   // Everything at once: another class off, an exam near, more work, a fee, a mark, a letter and the bus.
@@ -135,7 +137,7 @@ test("a student's and a teacher's first page stays within 90 words and seven pre
   await q("INSERT INTO transport_bus_rider (institution_id,bus_id,stop_id,name,kind,account_id,source) VALUES ($1,$2,$2,'Dev Kumar','student',$3,'self')", [i, bus, full]);
   await lesson(0, -1800, -1745);  // over and not marked: said beside the number
   const all = await draw(student("full"), "Dev");
-  assert.equal(all.view.main.title, "Introduction to Programming");
+  assert.equal(all.view.main.title, subjects[0].name);
   assert.match(all.view.main.verdict!.text, /^You can miss \d+ more, 1 not marked yet$/);
   assert.deepEqual(all.view.items.map(x => x.what.replace(/ (today|tomorrow|on .*)$/, "")), ["1 class cancelled, 1 changed", "Lab 3 is due"]);
   assert.match(all.view.items[1].why, /^and \d+ more$/);
@@ -169,4 +171,15 @@ test("two counts of students that mean different things do not carry the same wo
   assert.match(text, /Students below 85% in a subject/);
   assert.match(text, /Students by attendance in all subjects together/);
   assert.doesNotMatch(text, /Students below 85%(?! in a subject)/);
+});
+
+test("a full day of six long subjects stays within 90 words on a laptop too, where every class of the day is named", async () => {
+  const { fullDay } = await import("./support/full-day"), day = await fullDay(), { HomeScreen } = await import("../app/home/home-screen");
+  for (const [account, role] of [[day.student, "student"], [day.teacher, "faculty"]] as const) {
+    const view = await homeView({ institution: day.institution, account, role }, "Asia/Kolkata");
+    const html = renderToStaticMarkup(h(HomeScreen as FunctionComponent<{ name: string; date: string; view: HomeView }>, { name: "Ananya", date: "Tuesday, 29 December", view }));
+    const seen = (on: string) => html.replace(new RegExp(`<(span|p)[^>]*(class="sr-only"|data-words="${on === "phone" ? "laptop" : "phone"}")[^>]*>.*?</\\1>`, "g"), " ").replace(/<[^>]+>/g, " ").split(/\s+/).filter(w => /\w/.test(w));
+    if (process.env.HOME_WORDS) console.log(`HOME full ${role}: ${seen("laptop").length} laptop, ${seen("phone").length} phone\n   ${seen("laptop").join(" ")}`);
+    for (const on of ["laptop", "phone"]) assert.ok(seen(on).length <= MOST_WORDS, `${role} on a ${on}: ${seen(on).length} words`);
+  }
 });

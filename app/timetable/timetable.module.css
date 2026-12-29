@@ -70,6 +70,13 @@
 .page .strip a[aria-current] i:not([data-count="0"]) { background: var(--volt-ink); }
 .strip i:not([data-count="0"]) { background: var(--area-strong); box-shadow: none; }
 
+/* The laptop week: the days to press stand right over their columns, so they are the columns' heads and nothing names the days twice (a teacher
+   of several classes has the chips between the two). */
+@media (min-width: 75rem) {
+  .schedule[data-grid]:not(:has([role="radiogroup"])) .strip { gap: 4px; padding-inline-start: calc(4.25rem + 4px); }
+  .schedule[data-grid]:not(:has([role="radiogroup"])) [data-head] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 /* A subject keeps its own colour (subjectHue in lib/areas.ts); the rows and the hour grid draw it, always beside its name. */
 
 /* Design Bible attendance what-if (10 Dec): two sliders and a projected bar against the target, mint for at/above, apricot below. */

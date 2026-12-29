@@ -96,7 +96,7 @@ export async function HodBoard({ current, attendance, all }: { current: Scope; a
         {classes.length ? <div className="stack">{classes.map(([name, rows]) => { const students = [...new Set(rows.flatMap(row => row.students))].sort((a, b) => a.localeCompare(b)); return <details key={name} className={styles.oneClass}>
           <summary><strong>{name}</strong> <span className="meta">{plural(rows.length, "subject")} · {plural(students.length, "student")}</span></summary>
           <ul className={styles.people}>{rows.map(row => <li key={row.offering} id={`section-${row.offering}`}>
-            <div className={styles.head}><h4>{row.course}</h4>
+            <div className={styles.head}><h3>{row.course}</h3>
               {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
             <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
               {row.target !== null && ` · target ${row.target}% (${row.target_source})`}</p>

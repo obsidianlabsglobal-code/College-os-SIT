@@ -171,3 +171,5 @@
 .stepper li[data-step="done"] span { border-color: transparent; background: color-mix(in srgb, var(--mint-strong) 18%, var(--surface)); color: var(--ink); }
 .stepper li[data-step="done"] span::before { content: "✓"; color: var(--mint-strong); }
 .stepper li[data-step="current"] span { border-color: transparent; background: var(--ink); color: var(--surface); }
+/* High contrast: a mark that is only a filled background is drawn in the colour of the text. */
+@media (forced-colors: active) { .road .roadDot { border: 2px solid CanvasText; } .road li:is([data-state="done"], [data-state="now"]) .roadDot { background: CanvasText; } .road li[data-state="now"] .roadDot { outline: 2px solid Highlight; outline-offset: 2px; } }

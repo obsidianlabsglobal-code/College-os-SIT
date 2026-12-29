@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { HomeItem } from "../../lib/home-prompts";
 import type { HomeFact, HomeView } from "../../lib/home-view";
+import { ShortName } from "../experience/short-name";
 import { Icon, type IconName } from "../experience/workspace-icon";
 import { areaOf, subjectHue } from "../../lib/areas";
 import type { PagePath } from "../../lib/workspace-menu";
@@ -22,7 +23,7 @@ export function HomeList({ items }: { items: readonly HomeItem[] }) {
   return <ol className={styles.list}>{items.map(item => <li key={item.key} data-tone={item.tone}>
     <Link href={item.href}>
       <span className={styles.mark} data-area={areaOfLink(item.href)}><Icon name={icons[item.key.split(":")[0]] ?? "inbox"} size={18} /></span>
-      <span className={styles.text}><strong>{item.what}</strong>{item.why && <span className={styles.why}>{item.why}</span>}</span>
+      <span className={styles.text}><strong><ShortName short={item.what} full={item.full} /></strong>{item.why && <span className={styles.why}><ShortName short={item.why} full={item.fullWhy} /></span>}</span>
       {item.when && <span className={`${tag[item.tone]} ${styles.when}`}>{item.when}</span>}
       <Icon name="chevron" size={18} />
     </Link>
@@ -34,7 +35,7 @@ const factIcon: Record<HomeFact["key"], IconName> = { bus: "bus", fees: "wallet"
 function HomeFacts({ facts }: { facts: readonly HomeFact[] }) {
   return <ul className={styles.facts} aria-label="Also yours">{facts.map(f => <li key={f.key}><Link href={f.href} data-soon={f.soon || undefined}>
     <span className={styles.mark} data-area={areaOfLink(f.href)}><Icon name={factIcon[f.key]} size={18} /></span>
-    <span className={styles.text}>{(f.key === "mark" || f.key === "request") && <span className="sr-only">{f.key === "mark" ? "Latest mark: " : "Your last request: "}</span>}<strong>{f.value}</strong><span className={styles.why}>{f.what}</span></span>
+    <span className={styles.text}>{(f.key === "mark" || f.key === "request") && <span className="sr-only">{f.key === "mark" ? "Latest mark: " : "Your last request: "}</span>}<strong>{f.value}</strong><span className={styles.why}><ShortName short={f.what} full={f.full} /></span></span>
   </Link></li>)}</ul>;
 }
 
@@ -46,7 +47,7 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
   const { main, items, more, day, figures, facts } = view, numbers = Boolean(figures?.length);
   return <div className={styles.home}>
     <header className={styles.head}>
-      <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}.</> : "Welcome back."}</h1>
+      <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}{name.endsWith(".") ? "" : "."}</> : "Welcome back."}</h1>
       <p>{date}</p>
     </header>
     <div className={styles.top} data-wide={day || numbers ? "" : undefined} data-figures={!day && numbers ? "" : undefined}>
@@ -57,13 +58,13 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           <p className={styles.detail}>{main.detail}</p>
           {main.verdict && <p className={styles.verdict} data-tone={main.verdict.tone}><Icon name={verdictIcon[main.verdict.tone]} size={16} />{main.verdict.text}</p>}
           {main.then && <p className={`${styles.note} ${styles.then}`} data-words="phone">{main.then}</p>}
-          {main.note && <p className={styles.note}>{main.note}</p>}
+          {main.note && <p className={styles.note}><ShortName short={main.note} full={main.fullNote} /></p>}
         </div>
         {(main.action || main.second) && <p className={styles.actions}>
           {main.action && <Link className="button" href={main.action.href}>{main.action.label}</Link>}
           {main.second && <Link className="button secondary" href={main.second.href}>{main.second.label}</Link>}
         </p>}
-        {day ? <DayLine line={day} /> : figures && numbers && <DayFigures figures={figures} title={view.figuresTitle} />}
+        {day ? <DayLine line={day} said={main.subject} /> : figures && numbers && <DayFigures figures={figures} title={view.figuresTitle} />}
       </section>
       {Boolean(items.length || view.calm || view.missing?.length) && <section className={styles.needs} aria-labelledby="home-needs">
         <h2 id="home-needs">What needs you</h2>

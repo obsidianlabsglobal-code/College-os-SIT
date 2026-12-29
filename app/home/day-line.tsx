@@ -2,21 +2,21 @@ import type { CSSProperties } from "react";
 import { subjectHue } from "../../lib/areas";
 import type { DayLine as Line } from "../../lib/home-day";
 import type { HomeFigure } from "../../lib/home-view";
+import { ShortName } from "../experience/short-name";
 import styles from "./day-line.module.css";
 
-/** The college day as a strip with its hours: each class stands at its time, as wide as it is long, in its subject's own colour (the colour it has in
- * the timetable). The present moment is a mark above the strip, never over a name; it moves on with the clock, in CSS, so the page needs no script
- * for it. A laptop writes the subject on it where there is room. A phone shows the strip only when there are two classes or more: one class is said above. */
-export function DayLine({ line }: { line: Line }) {
-  return <div className={styles.day} data-one={line.blocks.length < 2 || undefined}>
-    <p className={styles.label} id="home-day">{line.label}</p>
-    <div className={styles.strip}>
-      {line.now && <span className={styles.now} aria-hidden="true" style={{ "--at": `${line.now.at}%`, "--left": `${line.now.left}s` } as CSSProperties} />}
-      <ol className={styles.track} aria-labelledby="home-day">{line.blocks.map(b =>
-        <li key={b.id} className={styles.class} data-hue={subjectHue(b.course)} data-state={b.state} aria-current={b.state === "now" ? "time" : undefined} style={{ left: `${b.from}%`, width: `${b.wide}%` }}>
-          <span className={styles.name} data-words="laptop">{b.course}</span> <span className={styles.at} data-words="laptop">{b.at}{b.section && ` · ${b.section}`}</span></li>)}</ol>
-    </div>
-    <p className={styles.hours} aria-hidden="true">{line.hours.map((h, n) => <span key={h.at} data-edge={h.at === 0 ? "start" : h.at === 100 ? "end" : undefined} data-words={n && n < line.hours.length - 1 ? "laptop" : undefined} style={{ left: `${h.at}%` }}>{h.label}</span>)}</p>
+/** Today's classes side by side, each with its name and its time, as wide as it is long, in its subject's own colour (the colour it has in the timetable): what
+ * is over steps back, the class of this moment is filled. A phone has no room for all of them: it lists the next two that the card above does not say (`said`).
+ * In the row, morning and afternoon are said where they begin. */
+export function DayLine({ line: { label, blocks }, said }: { line: Line; said?: string }) {
+  const ahead = blocks.filter(b => b.state !== "over"), phone = ahead.slice(ahead[0]?.course === said ? 1 : 0).slice(0, 2);
+  if (blocks.length < 2 && blocks[0]?.course === said) return null;
+  return <div className={styles.day} data-said={!phone.length || undefined}>
+    <p className={styles.label} id="home-day">{label}</p>
+    <ol className={styles.track} aria-labelledby="home-day" style={{ "--n": blocks.length } as CSSProperties}>{blocks.map((b, n) => { const words = phone.includes(b) ? undefined : "laptop", [clock, half] = b.at.split(" ");
+      return <li key={b.id} className={styles.class} data-hue={subjectHue(b.course)} data-state={b.state} data-phone={!words || undefined} aria-current={b.state === "now" ? "time" : undefined} style={{ "--long": b.minutes } as CSSProperties}>
+        <span className={styles.name} data-words={words}><ShortName short={b.short} full={b.course} /></span> <span className={styles.at} data-words={words}>{b.state === "now" ? "Now" : <>{clock}<span data-words={blocks[n - 1]?.at.endsWith(half) ? "phone" : undefined}> {half}</span></>}</span>
+        {b.section && <> <span className={styles.section} data-words={words}>{b.section}</span></>}</li>; })}</ol>
   </div>;
 }
 

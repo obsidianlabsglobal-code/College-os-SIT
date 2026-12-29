@@ -102,13 +102,15 @@
   background: repeating-linear-gradient(to bottom, var(--sunken) 0 calc(var(--row) - 1px), var(--border) calc(var(--row) - 1px) var(--row)); }
 .block { position: absolute; inset-block-start: calc(var(--top) * var(--row) + 1px); block-size: calc(var(--len) * var(--row) - 3px);
   inset-inline-start: calc(100% * var(--lane) / var(--lanes) + 2px); inline-size: calc(100% / var(--lanes) - 4px);
-  display: flex; flex-direction: column; gap: 1px; padding: .375rem .375rem .375rem .75rem; overflow: hidden; border-radius: 12px; text-decoration: none;
+  /* fit() leaves out what has no room. Should a line still not fit, it goes whole to a second column, which is outside: nothing is sliced. */
+  display: flex; flex-flow: column wrap; align-content: flex-start; padding: .375rem .375rem .375rem .625rem; overflow: hidden; border-radius: 12px; text-decoration: none;
   background: var(--area-tint); color: var(--area-text); box-shadow: inset 5px 0 0 var(--area-strong); font-size: var(--text-xs); line-height: 1.25; min-block-size: 24px; }
-.block strong { color: var(--ink); font-size: var(--text-sm); overflow-wrap: normal; word-break: normal; hyphens: manual;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.block > * { flex: none; }
-.block small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+.block strong { color: var(--ink); font-size: var(--text-sm); overflow-wrap: break-word; hyphens: auto;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fit); line-clamp: var(--fit); overflow: hidden; }
+.block > * { flex: none; inline-size: 100%; }
+.block small { font-size: var(--text-xs); }
 .block:hover, .block:focus-visible { z-index: 2; outline: 2px solid var(--ink); outline-offset: 1px; }
+.block[data-clash] strong { box-sizing: border-box; padding-inline-end: 1.25rem; }
 .block[data-cancelled] { opacity: .6; } .block[data-cancelled] strong { text-decoration: line-through; }
 /* A clash: the red of a warning, stripes over the subject's colour, and a "!" in the corner. */
 .block[data-clash] { outline: 2px solid var(--danger); outline-offset: -2px; background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 20%, transparent) 0 6px, transparent 6px 12px); }
@@ -139,7 +141,6 @@
 .pick { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .chip:has(.pick:checked) { background: var(--area-solid); border-color: transparent; color: var(--volt-ink, var(--canvas)); }
 .chip:has(.pick:focus-visible) { outline: var(--focus-width, 3px) solid var(--focus, var(--ink)); outline-offset: 2px; }
-.figure[data-multi] .calendar { --row: 5.25rem; }
 .legend { display: flex; flex-wrap: wrap; gap: .375rem 1rem; margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .legend span { display: inline-flex; align-items: center; gap: .375rem; }
 .legend span::before { content: ""; inline-size: .75rem; block-size: .75rem; border-radius: 3px; background: var(--sky-strong); }
@@ -168,9 +169,9 @@
   .figure:has(.pick[value="all"]:checked) .chip[data-g="0"] { background: var(--area-solid); border-color: transparent; color: var(--volt-ink, var(--canvas)); }
   .figure:has(.pick[value="all"]:checked) .block[data-g]:not([data-g="0"]) { display: none; }
   .figure[data-multi]:has(.pick[value="all"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-  .figure[data-multi] .calendar { --row: 5.5rem; }
   .block strong { font-size: var(--text-sm); }
 }
 
 /* 11 Dec phone check: column headings keep whole words; the table scrolls sideways inside its box instead. */
 .preview th { overflow-wrap: normal; word-break: normal; }
+@media (forced-colors: active) { .block { border: 1px solid CanvasText; } }

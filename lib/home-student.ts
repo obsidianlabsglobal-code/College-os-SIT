@@ -8,8 +8,9 @@ import { exams } from "./exams";
 import { riderStop, type RiderStop } from "./home-bus";
 import { busFact, feeFact, markFact, requestFact } from "./home-facts";
 import { dayLine, dayWord } from "./home-day";
-import { daysAway, EXAM_SOON_DAYS, heldClasses, missWords, studentHomeList, type ComingClass } from "./home-prompts";
+import { daysAway, EXAM_SOON_DAYS, heldClasses, missWords, shortItem, studentHomeList, type ComingClass } from "./home-prompts";
 import type { HomeMain, HomeView } from "./home-view";
+import { shortWords } from "./short-subject";
 import { feesOwed, publishedMarks, sentRequests } from "./student-facts";
 import { batchVisible } from "./lab-batches";
 import { workspaceQuery, type Scope } from "./scope";
@@ -47,7 +48,7 @@ export async function studentDay(scope: Scope): Promise<HomeDay> {
       EXISTS (SELECT 1 FROM class_session x WHERE x.institution_id=$1 AND x.state IN ('published','conducted') AND NOT x.recorded_after) AS scheduled,
       EXISTS (SELECT 1 FROM signup_request q WHERE q.institution_id=$1 AND q.account_id=$2 AND q.state='approved' AND q.decided_at>clock_timestamp()-interval '14 days')
         AND EXISTS (SELECT 1 FROM transport_route t WHERE t.institution_id=$1 AND t.active AND t.published_revision IS NOT NULL) AS "pickStop",
-      (SELECT json_agg(json_build_object('id',k.id,'offering_id',k.offering_id,'course',c.name,'section',sec.name||coalesce(' · '||lb.name,''),'room',room.name,
+      (SELECT json_agg(json_build_object('id',k.id,'offering_id',k.offering_id,'course',c.name,'code',c.code,'section',sec.name||coalesce(' · '||lb.name,''),'room',room.name,
           'teacher',coalesce(k.teacher_pending,u.name),'substitute',cover.name,'start',k.start,'finish',k.finish,'holiday',k.holiday,'marked',k.state='conducted') ORDER BY k.start,k.id)
         FROM ranked k JOIN mine o ON o.id=k.offering_id JOIN course c ON (c.institution_id,c.id)=($1,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=($1,o.section_id)
         LEFT JOIN lab_batch lb ON (lb.institution_id,lb.id)=($1,k.batch_id) JOIN campus_resource room ON (room.institution_id,room.id)=($1,k.room_id) JOIN "user" u ON u.id=k.faculty_id
@@ -83,7 +84,7 @@ export function studentMain({ day, sittings, now, timezone, query, plans = [], s
     const live = next.start <= now, later = heldClasses(day.classes, now).filter(c => c.id !== next.id && daysAway(c.start, now, timezone) === daysAway(next.start, now, timezone) && c.start >= next.start)[0];
     return { eyebrow: live ? "Class now" : "Next class", live, title: next.course, subject: next.course, detail: `${hours(next)} · ${next.room}${next.substitute ? ` · ${next.substitute} covers` : ""}`,
       verdict: missWords(plans.find(p => p.offering_id === next.offering_id), { live, marked: next.marked, brief: true }) ?? undefined,
-      then: later ? `Then ${later.course}, ${clockTime(later.start, timezone)}` : daysAway(next.start, now, timezone) === 0 ? "Last class today" : undefined, note: holiday,
+      then: !later && daysAway(next.start, now, timezone) === 0 ? "Last class today" : undefined, note: holiday,
       action: { label: "Open this class", href: `/timetable?${query}&day=${localDate(next.start, timezone)}&view=day&session=${next.id}#class-details` } };
   }
   if (!day.subjects.length) return { eyebrow: "Welcome", title: "You are in", detail: "Your HOD or the college office adds your subjects and publishes the timetable. Your classes then show here.",
@@ -113,7 +114,8 @@ export async function studentHome(scope: Scope, timezone: string, { now = new Da
   const mine = plans.filter(p => day.subjects.includes(p.offering_id)), on = studentNext({ day, sittings, now }), main = studentMain({ day, sittings, now, timezone, query, plans: mine, seats });
   const { items } = studentHomeList({ now, timezone, query, changes, assignments, exams: sittings, plans: mine, followUps, classes: day.classes, seats,
     said: main.verdict ? on.next?.offering_id : null, saidExam: on.exam?.id });
+  const courses = [...plans, ...day.classes, ...sittings, ...assignments, ...changes, ...marks].map(x => x.course), mark = markFact(marks, { now, timezone, query }), short = mark && shortWords(mark.what, courses);
   const at = { now, timezone, query }, pick = day.pickStop && !missing.includes("your bus");
-  return { main, items, more: null, facts: [busFact(rider, bus, { ...at, pick }), feeFact(fees, at), markFact(marks, at), requestFact(sent, at)].filter(fact => fact !== null),
-    day: dayLine(day.classes.flatMap(({ id, course, start, finish, holiday }) => holiday ? [] : [{ id, course, start, finish }]), now, timezone), missing, calm: "Nothing needs you right now." };
+  return { main, items: items.map(item => shortItem(item, courses)), more: null, facts: [busFact(rider, bus, { ...at, pick }), feeFact(fees, at), mark && short ? { ...mark, what: short, ...short === mark.what ? {} : { full: mark.what } } : null, requestFact(sent, at)].filter(fact => fact !== null),
+    day: dayLine(day.classes.flatMap(({ id, course, code, start, finish, holiday }) => holiday ? [] : [{ id, course, code, start, finish }]), now, timezone), missing, calm: "Nothing needs you right now." };
 }

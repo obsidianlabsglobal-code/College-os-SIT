@@ -166,3 +166,5 @@
 .tileMeta { color: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) { .weekDone { animation: none; } }
+/* High contrast: a mark that is only a filled background is drawn in the colour of the text. */
+@media (forced-colors: active) { .calDay[data-today] { outline: 2px solid Highlight; outline-offset: -2px; } }

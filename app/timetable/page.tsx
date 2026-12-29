@@ -44,6 +44,7 @@ import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { ConflictGrid, DayCalendar } from "../experience/teaching-charts";
 import { FreeTime, GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede } from "../experience/list-kit";
 import { dayGaps, mondayOf } from "../../lib/day-gaps";
+import { shortNames } from "../../lib/short-subject";
 
 // Timetable blocks by type (design PDF): the subject's name says whether it is a lab, mentoring, the library hour or an exam.
 type SessionKind = "class" | "lab" | "mentoring" | "library" | "exam";
@@ -142,8 +143,9 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
       && !(current.role === "student" && kind === "lab" && sessionKind(other.course) === "lab"));
   };
   // Board 03 academic day: the same timetable rows placed on a day or week grid of hours.
-  const calendarEntries = (current.role === "student" || current.role === "faculty") ? sessions.map(item => ({ id: item.id, title: item.course,
-    detail: `${item.room} · ${item.section}`, start: item.start, finish: item.finish, kind: sessionKind(item.course), cancelled: item.state === "cancelled",
+  const short = shortNames(sessions);
+  const calendarEntries = (current.role === "student" || current.role === "faculty") ? sessions.map(item => ({ id: item.id, title: item.course, short: short(item.course),
+    lines: [current.role === "faculty" ? item.section : "", item.room.split(",")[0]].filter(Boolean), start: item.start, finish: item.finish, kind: sessionKind(item.course), cancelled: item.state === "cancelled",
     clash: clashFor(item, groups.find(([d]) => d === date.format(item.start))?.[1] ?? []), href: sessionLink(item.id),
     group: item.section, who: item.substitute ?? item.teacher })) : [];
   // List under the hour grid (list-design-rules.md): grouped by time slot, one row per subject, classes as chips, no badges or underlines.
@@ -171,7 +173,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
   const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
   return <div className={styles.page}>
     <PageHeader title="Timetable" actions={<>
-      <Link className="button secondary" href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
+      {(current.role==="admin" || current.role==="hod") && <Link className="button secondary" href={`/timetable/grid?${query}`}>Set up weekly timetables</Link>}
+      {current.role==="faculty" && <Link className="button secondary" href={`/timetable/upload?${query}`}>Upload a timetable</Link>}
       {current.role==="student" && <a className="button secondary" href="#attendance">My attendance</a>}
       {editor && <Link className="button secondary" href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
     </>} />
@@ -183,7 +186,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
     </section>}
 
     <div className={styles.planner} data-student={current.role==="student" ? "true" : undefined} data-alone={current.role==="student" && !crowded || undefined}>
-      <section className={`panel ${styles.schedule}`} data-line={days === 1 || undefined} aria-labelledby="class-schedule">
+      <section className={`panel ${styles.schedule}`} data-line={days === 1 || undefined} data-grid={grid || undefined} aria-labelledby="class-schedule">
         <div className={styles.scheduleHead}>
           <h2 id="class-schedule">Class schedule</h2>
           <nav className={styles.segmented} aria-label="Timetable view">
@@ -256,8 +259,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
     </section>}
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
-      <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
-        {plans.length > 0 && " Official so far counts the way your exam eligibility does: absences excused by an approved exception or bus delay are left out. Each subject also shows the college’s minimum for the exam and the classes left."}</p>
+      <p className="meta">Counted from the classes marked for you, as for your exams: excused absences are left out.</p>
       {summary.length || unrecorded.length ? <ul className="items">{summary.map(row=>{ const plan = planFor(row.offering_id);
         const present = plan ? plan.present : row.present, total = plan ? plan.counted : row.recorded; return <li key={row.offering_id}>
         <div className={styles.attendanceRow}>
