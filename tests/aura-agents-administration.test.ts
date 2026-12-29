@@ -95,7 +95,7 @@ test("AGOF-001 fills a certificate from current records and saves it only as a d
   assert.equal(prepared.mode, "deterministic");
   assert.equal(prepared.action, "draft_certificate");
   assert.deepEqual(prepared.tools, ["read_certificate_text", "read_certificates"]);
-  assert.match(prepared.preview.draft!.title, new RegExp(`Bonafide \\(enrollment\\) certificate · Fictional Kavya ${tag}`));
+  assert.match(prepared.preview.draft!.title, new RegExp(`Bonafide certificate · Fictional Kavya ${tag}`));
   assert.match(prepared.preview.draft!.body, new RegExp(`This is to certify that Fictional Kavya ${tag} is a current student enrolled in:\\n• `));
   assert.match(prepared.preview.summary, /built from 1 current record/);
   assert.equal(section(prepared.preview, /Checks/).items[0].title, "Every line is backed by a record");
