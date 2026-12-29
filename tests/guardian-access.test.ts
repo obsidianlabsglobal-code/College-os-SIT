@@ -375,7 +375,7 @@ test("GU-011: a guardian requests a meeting, the teacher accepts with a place an
   await cancelGuardianMeeting(guardian, { link, meeting: third });
   assert.ok((await teacherGuardianInbox(faculty)).meetings.some(m => m.id === third && m.state === "cancelled"));
   const actions = (await owner.query("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, meeting])).rows.map(r => r.action);
-  assert.deepEqual(actions, ["guardian.meeting_accepted", "guardian.meeting_held"]);
+  assert.deepEqual(actions, ["guardian.meeting_requested", "guardian.meeting_accepted", "guardian.meeting_held"]);
 });
 
 test("other colleges: a verified link and grant at a college whose switch is off give nothing, and no office reaches across", async () => {

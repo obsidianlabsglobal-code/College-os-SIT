@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { orMissing, reportPart } from "./part-failure";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
@@ -316,18 +317,25 @@ export const waitingKinds = (role: Role) => waiting.filter(w => w.on && w.roles.
 export type WaitingRow = { key: string; id: string; title: string; detail: string; since: Date | null; n: number; place: string | null };
 const SHOWN = 50;
 const mine = new Map<Role, string>();
+// A bulk kind is one line; its number is the count. The person's own membership comes first, so a kind with nothing open costs one index look.
+const listOf = (w: Waiting) => `(SELECT '${w.key}' AS key,${idOf(w)}::text AS id,(${w.title})::text AS title,(${w.detail})::text AS detail,${w.since} AS since,${w.bulk ? "count(*) OVER ()::int" : "1"} AS n,(${w.place ?? "NULL"})::text AS place
+    ${open(w)} AND w.account_id=$2 AND w.role=$3 ORDER BY since,id LIMIT ${w.bulk ? 1 : SHOWN})`;
 /** Everything in the list that this person may decide now, a page of each kind. One statement; read once for a page, however many parts ask. */
 export const waitingFor = cache(async (institution: string, account: string, role: Role): Promise<WaitingRow[]> => {
   const kinds = waiting.filter(w => w.roles.includes(role) && w.decides !== "false");
   if (!kinds.length) return [];
-  // A bulk kind is one line; its number is the count. The person's own membership comes first, so a kind with nothing open costs one index look.
-  if (!mine.has(role)) mine.set(role, kinds.map(w => `(SELECT '${w.key}' AS key,${idOf(w)}::text AS id,(${w.title})::text AS title,(${w.detail})::text AS detail,${w.since} AS since,${w.bulk ? "count(*) OVER ()::int" : "1"} AS n,(${w.place ?? "NULL"})::text AS place
-    ${open(w)} AND w.account_id=$2 AND w.role=$3 ORDER BY since,id LIMIT ${w.bulk ? 1 : SHOWN})`).join("\nUNION ALL\n"));
+  if (!mine.has(role)) mine.set(role, kinds.map(listOf).join("\nUNION ALL\n"));
   const { rows } = await db.query<WaitingRow>(mine.get(role)!, [institution, account, role]);
   // The head of two departments is one person.
   const seen = new Set<string>();
   return rows.filter(r => !seen.has(`${r.key} ${r.id} ${r.title}`) && seen.add(`${r.key} ${r.id} ${r.title}`));
 });
+
+/** The same list with each kind read by itself, for when the one statement failed: what can be read is shown, and the rest is named. */
+export async function waitingApart(institution: string, account: string, role: Role, missing: string[]): Promise<WaitingRow[]> {
+  const kinds = waiting.filter(w => w.roles.includes(role) && w.decides !== "false");
+  return (await Promise.all(kinds.map(w => orMissing(`work.${w.key}`, db.query<WaitingRow>(listOf(w), [institution, account, role]).then(r => r.rows), [], missing, w.many)))).flat();
+}
 
 /** Of these alerts, the ones that still wait for this person: decided, taken back or somebody else's now is left out. */
 export async function stillWaiting<T extends { kind: string; entity_id: string; place: string | null }>(scope: Scope, alerts: T[]): Promise<T[]> {
@@ -340,7 +348,9 @@ export async function stillWaiting<T extends { kind: string; entity_id: string; 
     values.push(items.map(i => i.entity_id));
     return `SELECT '${kind}' AS kind,${idOf(w)}::text AS id,(${w.place ?? "NULL"})::text AS place ${open(w)} AND w.account_id=$2 AND w.role=$3 AND ${idOf(w)}=ANY($${values.length}::uuid[])`;
   }).join(" UNION ALL ");
-  const { rows } = await db.query<{ kind: string; id: string | null; place: string | null }>(sql, values);
+  // Not being able to tell is no reason to lose the alerts: then they all stay.
+  const rows = await db.query<{ kind: string; id: string | null; place: string | null }>(sql, values).then(r => r.rows, error => { reportPart("alerts.waiting", error); return null; });
+  if (!rows) return alerts;
   const live = new Map(rows.map(r => [`${r.kind} ${r.id ?? ""}`, r.place]));
   return alerts.flatMap(a => { const found = [`${a.kind} `, `${a.kind} ${a.entity_id}`].find(k => live.has(k)); return !waitingKind(a.kind) ? [a] : found ? [{ ...a, place: live.get(found)! }] : []; });
 }

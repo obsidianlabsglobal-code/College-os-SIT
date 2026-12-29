@@ -220,7 +220,7 @@ test("work due within a day rings once, not at night, and not after it was hande
 });
 
 test("each kind has its own switch, on for whoever switched phone alerts on, and it is the student's alone", async () => {
-  const me = student(0), save = (phone: string[]) => saveSubscriptions(me, roleKinds.student, { in_app: roleKinds.student, phone });
+  const me = student(0), save = (phone: string[]) => saveSubscriptions(me, roleKinds.student, { in_app: roleKinds.student, phone: [...phone, "notice"] });
   assert.deepEqual((await preferences(me)).muted_push_kinds, []);
   await save(["bus", "reminder", "fee", "library_hold", "loan_due"]);
   const off = await lesson(1, "11:00"); await cancel(off); await pass();

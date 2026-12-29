@@ -3,7 +3,7 @@ import { db } from "./db";
 import { requests } from "./connected";
 import { orMissing } from "./part-failure";
 import type { Scope } from "./scope";
-import { waitingFor, waitingKind } from "./waiting";
+import { waitingApart, waitingFor, waitingKind } from "./waiting";
 
 // AD-018: one queue of records that need an action from the caller, drawn from each workflow's own read model and
 // authority rules. Nothing here grants access; an item appears only if its source would already show it as actionable.
@@ -26,8 +26,9 @@ export async function caseWork(scope: Scope, query: string): Promise<WorkItem[]>
 export async function myWork(scope: Scope, query: string, missing?: string[]): Promise<WorkItem[]> {
   if (scope.role === "student") return [];
   const or = <T,>(part: string, read: Promise<T[]>, words: string) => missing ? orMissing(`work.${part}`, read, [], missing, words) : read;
+  const who = [scope.institution, scope.account, scope.role] as const;
   const [open, asked, mine] = await Promise.all([scope.role === "admin" ? or("requests", requests(scope, "all", { open: true }), "student requests") : [],
-    or("waiting", waitingFor(scope.institution, scope.account, scope.role), "what waits for your decision"), scope.role === "principal" ? [] : or("cases", caseWork(scope, query), "cases")]);
+    missing ? waitingFor(...who).catch(() => waitingApart(...who, missing)) : waitingFor(...who), scope.role === "principal" ? [] : or("cases", caseWork(scope, query), "cases")]);
   return [
     ...open.filter(r => r.assigned_to === scope.account || !r.assigned_to).map(r => ({ source: "Service request", title: r.description.slice(0, 80), detail: r.assigned_to ? "Assigned to you" : "Needs an owner",
       href: `/requests?${query}&view=${r.assigned_to ? "mine" : "unassigned"}&item=${r.id}`, since: r.created_at })),
