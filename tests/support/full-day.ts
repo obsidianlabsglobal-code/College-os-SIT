@@ -68,6 +68,8 @@ export async function fullDay(): Promise<FullDay> {
     for (const [title, body, hours] of [["Library open till 8 PM this week", "The library stays open till 8 PM from Monday to Saturday, so that you can prepare for the second internal assessment. Bring your college card.", 3],
       ["Second internal assessment: seating and timings", "Reach your hall 15 minutes early. Your seat number is on the exam page. Phones stay in your bag, switched off.", 30], ["Sports day moved to 14 January", "Heavy rain is expected, so sports day is now on 14 January. Teams keep their practice times.", 80]] as const)
       await db.query("INSERT INTO notice (institution_id,author_id,author_role,title,body,published_at) VALUES ($1,$2,'principal',$3,$4,now()-make_interval(hours=>$5))", [i, head, title, body, hours]);
+    // Not their first sign-in: the short tour would stand in front of the page.
+    await db.query("INSERT INTO guide_walkthrough (institution_id,account_id,role,outcome) VALUES ($1,$2,'student','finished'),($1,$3,'faculty','finished')", [i, people.student, people.teacher]);
     await db.query("COMMIT");
   } catch (error) { await db.query("ROLLBACK"); throw error; } finally { await db.end(); }
   return { institution: i, ...people, session };

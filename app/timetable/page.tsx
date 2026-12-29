@@ -85,6 +85,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
     corrections(current),
   ]);
   const [plans, density] = await Promise.all([studentAttendancePlans(current), weekDensity(current)]);
+  // Shades of how many classes stand at one time say nothing about one person's week; that week gets the whole width instead.
+  const crowded = density.some(cell => cell.classes > 1);
   const planFor = (offering:string) => plans.find(plan=>plan.offering_id===offering);
   const unrecorded = plans.filter(plan=>!summary.some(row=>row.offering_id===plan.offering_id));
   const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
@@ -180,7 +182,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
       <p className="meta">{label(date.format(nextElsewhere.start))} · {time.format(nextElsewhere.start)} · {nextElsewhere.room}</p>
     </section>}
 
-    <div className={styles.planner} data-student={current.role==="student" ? "true" : undefined}>
+    <div className={styles.planner} data-student={current.role==="student" ? "true" : undefined} data-alone={current.role==="student" && !crowded || undefined}>
       <section className={`panel ${styles.schedule}`} data-line={days === 1 || undefined} aria-labelledby="class-schedule">
         <div className={styles.scheduleHead}>
           <h2 id="class-schedule">Class schedule</h2>
@@ -232,8 +234,8 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         </section>)}</div></div> : <div className="empty-state"><p>{days === 1 ? "No classes on this day." : "No classes in this period."}{upcoming && <> The next one is <Link href={upcomingLink}>{label(date.format(upcoming.start))}</Link>.</>}</p>
           {current.role==="faculty" && <p>Held a class that isn’t on the timetable? <Link href={`/attendance?institution=${current.institution}`}>Take attendance for it</Link>.</p>}</div>}
       </section>
-    <section className="panel" aria-labelledby="week-heat"><h2 id="week-heat" className="sr-only">This week at a glance</h2>
-      <HeatGrid title="This week at a glance: classes at each time" cells={density} /></section>
+    {crowded && <section className="panel" aria-labelledby="week-heat"><h2 id="week-heat" className="sr-only">This week at a glance</h2>
+      <HeatGrid title="This week at a glance: classes at each time" cells={density} /></section>}
     {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
       <h2 id="planning-title">Draft classes for your department</h2>
       <p className="meta">Drafts that are not published yet, checked against published classes and confirmed room bookings. Build and publish each class’s week on the weekly timetable.</p>

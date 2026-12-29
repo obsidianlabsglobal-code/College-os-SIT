@@ -42,6 +42,7 @@
 @media (min-width:65rem) {
   .planner[data-student="true"] { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); }
   .planner[data-student="true"] .classDetail { grid-column:1/-1; }
+  .planner[data-student="true"][data-alone] { grid-template-columns:minmax(0,1fr); }
 }
 
 /* Living Geometry, full pass: timetable blocks by state with soft tints, times always visible, list on phones. Styling only. */
