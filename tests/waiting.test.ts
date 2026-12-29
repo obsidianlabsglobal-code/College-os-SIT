@@ -278,6 +278,8 @@ test("an alert that speaks for many opens one that still waits, and comes again 
   const { rows: [project] } = await owner.query("INSERT INTO club_project (institution_id,club_id,kind,title,purpose,created_by) VALUES ($1,$2,'project','Fictional','Fictional',$3) RETURNING id", [i, club, lead.account]);
   const { rows: [claim] } = await owner.query("INSERT INTO club_achievement (institution_id,club_id,account_id,project_id,title) VALUES ($1,$2,$3,$4,'Fictional') RETURNING id", [i, club, student.account, project.id]);
   const told = async () => { const { rows: [e] } = await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action) VALUES ($1,$2,$3,'club.achievement_claimed') RETURNING id", [i, student.account, claim.id]); await tellDeciders(db, i, student.account, claim.id, "club.achievement_claimed", e.id); };
+  // Other files may have left such an alert.
+  await owner.query("UPDATE notification SET read_at=now() WHERE recipient_id=$1 AND kind='decide_club_achievement' AND read_at IS NULL", [office.account]);
   await told(); await told();
   const count = async () => Number((await owner.query("SELECT count(*) FROM notification WHERE recipient_id=$1 AND kind='decide_club_achievement' AND event_id>$2", [office.account, first])).rows[0].count);
   assert.equal(await count(), 1, "one unread alert says it for both");
