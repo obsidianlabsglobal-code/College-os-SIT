@@ -1,6 +1,7 @@
 // covers: FC-005
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { nextWaiting } from "../app/attendance/next-waiting";
 import { confirmation, countMarks, countWords, exceptions, fullMarks, inRollOrder, parseRollEntry, pickClass, readMarks, rollNumber, rollSheetHref, sameMarks, settleKept } from "../lib/roll-entry";
 
 const person = (student: string, name: string, usn: string | null = null) => ({ student, name, usn });
@@ -86,4 +87,15 @@ test("take attendance opens a class by itself only when there is no doubt", () =
   assert.equal(pickClass([], at(30)), null);
   assert.equal(rollSheetHref({ institution: "i" }), "/attendance/take?institution=i&role=faculty");
   assert.equal(rollSheetHref({ institution: "i" }, "s"), "/attendance/take?institution=i&role=faculty&session=s");
+});
+
+test("after saving, only a class that runs now is called the next one; one that is over is named with its day", () => {
+  // Tuesday 29 December 2026, 11:00 in the morning in India.
+  const now = new Date("2026-12-29T05:30:00Z"), at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
+  const waits = (id: string, hours: number) => ({ id, course: "Signals", section: "EEE A", start: at(hours), finish: at(hours + 1) });
+  const next = (...list: ReturnType<typeof waits>[]) => { const n = nextWaiting({ institution: "i" }, list, "done", now, "Asia/Kolkata"); return n && `${n.lead}${n.label} +${n.more}`.replaceAll("\u202f", " "); };
+  assert.match(next(waits("done", -2), waits("old", -26), waits("on", -0.5))!, /^Next class: Signals · EEE A, today 10:30 am \+1$/i);
+  assert.match(next(waits("done", 0), waits("early", -2), waits("old", -26))!, /^Still to take: Signals · EEE A, today 9:00 am \+1$/i);
+  assert.match(next(waits("old", -25), waits("older", -49))!, /^Still to take: Signals · EEE A, Mon,? 28 Dec,? (at )?10:00 am \+1$/i);
+  assert.equal(next(waits("done", 0)), null);
 });

@@ -9,7 +9,7 @@ export async function TeacherToday({ current, timezone }: { current: Scope; time
   const teaching = (await offerings(current)).filter(c => !c.retired && c.phase === "current");  // earlier subjects keep their records but take no new attendance
   return <section className={styles.block} id="attendance-workbench" tabIndex={-1} aria-label="Take attendance">
     {teaching.length > 0 ? <details className={styles.held}>
-      <summary>Class not listed? Record attendance for a class you held</summary>
+      <summary>Class not listed? Record it</summary>
       <HeldClassForm current={current} timezone={timezone} now={new Date()} teaching={teaching} />
     </details> : <p className="empty-state">No subjects are assigned to you yet. Your department head or the college office adds you on Class subjects.</p>}
   </section>;

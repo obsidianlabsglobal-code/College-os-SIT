@@ -16,7 +16,7 @@ export function DayLine({ line }: { line: Line }) {
         <li key={b.id} className={styles.class} data-hue={subjectHue(b.course)} data-state={b.state} aria-current={b.state === "now" ? "time" : undefined} style={{ left: `${b.from}%`, width: `${b.wide}%` }}>
           <span className={styles.name} data-words="laptop">{b.course}</span> <span className={styles.at} data-words="laptop">{b.at}{b.section && ` · ${b.section}`}</span></li>)}</ol>
     </div>
-    <p className={styles.hours} aria-hidden="true">{line.hours.map(h => <span key={h.at} data-edge={h.at === 0 ? "start" : h.at === 100 ? "end" : undefined} style={{ left: `${h.at}%` }}>{h.label}</span>)}</p>
+    <p className={styles.hours} aria-hidden="true">{line.hours.map((h, n) => <span key={h.at} data-edge={h.at === 0 ? "start" : h.at === 100 ? "end" : undefined} data-words={n && n < line.hours.length - 1 ? "laptop" : undefined} style={{ left: `${h.at}%` }}>{h.label}</span>)}</p>
   </div>;
 }
 

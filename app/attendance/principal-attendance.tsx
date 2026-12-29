@@ -17,7 +17,7 @@ export async function PrincipalAttendance({ current }: { current: Scope }) {
         <dl className="metrics" aria-label="College attendance">
           <div><dt>Students with attendance</dt><dd>{data.college.students}</dd></div>
           <div><dt>Average attendance</dt><dd>{percent(data.college.present, data.college.recorded)}</dd></div>
-          <div><dt>Students below minimum</dt><dd>{data.college.shortage}</dd></div>
+          <div><dt>Students below the minimum in a subject</dt><dd>{data.college.shortage}</dd></div>
         </dl>
         <WeekTrend weeks={data.trend} label="College weekly attendance" />
         <GroupTable rows={data.departments} heading="Attendance by department" first="Department" />

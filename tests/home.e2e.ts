@@ -7,7 +7,7 @@ import { menus } from "../lib/workspace-menu";
 import type { Role } from "../lib/scope";
 import { heightOf } from "./support/size";
 
-// Every role's home is one calm screen: one main thing, at most five lines that need the person. Every other page is in the
+// Every role's home is one calm screen: one main thing, a few lines that need the person. Every other page is in the
 // menu's closed groups. It is measured the way a person meets it: how many things there are to press, and how many words to read.
 const people: [person: string, role: Role][] = [["student", "student"], ["faculty", "faculty"], ["hod", "hod"], ["admin", "admin"], ["principal", "principal"],
   ["replacement", "transport"], ["replacement", "driver"]];
@@ -45,10 +45,15 @@ for (const [index, [person, role]] of people.entries())
         const seen = await home.evaluate(el => { const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only");
           return { press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(shown).map(e => e.textContent!.trim()), words: (el as HTMLElement).innerText.split(/\s+/).filter(w => /\w/.test(w)).length }; });
         console.log(`HOME ${role} ${width} press=${seen.press.length} words=${seen.words}`);
-        // A student's home is the smallest: one card, the bus, two lines and the rest.
-        expect(seen.press.length, seen.press.join(" | ")).toBeLessThanOrEqual(role === "student" ? 8 : 12);
-        expect(seen.words, `${role} words`).toBeLessThanOrEqual(role === "student" ? 110 : 150);
-        if (role === "student" && await needs.count()) expect(await lines.count()).toBeLessThanOrEqual(2);
+        // A student and a teacher look at it between two classes: seven things to press, 90 words (a laptop also names the classes on the line of the day).
+        const small = role === "student" || role === "faculty";
+        expect(seen.press.length, seen.press.join(" | ")).toBeLessThanOrEqual(small ? 7 : 12);
+        expect(seen.words, `${role} words`).toBeLessThanOrEqual(!small ? 150 : width === 390 ? 90 : 110);
+        if (small && await needs.count()) expect(await lines.count()).toBeLessThanOrEqual(role === "student" ? 2 : 3);
+        // A student's facts: every cell is one link as tall as a finger, and on a phone in the same first screen as the list.
+        const facts = home.getByRole("list", { name: "Also yours" });
+        if (role === "student") for (const link of await facts.getByRole("link").all()) expect(await heightOf(link)).toBeGreaterThanOrEqual(44);
+        else await expect(facts).toHaveCount(0);
         // On a laptop the card with the day on it is as wide as the page.
         const line = main.getByRole("list", { name: /^(Today|Tomorrow|\w+day)/ });
         if (width === 1366 && await line.count()) {

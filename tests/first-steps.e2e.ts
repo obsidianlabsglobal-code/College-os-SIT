@@ -46,7 +46,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     await page.goto(today);
     const start = page.getByRole("region", { name: /Start here/ });
     await expect(start).toBeVisible();
-    await start.getByText("New here? Your first three steps").click();
+    await start.getByText("New here? First steps").click();
     const hide = start.getByRole("button", { name: "Got it, hide this" });
     expect(await heightOf(hide)).toBeGreaterThanOrEqual(44);
     await hide.click();

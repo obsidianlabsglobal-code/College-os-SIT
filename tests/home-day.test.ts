@@ -20,7 +20,7 @@ test("each class stands at its hour in the college day, eight to five, and the p
   assert.equal(line.label, "Today");
   assert.deepEqual(say(line), ["a 60 now 11.11+11.11", "b 60 next 33.33+11.11"]);
   assert.deepEqual([line.blocks[0].at, line.now], ["9:00", { at: 13.89, left: 7.75 * 3600 }]);
-  assert.deepEqual(line.hours.map(h => `${h.label} ${h.at}`), ["8 AM 0", "11 AM 33.33", "2 PM 66.67", "5 PM 100"], "a phone has room for four");
+  assert.deepEqual(line.hours.map(h => `${h.label} ${h.at}`), ["8 AM 0", "11 33.33", "2 66.67", "5 PM 100"], "the ends say morning or afternoon");
   assert.deepEqual(say(dayLine(day, at(0, "10:30"), tz)).map(x => x.split(" ")[2]), ["over", "next"]);
   assert.equal(dayLine(day, at(0, "07:00"), tz)!.now, null, "before the day begins nothing marks the moment");
 });

@@ -45,7 +45,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
       { label: "Held but not marked, 14 days", value: heldTotal - markedTotal, family: "apricot" as const, tone: heldTotal - markedTotal > 0 ? "low" as const : undefined,
         trend: held.map(d => d.held - d.marked), trendLabel: `Classes held without attendance per day: ${held.map(d => `${weekLabel(d.day)} ${d.held - d.marked}`).join(", ")}`,
         href: current.role === "faculty" ? `/attendance?institution=${current.institution}` : `/timetable?${query}`, hrefLabel: current.role === "faculty" ? "Take attendance" : "Open timetable" }] : []),
-    ...(lastShort ? [{ label: `Students below ${data.minimum}%`, value: lastShort.below, family: "rose" as const, tone: lastShort.below > 0 ? "low" as const : undefined,
+    ...(lastShort ? [{ label: `Students below ${data.minimum}% in a subject`, value: lastShort.below, family: "rose" as const, tone: lastShort.below > 0 ? "low" as const : undefined,
       trend: data.shortageWeeks.map(w => w.below), trendLabel: `Students below the minimum by week: ${data.shortageWeeks.map(w => `${weekLabel(w.week)} ${w.below}`).join(", ")}`,
       href: current.role === "principal" ? undefined : `/eligibility?${query}`, hrefLabel: "See who" }] : []),
   ];
@@ -69,8 +69,8 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
     {anyMarks && <div className={styles.grid}>
       <div className={styles.wide}><AttendanceDays days={data.days} target={data.minimum} timezone={timezone}
         title={current.role === "student" ? "Your attendance, day by day" : "Attendance day by day, last two weeks"} /></div>
-      {current.role !== "student" && <BandBar title="Students by attendance" unit="students" bands={attendanceBands(data.students, data.minimum)} />}
-      {current.role !== "student" && <Donut title="Share of students in each band" unit={["student", "students"]}
+      {current.role !== "student" && <BandBar title="Students by attendance in all subjects together" unit="students" bands={attendanceBands(data.students, data.minimum)} />}
+      {current.role !== "student" && <Donut title="Share of students in each band, all subjects together" unit={["student", "students"]}
         parts={attendanceBands(data.students, data.minimum).map(b => ({ label: b.label, count: b.count, tone: b.tone as "ok" | "warn" | "low" }))} />}
       {leader && data.byClass.length > 1 && <AttendanceBars title="By class" empty="No class marked yet."
         rows={data.byClass.map(c => ({ key: c.key, label: c.label, present: c.present, recorded: c.recorded, target: data.minimum,
@@ -83,7 +83,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
       {leader && data.classWeeks.length > 0 && <div className={styles.wide}><AttendanceHeat title="Each class, week by week" rowLabel="Class" cells={data.classWeeks} /></div>}
       <TrendLine title={current.role === "student" ? "Your attendance, week by week" : "Attendance, week by week"} target={data.minimum} points={trendPoints} />
       {current.role !== "student" && <HeldMarkedArea title="Classes held and marked, last two weeks" days={held} timezone={timezone} />}
-      {leader && <ShortageTrend title="Students below the minimum, week by week" weeks={data.shortageWeeks} target={data.minimum} />}
+      {leader && <ShortageTrend title="Students below the minimum in a subject, week by week" weeks={data.shortageWeeks} target={data.minimum} />}
       {leader && <div className={styles.wide}><GroupedBars title="Each subject across classes" target={data.minimum} groups={data.subjectClasses} /></div>}
     </div>}
     {!anyMarks && current.role !== "student" && heldTotal > 0 && <HeldMarkedArea title="Classes held and marked, last two weeks" days={held} timezone={timezone} />}

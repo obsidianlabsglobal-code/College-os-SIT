@@ -6,15 +6,16 @@ import { db } from "./db";
 import { mySeats, type MySeat } from "./exam-seating";
 import { exams } from "./exams";
 import { riderStop, type RiderStop } from "./home-bus";
+import { busFact, feeFact, markFact, requestFact } from "./home-facts";
 import { dayLine, dayWord } from "./home-day";
-import { daysAway, EXAM_SOON_DAYS, heldClasses, missWords, studentHomeList, type ComingClass, type HomeItem } from "./home-prompts";
-import { plural, type HomeMain, type HomeView } from "./home-view";
+import { daysAway, EXAM_SOON_DAYS, heldClasses, missWords, studentHomeList, type ComingClass } from "./home-prompts";
+import type { HomeMain, HomeView } from "./home-view";
+import { feesOwed, publishedMarks, sentRequests } from "./student-facts";
 import { batchVisible } from "./lab-batches";
 import { workspaceQuery, type Scope } from "./scope";
 import { subjectClosed } from "./semester-dates";
 import { clockTime, dateFormat } from "./time-format";
 import { orMissing } from "./part-failure";
-import { mergeLive } from "./transport/bus-list-sheet";
 import { myBus, type MyBus } from "./transport/bus-list";
 
 // The student's home. Attendance, exams, seats, work and the bus are read through the functions behind the pages that own them; the only
@@ -59,17 +60,6 @@ export async function studentDay(scope: Scope): Promise<HomeDay> {
   return { ...row, classes: (row.classes ?? []).map(c => ({ ...c, start: new Date(c.start), finish: new Date(c.finish) })) };
 }
 
-/** The bus line: the next bus from the student's own record, with the live time while the bus is on its way to them (the same merge as My bus). */
-export function busLine(rider: RiderStop | null, bus: MyBus | null, { now, timezone, query }: { now: Date; timezone: string; query: string }): HomeView["bus"] {
-  if (!rider) return null;
-  const href = `/transport?${query}`, own = bus?.live?.stops.length && !bus.evening && bus.stop ? mergeLive(bus.bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false,
-    routeStop: s.routeStop })), bus.live.stops).find(s => s.id === bus.stop) : undefined;
-  if (own?.expected && !own.passed && new Date(own.expected) > now) return { what: `Bus from ${rider.stop}`, when: `${clockTime(own.expected)}, on its way`, href };
-  const { next } = rider;
-  return next ? { what: next.home ? "Bus home from college" : `Bus from ${rider.stop}`, when: `${dayWord(next.at, now, timezone)}, ${clockTime(next.at)}`, href }
-    : { what: `Bus from ${rider.stop}`, when: "No time set yet", href };
-}
-
 type Sitting = Awaited<ReturnType<typeof exams>>[number];
 /** "9:00 to 9:55 AM", "11:30 AM to 12:25 PM". */
 const span = (start: Date, finish: Date, timezone: string) => { const [a, b] = [clockTime(start, timezone), clockTime(finish, timezone)]; return `${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a} to ${b}`; };
@@ -81,54 +71,49 @@ export function studentNext({ day, sittings, now }: Pick<MainInput, "day" | "sit
 }
 /** The one main thing, whether that class can be missed, and what follows it the same day. */
 export function studentMain({ day, sittings, now, timezone, query, plans = [], seats = [] }: MainInput): HomeMain {
-  const { exam, next } = studentNext({ day, sittings, now }), timetable = { label: "My timetable", href: `/timetable?${query}` };
-  const hours = (e: { start: Date; finish: Date }) => `${e.start <= now ? "" : `${dayWord(e.start, now, timezone)}, `}${span(e.start, e.finish, timezone)}`;
+  const { exam, next } = studentNext({ day, sittings, now });
+  const hours = (e: { start: Date; finish: Date }) => `${daysAway(e.start, now, timezone) > 0 ? `${dayWord(e.start, now, timezone)}, ` : ""}${span(e.start, e.finish, timezone)}`;
   const holiday = day.holiday ? `Today is a holiday: ${day.holiday}` : undefined;
   if (exam) {
     const seat = seats.find(s => s.sitting_id === exam.id && s.ready);
     return { eyebrow: exam.start <= now ? "Exam now" : "Next: your exam", live: exam.start <= now, title: `${exam.course} exam`, detail: `${hours(exam)} · ${seat ? `${seat.room}, row ${seat.row}, seat ${seat.seat}` : exam.room}`,
-      note: holiday, action: { label: "See exam details", href: `/exams?${query}#exam-${exam.id}` }, second: timetable };
+      note: holiday, action: { label: "See exam details", href: `/exams?${query}#exam-${exam.id}` } };
   }
   if (next) {
     const live = next.start <= now, later = heldClasses(day.classes, now).filter(c => c.id !== next.id && daysAway(c.start, now, timezone) === daysAway(next.start, now, timezone) && c.start >= next.start)[0];
-    return { eyebrow: live ? "Class now" : "Next class", live, title: next.course, subject: next.course, detail: `${hours(next)} · ${next.room} · ${next.substitute ?? next.teacher}`,
-      verdict: missWords(plans.find(p => p.offering_id === next.offering_id), { live, marked: next.marked }) ?? undefined,
+    return { eyebrow: live ? "Class now" : "Next class", live, title: next.course, subject: next.course, detail: `${hours(next)} · ${next.room}${next.substitute ? ` · ${next.substitute} covers` : ""}`,
+      verdict: missWords(plans.find(p => p.offering_id === next.offering_id), { live, marked: next.marked, brief: true }) ?? undefined,
       then: later ? `Then ${later.course}, ${clockTime(later.start, timezone)}` : daysAway(next.start, now, timezone) === 0 ? "Last class today" : undefined, note: holiday,
-      action: { label: "Open this class", href: `/timetable?${query}&day=${localDate(next.start, timezone)}&view=day&session=${next.id}#class-details` }, second: timetable };
+      action: { label: "Open this class", href: `/timetable?${query}&day=${localDate(next.start, timezone)}&view=day&session=${next.id}#class-details` } };
   }
   if (!day.subjects.length) return { eyebrow: "Welcome", title: "You are in", detail: "Your HOD or the college office adds your subjects and publishes the timetable. Your classes then show here.",
     action: { label: "Read notices", href: `/notices?${query}` }, second: { label: "Turn on phone alerts", href: `/settings?${query}#phone-alerts` } };
   if (!day.scheduled) return { eyebrow: "Next class", title: "Timetable not published yet", detail: "Your classes show here once your HOD or the office publishes them.", note: holiday,
     action: { label: "See my subjects", href: `/academics?${query}` } };
-  return { eyebrow: "Next class", title: "No classes coming up", detail: "Your published timetable has no more classes for your subjects.", note: holiday, action: timetable };
+  return { eyebrow: "Next class", title: "No classes coming up", detail: "Your published timetable has no more classes for your subjects.", note: holiday, action: { label: "My timetable", href: `/timetable?${query}` } };
 }
 
 const localDate = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 /** Everything the student's home shows, or null for anyone who is not a student. `now` is the moment the page is drawn. */
-export async function studentHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: { unread?: number | Promise<number>; now?: Date } = {}): Promise<HomeView & { prompts: HomeItem[] } | null> {
+export async function studentHome(scope: Scope, timezone: string, { now = new Date() }: { now?: Date } = {}): Promise<HomeView | null> {
   if (scope.role !== "student") return null;
   const query = workspaceQuery(scope);
   // The day itself has to be there, or this is not a home. Anything else that cannot be read is named on the page.
   const missing: string[] = [];
-  const [day, assignments, sittings, plans, changes, followUps, [bus, rider], news] = await Promise.all([studentDay(scope),
+  const [day, assignments, sittings, plans, changes, followUps, [bus, rider], fees, marks, sent] = await Promise.all([studentDay(scope),
     orMissing("home.assignments", studentAssignmentSummaries(scope), [], missing, "your assignments"), orMissing("home.exams", exams(scope), [], missing, "your exams"),
     orMissing("home.attendance", studentAttendancePlans(scope), [], missing, "your attendance"), orMissing("home.changes", changedClasses(scope), [], missing, "changed classes"),
     orMissing("home.replies", studentFollowUps(scope), [], missing, "replies to your requests"),
-    orMissing<[MyBus | null, RiderStop | null]>("home.bus", Promise.all([myBus(scope), riderStop(scope)]), [null, null], missing, "your bus"), unread]);
+    orMissing<[MyBus | null, RiderStop | null]>("home.bus", Promise.all([myBus(scope), riderStop(scope)]), [null, null], missing, "your bus"),
+    orMissing("home.fees", feesOwed(scope), null, missing, "your fees"), orMissing("home.marks", publishedMarks(scope), [], missing, "your marks"),
+    orMissing("home.requests", sentRequests(scope), [], missing, "your requests")]);
   // The seat is read only when an exam is close enough to be a prompt.
   const soon = sittings.some(e => e.state === "published" && e.finish > now && daysAway(e.start, now, timezone) <= EXAM_SOON_DAYS);
   const seats = soon ? await orMissing("home.seats", mySeats(scope), [], missing, "your exam seat") : [];
-  const open = `/transport?${query}`;
-  const extra: HomeItem[] = [
-    ...day.pickStop && !bus && !rider && !missing.includes("your bus") ? [{ key: "stop", what: "Pick your bus stop", why: "You then see your bus here", when: "", tone: "info" as const, at: null, href: open }] : [],
-    ...bus?.removed ? [{ key: "stop", what: "Choose your bus stop again", why: "Your old stop is no longer on the bus list", when: "", tone: "attention" as const, at: null, href: open }] : [],
-    ...news ? [{ key: "notices", what: plural(news, "new notice"), why: "From your teachers and the college", when: "", tone: "info" as const, at: null, href: `/notices?${query}` }] : [],
-  ];
   const mine = plans.filter(p => day.subjects.includes(p.offering_id)), on = studentNext({ day, sittings, now }), main = studentMain({ day, sittings, now, timezone, query, plans: mine, seats });
-  const list = studentHomeList({ now, timezone, query, changes, assignments, exams: sittings, plans: mine, followUps, classes: day.classes, seats,
-    said: main.verdict ? on.next?.offering_id : null, saidExam: on.exam?.id }, extra);
-  // The rest is on My academics, except what only another page has (notices, the bus stop).
-  const elsewhere = list.rest.length > 0 && list.rest.every(item => extra.includes(item));
-  return { main, prompts: list.prompts, items: list.items, more: list.rest.length ? { count: list.rest.length, href: elsewhere ? list.rest[0].href : `/academics?${query}#needs-you` } : null,
-    day: dayLine(day.classes.flatMap(({ id, course, start, finish, holiday }) => holiday ? [] : [{ id, course, start, finish }]), now, timezone), bus: bus?.removed ? null : busLine(rider, bus, { now, timezone, query }), missing, calm: "Nothing needs you right now." };
+  const { items } = studentHomeList({ now, timezone, query, changes, assignments, exams: sittings, plans: mine, followUps, classes: day.classes, seats,
+    said: main.verdict ? on.next?.offering_id : null, saidExam: on.exam?.id });
+  const at = { now, timezone, query }, pick = day.pickStop && !missing.includes("your bus");
+  return { main, items, more: null, facts: [busFact(rider, bus, { ...at, pick }), feeFact(fees, at), markFact(marks, at), requestFact(sent, at)].filter(fact => fact !== null),
+    day: dayLine(day.classes.flatMap(({ id, course, start, finish, holiday }) => holiday ? [] : [{ id, course, start, finish }]), now, timezone), missing, calm: "Nothing needs you right now." };
 }
