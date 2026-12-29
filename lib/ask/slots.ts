@@ -95,3 +95,12 @@ export function senderSaid(text: string): Sender | undefined {
 
 /** A stretch of time that no reader here can cut a record by ("this month", "last sem", "december"). A date that was read is taken out first. */
 export const periodSaid = (text: string) => /\b(?:week|month|(?:this|last|next|whole) year|weekly|monthly|january|february|march|april|june|july|august|september|october|november|december)\b|\b(?:last|previous|prev) (?:sem|semester|term)\b/.exec(text)?.[0].replace(/^(?:previous|prev) /, "last ");
+
+/** "How many days until", "days left", "kitne din baki": the days to a date are asked, whatever the date is of. */
+export const daysSaid = (text: string) => /\b(?:how many|kitne|eshtu) (?:more )?(?:days?|din|dina)\b(?=.*\b(?:left|remaining|until|till?|to|go|before|away|more|baki|baaki|bacha|bache|ide)\b)|\b(?:days?|din|dina) (?:left|remaining|to go|until|till|before|baki|baaki|bache|ide)\b/i.test(text);
+
+/** One mark by its name: "lab 1", "quiz 2", "assignment no 3". The kind as mark names write it, and its number. */
+export function markSaid(text: string): { text: string; name: [string, string] } | undefined {
+  const m = /\b(lab|quiz|assignment|asgmt|assgn|homework|hw|worksheet|experiment|exp|unit|module|seminar|viva|project|record|presentation|tutorial)s? ?(?:no|number)? ?-?(\d{1,2})\b/.exec(text);
+  return m ? { text: m[0], name: [{ asgmt: "assignment", assgn: "assignment", hw: "homework", exp: "experiment" }[m[1]] ?? m[1], m[2]] } : undefined;
+}

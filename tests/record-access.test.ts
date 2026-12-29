@@ -103,6 +103,32 @@ test("opening far more people's records than usual tells the office once a day, 
   for (const who of ["faculty", "hod", "student"]) assert.equal(await recordWatch(one(who), alert.entity_id), null, `${who} does not see it`);
   assert.equal(await recordWatch({ ...office, institution: f.otherInstitution }, alert.entity_id), null);
 
+  // Those the reader answers for are not counted: a mentor's mentees, the students of a class, the students of a head's department. The others still are.
+  await clean();
+  const hod = one("hod"), [{ department }] = (await owner.query<{ department: string }>("SELECT department_id AS department FROM membership WHERE account_id=$1 AND role='hod' AND institution_id=$2", [hod.account, f.institution])).rows;
+  const course = (await owner.query("INSERT INTO course (institution_id,department_id,name) VALUES ($1,$2,'Watch course') RETURNING id", [f.institution, department])).rows[0].id;
+  const offering = (await owner.query(`INSERT INTO offering (institution_id,course_id,section_id,term_id) SELECT $1,$2,section_id,term_id FROM offering WHERE id=$3 AND institution_id=$1 RETURNING id`, [f.institution, course, f.offering])).rows[0].id;
+  try {
+    await owner.query("INSERT INTO mentor_assignment (institution_id,mentor_id,student_id,assigned_by) SELECT $1,$2,x,$3 FROM unnest($4::text[]) x", [f.institution, teacher.account, office.account, people.slice(0, 60)]);
+    await open(teacher, 0, 60);
+    assert.equal((await told(office)).length, 0, "sixty mentees in one evening");
+    await open(teacher, 60, 60 + hour);
+    assert.equal((await told(office)).length, 0, "the others are counted from one, not from sixty");
+    await open(teacher, 60 + hour, 61 + hour);
+    assert.match((await told(office))[0].title, new RegExp(`of ${hour + 1} different people within an hour`));
+    await clean();
+    await owner.query("DELETE FROM mentor_assignment WHERE student_id=ANY($1)", [people]);
+    await owner.query("INSERT INTO membership (institution_id,account_id,role) SELECT $1,x,'student' FROM unnest($2::text[]) x", [f.institution, people]);
+    await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1::uuid,$2::uuid,x,'student' FROM unnest($3::text[]) x UNION ALL SELECT $1::uuid,$2::uuid,$4,'faculty'", [f.institution, offering, people.slice(0, 100), teacher.account]);
+    for (const who of [teacher, hod]) await open(who, 0, 100);
+    assert.equal((await told(office)).length, 0, "the students of one's class, and of the head's department");
+    await open(hod, 100, 100 + hour + 1);
+    assert.equal((await told(office)).length, 1, "students of nobody's department count for a head too");
+  } finally {
+    await owner.query("DELETE FROM mentor_assignment WHERE student_id=ANY($1)", [people]); await owner.query("DELETE FROM roster WHERE offering_id=$1", [offering]); await owner.query("DELETE FROM offering WHERE id=$1", [offering]);
+    await owner.query("DELETE FROM course WHERE id=$1", [course]); await owner.query("DELETE FROM membership WHERE account_id=ANY($1)", [people]);
+  }
+
   // Slowly over a day counts too.
   await clean();
   await open(teacher, 0, day);

@@ -1,8 +1,10 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { tellDeciders } from "./waiting";
-import { onlyFor, stale } from "./workflow-error";
+import { onlyFor, stale, WorkflowError } from "./workflow-error";
+import { lockDeletion } from "./your-data";
 
 // Carrying out an agreed request to delete one's data. The rules, one for every table, and the deletion itself are in the database
 // (db/999_zzzzzzzzzzzzzzzzzz_185_erasure.sql): the app's own login has no other way to delete these rows. Two people of the office, or one
@@ -51,12 +53,22 @@ export async function erasuresDone(scope: Scope) {
     JOIN "user" a ON a.id=e.prepared_by JOIN "user" b ON b.id=e.approved_by WHERE e.institution_id=$1 AND e.done_at IS NOT NULL AND ${holds} ORDER BY e.done_at DESC LIMIT 20`, [scope.institution, scope.account, scope.role])).rows;
 }
 
+/** The office's press waits for a press of the person or of a colleague, and is told when they took the request back or it was carried out meanwhile. */
+async function stillAgreed(client: PoolClient, scope: Scope, request: string) {
+  await lockDeletion(client, request);
+  const { rows: [now] } = await client.query<{ back: boolean; done: boolean }>(`SELECT r.state='withdrawn' AS back,EXISTS (SELECT 1 FROM erasure e WHERE (e.institution_id,e.request_id)=(r.institution_id,r.id) AND e.done_at IS NOT NULL) AS done
+    FROM deletion_request r WHERE r.institution_id=$1 AND r.id=$4 AND ${holds}`, [scope.institution, scope.account, scope.role, request]);
+  if (now?.back) throw new WorkflowError("This person took the request back. Nothing was deleted.");
+  if (now?.done) throw new WorkflowError("This was already carried out.");
+}
+
 const input = z.object({ request: z.uuid(), name: z.string("Type the person's name.").trim().min(1, "Type the person's name.").max(200) });
 /** The first person has looked at the list and typed the name. Deletes nothing. */
 export async function prepareErasure(scope: Scope, raw: unknown) {
   const x = input.parse(raw);
   if (scope.role !== "admin") throw onlyFor("admin");
   await transaction(async client => {
+    await stillAgreed(client, scope, x.request);
     await client.query("SELECT public.prepare_erasure($1,$2,$3,$4)", [scope.institution, x.request, scope.account, x.name]);
     await tellDeciders(client, scope.institution, scope.account, x.request, "privacy.erasure_prepared");
   });
@@ -66,6 +78,7 @@ export async function carryOutErasure(scope: Scope, raw: unknown): Promise<Recor
   const x = input.parse(raw);
   if (!office(scope)) throw onlyFor("admin", "principal");
   return transaction(async client => {
+    await stillAgreed(client, scope, x.request);
     // It looks through every table once, which may take longer than a page's five seconds in a big college.
     await client.query("SET LOCAL statement_timeout='60s'");
     return (await client.query<{ done: Record<string, number> }>("SELECT public.carry_out_erasure($1,$2,$3,$4) AS done", [scope.institution, x.request, scope.account, x.name])).rows[0].done;
@@ -74,5 +87,5 @@ export async function carryOutErasure(scope: Scope, raw: unknown): Promise<Recor
 export async function stopErasure(scope: Scope, raw: unknown) {
   const request = z.uuid().parse(raw);
   if (!office(scope)) throw onlyFor("admin", "principal");
-  if (!(await transaction(client => client.query<{ stopped: boolean }>("SELECT public.stop_erasure($1,$2,$3) AS stopped", [scope.institution, request, scope.account]))).rows[0].stopped) throw stale();
+  if (!(await transaction(async client => { await lockDeletion(client, request); return client.query<{ stopped: boolean }>("SELECT public.stop_erasure($1,$2,$3) AS stopped", [scope.institution, request, scope.account]); })).rows[0].stopped) throw stale();
 }

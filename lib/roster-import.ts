@@ -177,6 +177,7 @@ export type StudentRow = { line: number; name: string; email: string; usn: strin
 async function checkStudents(client: PoolClient | typeof db, scope: Scope, rows: StudentRow[]) {
   const { joinOptions } = await import("./student-admission");
   const options = await joinOptions(scope.institution);
+  const sections = new Set((await client.query<{ name: string }>("SELECT lower(name) AS name FROM section WHERE institution_id=$1 AND retired_at IS NULL", [scope.institution])).rows.map(s => s.name));
   const emails = new Map<string, number>(), usns = new Map<string, number>();
   for (const row of rows) {
     row.errors = [];
@@ -190,7 +191,8 @@ async function checkStudents(client: PoolClient | typeof db, scope: Scope, rows:
     if (!Number.isInteger(row.semester) || row.semester < 1 || row.semester > 10) row.errors.push("Semester must be 1–10.");
     if (row.phone && !phoneShape.test(row.phone)) row.errors.push("Phone must be 7–15 digits, optionally starting with +.");
     const open = options.filter(o => o.label.toLowerCase().startsWith(`${row.section.toLowerCase()} · `));
-    if (!open.length) row.errors.push(`Section "${row.section}" has no switched-on department.`);
+    if (!row.section) row.errors.push("Section is missing.");
+    else if (!open.length) row.errors.push(sections.has(row.section.toLowerCase()) ? `Section "${row.section}" is not open for students yet. It needs a subject in a department that is switched on.` : `No section is called "${row.section}". Write it as College setup shows it.`);
     else { row.section_id = open[0].section_id; row.term_id = open[0].term_id; }
     const { rows: [taken] } = await client.query<{ usn: boolean; admitted: boolean; requested: boolean; suspended: boolean }>(`SELECT
         EXISTS (SELECT 1 FROM account_suspension x JOIN "user" u ON u.id=x.account_id WHERE x.institution_id=$1 AND lower(u.email)=$3 AND x.lifted_at IS NULL) AS suspended,

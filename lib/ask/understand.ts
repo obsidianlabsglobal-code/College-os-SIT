@@ -1,10 +1,10 @@
 import type { Role } from "../scope";
 import { attendanceQuestion } from "../aura/attendance-question";
-import { pastTense, readDates } from "./dates";
+import { pastTense, plusDays, readDates } from "./dates";
 import { answers, forms, pages, type Place } from "./places";
-import { frames, quiet, type Heard } from "./frames";
+import { detailSaid, frames, ownOffice, quiet, type Heard } from "./frames";
 import { asksHow, guideFor } from "./how-to";
-import { periodSaid, senderSaid, subjectSaid, testSaid, timeSaid, type Sender } from "./slots";
+import { daysSaid, markSaid, periodSaid, senderSaid, subjectSaid, testSaid, timeSaid, type Sender } from "./slots";
 import { normal, read, weight, type Read } from "./words";
 
 // One understanding step for everything a person can type or say. Pure: no database, no model, no network. It only names a page, a form
@@ -30,6 +30,8 @@ const kinds: Record<string, Details["kind"]> = { CASUAL: "casual", EARNED: "earn
 const feeKind = /\b(exam|examination|hostel|mess|bus|transport|library|tuition|sports|lab|admission|development|registration|caution|convocation) fees?\b/;
 /** Words that turn an ask around. College OS never guesses what to undo, so these always stop a sure choice. */
 const turns = new Set(["NOT", "CANCEL", "DELETE", "REJECT"]);
+/** What the office corrects in a person's own record, by the words for it. */
+const own: Record<string, string> = { mobile: "phone number", phone: "phone number", contact: "phone number", number: "phone number", mail: "email", "e mail": "email", id: "email", sem: "semester", dob: "date of birth" };
 const stateChange = /^(ADD|SEND|ENTER|TAKE|APPROVE|UPLOAD|ASSIGN|IMPORT|CHANGE)$/;
 
 const sectionWords = /(?:^|\s)(?:(\d)(?:\s?(?:st|nd|rd|th))?\s?(?:sem|semester)\s)?(?!(?:eee|ece|cse)(?:\s|$)(?![a-f](?:\s|$)))(eee|ece|cse|ise|mech|civil|aiml|ec|ee|cs|cv)[\s-]?([a-f])(?=\s|$)(?:\s(?:section|sec|class))?/;
@@ -39,11 +41,11 @@ const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?
 const lent = new Set(["INNOVATION", "OPPORTUNITY", "RESOURCE", "RESEARCH", "PARTNER", "DECISION", "PRACTICE", "INDICATORS", "BUDGET", "PURCHASE", "DEPARTMENT", "FINANCE", "GRADE", "THING", "SETUP", "AUTOMATION", "AURA", "CASES", "SUPPORT"]);
 
 /** The answers that hold for a day that is over: the record of that day is still there. */
-const looksBack = new Set(["answer:requests", "answer:corrections", "answer:day_marks", "answer:day_classes", "answer:changes", "answer:holiday", "answer:next_exam", "answer:notices"]);
+const looksBack = new Set(["answer:requests", "answer:corrections", "answer:day_marks", "answer:day_classes", "answer:changes", "answer:holiday", "answer:next_exam", "answer:notices", "answer:late", "answer:ask_office"]);
 
 /** What each answer can narrow itself to. A part of the question that the answer can't use means the box is not sure of it. */
 const takes: Record<string, string> = { "answer:attendance": "subject", "answer:marks": "subject test", "answer:next_exam": "subject day test week month", "answer:seat": "subject day", "answer:next_class": "subject", "answer:day_classes": "subject day time", "answer:changes": "subject day week", "answer:classes_left": "subject",
-  "answer:holiday": "day month", "answer:notices": "sender week subject day", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day", "answer:howto": "subject", "answer:sent_work": "subject", "answer:office": "", "answer:hod": "subject" };
+  "answer:holiday": "day month", "answer:notices": "sender week subject day", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day", "answer:late": "subject day time", "answer:ask_office": "subject day time test week month", "answer:howto": "subject", "answer:sent_work": "subject", "answer:office": "", "answer:hod": "subject" };
 
 /** Scores one phrase against the words: how much of what was said it explains. Zero when a meaning it needs isn't there. */
 function fit(phrase: string, said: Map<string, number>, total: number, free: boolean) {
@@ -63,11 +65,13 @@ function fit(phrase: string, said: Map<string, number>, total: number, free: boo
 export function understand(text: string, setting: Setting): Understanding {
   const lower = normal(text).slice(0, 300), { role, today } = setting;
   // Class names and rooms first: "eee a" and "lab 3" are places, not words to weigh.
-  const section = sectionWords.exec(lower), place = roomWords.exec(section ? lower.replace(section[0], " ") : lower);
+  const section = sectionWords.exec(lower), mark = role === "student" && /\b(?:marks?|scores?|scored|got|get)\b/.test(lower) ? markSaid(lower) : undefined, place = mark ? null : roomWords.exec(section ? lower.replace(section[0], " ") : lower);
   const letter = section ? null : /(?:^|\s)(section [a-f])(?=\s|$)/.exec(lower);
   const label = section ? `${section[2]} ${section[3]}` : letter?.[1], room = place ? place[2] ?? place[4] ?? `lab ${place[3]}` : undefined;
   let rest = section ? lower.replace(section[0], " ") : letter ? lower.replace(letter[1], " ") : lower;
   if (place) rest = rest.replace(place[1], place[2] ? "room" : place[3] ? "lab" : " ");
+  // "How much in lab 1": the name of a mark, not a room and not work to hand in.
+  if (mark) rest = rest.replace(mark.text, " marks ");
   const time = timeSaid(rest), test = testSaid(rest), sender = senderSaid(rest);
   // "First hour" is a class. The times themselves stay for ./dates.ts, which gives a booking its hour.
   if (time.nth) rest = rest.replace(time.text.at(-1)!, " class ");
@@ -120,7 +124,7 @@ export function understand(text: string, setting: Setting): Understanding {
   // Frames: the same meanings read as record, question, subject, person, day and time (./frames.ts).
   const has = (...m: string[]) => m.some(x => weights.has(x)), number = /\b(\d{2,3})\b(?! ?(?:st|nd|rd|th|am|pm))/.exec(rest)?.[1];
   const heard: Heard = { role, text: rest, has, all: (...m) => m.every(x => weights.has(x)), subject: subject.subjects.length > 0 || role !== "student" && !!subject.other, other: !!subject.other, strange: unknown > 0, time, sender,
-    day: day !== null, past, section: !!label, number: number ? Number(number) : null };
+    day: day !== null, past, length: said.days !== null, daysTo: daysSaid(rest), section: !!label, number: number ? Number(number) : null };
   const allowed = new Set<string>(), framed = new Set<string>();
   for (const frame of frames) {
     if (!frame.roles.includes(role) || !frame.when(heard)) continue;
@@ -128,7 +132,7 @@ export function understand(text: string, setting: Setting): Understanding {
     // A subject that is not theirs is no doubt about what is asked; lib/ask/index.ts says that they are not on it.
     const strange = frame.names ? 0 : Math.max(0, unknown - (subject.other && role === "student" ? 1 : 0)), key = frame.key === "answer:goal" ? "answer:miss" : frame.key, place = [...pages, ...forms, ...answers].find(p => p.key === key && p.roles.includes(role));
     const value = key.startsWith("answer:");
-    const full = (frame.worth ?? 1.1) - left * (value ? 1.5 : 1) - strange * (value ? 0.4 : key.startsWith("do:") && key !== "do:correction" ? 0.08 : 0.24), points = value && strange ? Math.min(full, 0.7) : full;  // a word nobody knows may be a name: never a sure value beside it
+    const full = (frame.worth ?? 1.1) - left * (value ? 1.5 : 1) - strange * (value ? 0.4 : key.startsWith("do:") ? 0.08 : 0.24), points = value && strange ? Math.min(full, 0.7) : full;  // a word nobody knows may be a name: never a sure value beside it
     if (frame.not) allowed.add(key);
     if (points <= 0.3) continue;
     framed.add(key);
@@ -148,6 +152,7 @@ export function understand(text: string, setting: Setting): Understanding {
     if (able.includes("time")) { if (time.at) d.at = time.at; if (time.after) d.after = time.after; if (time.before) d.before = time.before; if (time.nth) d.nth = time.nth;
       // "After lunch" and "morning" are hours the college does not keep, so the answer names the hour that was used.
       if (!time.text.length && key === "answer:day_classes") { if (/\bafter lunch\b/.test(rest)) d.after = "13:00"; else if (/\bafternoon\b/.test(rest)) d.after = "12:00"; else if (/\bevening\b/.test(rest)) d.after = "16:00"; else if (/\bmorning\b/.test(rest)) d.before = "12:00"; } }
+    if (key === "answer:marks" && mark) d.about = [...mark.name];
     if (able.includes("test") && test && key !== "answer:miss") d.test = test;
     if (key === "answer:notices" && sender) d.sender = sender;
     if (key === "answer:fees") { const kind = feeKind.exec(rest)?.[1]; if (kind) d.fee = kind; }
@@ -158,6 +163,8 @@ export function understand(text: string, setting: Setting): Understanding {
     if (key === "do:leave" || key === "do:letter") {
       if (said.from) d.from = said.from;
       if (said.to) d.to = said.to;
+      // "Sick for 3 days": from today, or the days just over when it is told as past. The form shows them before anything is sent.
+      if (!said.from && said.days && weights.has("MEDICAL")) { const over = pastTense.test(rest); d.from = plusDays(today, over ? -said.days : 0); d.to = plusDays(today, over ? -1 : said.days - 1); }
       if (said.half) { d.half = true; if (said.from) d.to = said.from; }
       const kind = Object.keys(kinds).find(k => weights.has(k)); if (kind) d.kind = kinds[kind];
     }
@@ -168,6 +175,8 @@ export function understand(text: string, setting: Setting): Understanding {
     if (key === "answer:sent_work" || key === "answer:hod" || key === "answer:due_work") d.about = words.filter((x, i) => !x.meaning && !used.has(i) && (key === "answer:hod" || !isSubject(x)) && /\p{L}{2,}/u.test(x.word)).map(x => x.word);
     if (key === "answer:requests") d.about = ["BONAFIDE", "CERTIFICATE", "LEAVE", "PERMISSION", "LETTER"].filter(m => weights.has(m) || m === "LEAVE" && Object.keys(kinds).some(k => weights.has(k)));
     if (key === "do:request" && weights.has("FEES")) d.title = "fees";
+    if (key === "do:details") { d.title = "details"; const m = detailSaid.exec(rest), what = m && (m[1] ?? (m[0].includes("mail") ? "email" : "phone")); d.purpose = `My ${what ? own[what] ?? what : "details"} in the college records ${what ? "needs" : "need"} a correction. It should be: `; }
+    if (key === "answer:ask_office") d.topic = ownOffice(rest);
     if (key === "do:certificate") { const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:notice" || key === "do:take_attendance" || key === "do:assignment" || key === "answer:absent_today") { if (label) d.section = label; }
     if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from && !past) d.date = said.from; }
@@ -189,7 +198,7 @@ export function understand(text: string, setting: Setting): Understanding {
   const undoes = turned && !(!weights.has("CANCEL") && !weights.has("DELETE") && first && (allowed.has(first.key) || first.type === "answer" && framed.has(first.key) && !weights.has("REJECT") || first.key === "answer:miss" && first.score > 1));
   // Every part that was said has to be used by the answer; one that is left over ("my fees for physics", "attendance last month") is asked back.
   const able = first ? takes[first.key] ?? "" : "", stretch = periodSaid(words.filter((_, i) => !used.has(i)).map(x => x.word).join(" ")) ?? (/\bweeks?\b/.test(rest) ? "week" : undefined);
-  const leftOver = first?.type === "answer" && (room !== undefined || !!subject.other && role === "student" && first.key !== "answer:hod" || time.text.length > 0 && !able.includes("time") || subject.subjects.length > 0 && !able.includes("subject") && !weights.has("TEACHER") || test && !able.includes("test") && !["answer:pass", "answer:can_write", "answer:seat"].includes(first.key)
+  const leftOver = first?.type === "answer" && first.key !== "answer:ask_office" && (room !== undefined || !!subject.other && role === "student" && first.key !== "answer:hod" || time.text.length > 0 && !able.includes("time") || subject.subjects.length > 0 && !able.includes("subject") && !weights.has("TEACHER") || test && !able.includes("test") && !["answer:pass", "answer:can_write", "answer:seat"].includes(first.key)
     || day !== null && day !== today && !able.includes("day") || range && first.key !== "answer:miss" || stretch && !able.includes(stretch.includes("week") ? "week" : "month") || weights.has("OTHERPERSON") || first.key === "answer:changes" && /\b(?:next|last|previous) week\b/.test(rest) || first.key === "answer:next_class" && /\bnext (?:to|after) next\b|\bafter (?:this|that|next|the next)\b/.test(rest) || role === "student" && /\b(?:who|whose|whom|everyone|(?:whole|entire|full|all) (?:the |my )?(?:class|section|students))\b/.test(rest) && ["answer:marks", "answer:attendance", "answer:pass", "answer:miss", "answer:can_write"].includes(first.key));
   const sure = Boolean(first) && !undoes && !leftOver && first.score >= 0.78 && !close && !(guess && first.type !== "answer" && first.score < 1.2) && !words.some((x, i) => x.far && !used.has(i) && !isSubject(x));
   return { sure, words, names, ...(subject.other && role === "student" ? { otherSubject: subject.other } : {}), choices: unique.filter(c => c.score >= 0.34 && !(undoes && stateChange.test(c.key))).slice(0, 3)

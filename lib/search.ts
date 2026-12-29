@@ -8,6 +8,7 @@ import { notices } from "./connected";
 import { opportunities } from "./opportunities";
 import { publishedPolicies } from "./policies";
 import { supportServices } from "./support-services";
+import { distance, knownWord } from "./ask/words";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { stale } from "./workflow-error";
@@ -128,16 +129,20 @@ export async function search(scope: Scope, raw: unknown, extra: Intent[] = []): 
   const ranked = await rank(groups, candidates.map(c => c.text));
   const hits = ranked.map(r => ({ ...candidates[r.i], score: r.score + (candidates[r.i].kind === "Go to" ? 0.5 : 0) }))
     .sort((a, b) => b.score - a.score).slice(0, 60).map(({ kind, title, detail, path, score }) => ({ kind, title, detail, path, score }));
-  return { hits, didYouMean: hits.length ? null : await suggest(words, candidates.map(c => c.text)) };
+  return { hits, didYouMean: hits.length ? null : suggest(words, candidates.map(c => c.text)) };
 }
 
-/** On a miss, the closest word that does appear in what this person may see. */
-async function suggest(words: string[], texts: string[]) {
+/** On a miss, a slip of the pen put right: one letter off (two in a long word) from one word, and only one, that this person may see. A word that means
+ * something here or in everyday talk was meant as it is, so it is never replaced. */
+function suggest(words: string[], texts: string[]) {
   const vocabulary = [...new Set(texts.join(" ").split(" ").filter(w => w.length > 3))].slice(0, 5000);
-  if (!vocabulary.length) return null;
-  const fixed = await Promise.all(words.map(async w => (await db.query<{ w: string }>(`SELECT v AS w FROM unnest($1::text[]) v
-    WHERE similarity($2,v) >= 0.25 ORDER BY similarity($2,v) DESC,v LIMIT 1`, [vocabulary, w])).rows[0]?.w ?? w));
-  const phrase = fixed.join(" ");
+  const phrase = words.map(w => {
+    if (w.length < 4 || knownWord(w)) return w;
+    const most = w.length >= 8 ? 2 : 1, near = vocabulary.map(v => ({ v, d: distance(w, v, most) })).filter(x => x.d <= most), least = Math.min(...near.map(x => x.d)), best = near.filter(x => x.d === least);
+    // "robt" for "robotics": the same first three letters and the rest in order, when one word alone fits.
+    const cut = near.length ? [] : vocabulary.filter(v => v.startsWith(w.slice(0, 3)) && [...w].reduce((at, c) => at < 0 ? at : v.indexOf(c, at) + 1 || -1, 0) > 0);
+    return best.length === 1 ? best[0].v : cut.length === 1 ? cut[0] : w;
+  }).join(" ");
   return phrase === words.join(" ") ? null : phrase;
 }
 

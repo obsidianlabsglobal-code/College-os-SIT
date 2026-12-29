@@ -1,6 +1,6 @@
 import { batchVisible } from "../lab-batches";
 import { attendancePercentage, meetsMinimum } from "../attendance-math";
-import { notReplaced } from "../academic-day";
+import { notReplaced, timetable } from "../academic-day";
 import { teacherInsights } from "../attendance-insights";
 import { corrections } from "../corrections";
 import { db } from "../db";
@@ -11,7 +11,7 @@ import type { Scope } from "../scope";
 import { ownEligibility } from "../see-eligibility";
 import { semesterJoin, semesterNotes } from "../semester-dates";
 import type { Answer, Setting } from "./answers";
-import { dayWriter } from "./dates";
+import { dayWriter, plusDays } from "./dates";
 import type { Choice } from "./understand";
 
 // Where a person stands: whether attendance and marks are enough for the exam, who teaches them, when the semester ends, what became of a
@@ -128,13 +128,27 @@ export async function standingAnswers(scope: Scope, choice: Choice, at: Setting)
       return one ? say(`${one.name}: ${one.location}. Open: ${one.hours}.`, [{ title: "How to reach them", detail: one.contact }, { title: "What to bring", detail: one.requirements }, ...hits.slice(1, 5).map(o => ({ title: o.name, detail: line(o) }))])
         : say(list.length ? `${words.length ? `No office for “${words.filter(w => w !== "head").slice(0, 3).join(" ")}”` : "That office"} is ${words.length ? "" : "not "}in the college's list of offices.` : "The college has not entered where its offices are yet.", list.slice(0, 6).map(o => ({ title: o.name, detail: line(o) })));
     }
+    case "answer:late": {
+      const day = choice.details.date, week = (await timetable(scope, day ?? plusDays(at.today, -6), day ? 1 : 7)).filter(c => c.state !== "cancelled"), late = about(week).filter(c => c.attendance === "late").reverse(), missed = about(week).filter(c => c.attendance === "absent").reverse();
+      const seen = late[0] ? ` You are marked late in ${late[0].course}, ${write.moment(late[0].start)}.` : ` No late mark of yours is recorded ${day ? "that day" : "in the last 7 days"}.${missed[0] ? ` But you are marked absent in ${missed[0].course}, ${write.moment(missed[0].start)}, and that you can ask to correct.` : ""}`;
+      return reply("Marked late", "The attendance your teachers marked", "Open Attendance corrections", "/timetable#corrections", `Late counts as present, so it takes nothing off your attendance.${seen}`, late.slice(1, 5).map(c => ({ title: c.course, detail: `Late, ${write.moment(c.start)}` })), ["Only a class marked absent can be corrected from here. For a wrong late mark, ask the teacher of that class."]);
+    }
+    // What College OS has no form for. It says so and names the office from the college's own list, when there is one that fits.
+    case "answer:ask_office": {
+      const topic = choice.details.topic ?? "lost", student = scope.role === "student";
+      if (topic === "rank") return reply("Class rank", "College OS", "Open Internal marks", "/marks", "College OS keeps no rank or topper list, and it does not show you other students' marks.");
+      const fits = topic === "fees" ? /\b(?:fees?|accounts?|finance|scholarships?)\b/i : /\b(?:lost|security|general|college office|main office|reception)\b/i, desk = (await officeDirectory(scope)).find(o => fits.test(o.name)), whom = desk ? `Ask ${desk.name}: ${desk.location}. Open: ${desk.hours}.` : "Ask the college office.";
+      const link: [string, string] = student ? ["Write to the office", `/requests?fill=request&f_title=${topic === "fees" ? "fees" : "other"}#ask-title`] : ["See the college offices", "/policies#offices-title"];
+      return topic === "fees" ? reply("Fee concession, refund or instalments", desk ? "The list of offices the college has entered" : "College OS", ...link, `College OS has no form for this. The college office decides it. ${whom}`, [], ["Scholarships the college has entered are on the Scholarships page."])
+        : reply("Lost something on campus", desk ? "The list of offices the college has entered" : "College OS", ...link, `College OS has a lost and found only for the college buses. ${whom}`, [], ["Lost it on a bus? Report it to the transport office with the form below."]);
+    }
     case "answer:term": {
       const [rows, { notes }] = await Promise.all([ownTerms(scope), semesterNotes(scope)]), [term] = rows, start = /\b(start|starts|starting|begin|begins|reopen|next)\b/i.test(at.words) && !/\b(end|ends|ending|finish|over|close)\b/i.test(at.words);
-      const next = notes[0]?.first_day ?? rows.find(r => r.next)?.next, source = "The semester dates the college has set", say = (summary: string) => reply("Semester dates", source, "Open Calendar", "/calendar", summary,
-        rows.map(r => ({ title: r.name, detail: [r.starts && `Starts ${dayText(r.starts)}`, r.ends ? `Ends ${dayText(r.ends)}` : "Last day not set yet"].filter(Boolean).join(". ") })));
+      const next = notes[0]?.first_day ?? rows.find(r => r.next)?.next, source = "The semester dates the college has set", say = (summary: string, on?: string | null) => ({ ...on ? { on } : {}, ...reply("Semester dates", source, "Open Calendar", "/calendar", summary,
+        rows.map(r => ({ title: r.name, detail: [r.starts && `Starts ${dayText(r.starts)}`, r.ends ? `Ends ${dayText(r.ends)}` : "Last day not set yet"].filter(Boolean).join(". ") }))) });
       if (!term && !next) return say("You are not in a semester here yet.");
-      if (start) return say(next ? `The next semester starts on ${dayText(next)}.` : "The first day of the next semester is not set here yet.");
-      return say(term?.ends ? `${term.name} ${term.ends < at.today ? "ended" : "ends"} on ${dayText(term.ends)}.` : "The last day of this semester is not set here yet.");
+      if (start) return say(next ? `The next semester starts on ${dayText(next)}.` : "The first day of the next semester is not set here yet.", next);
+      return say(term?.ends ? `${term.name} ${term.ends < at.today ? "ended" : "ends"} on ${dayText(term.ends)}.` : "The last day of this semester is not set here yet.", term?.ends);
     }
   }
   return null;

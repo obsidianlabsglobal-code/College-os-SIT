@@ -178,7 +178,7 @@ test("save: a clash with another class names the day, period and subject, and sa
   const before_ = (await sectionGrid(hod, A.section))!.slots.length;
   await assert.rejects(saveUpload(hod, { section: A.section, draft: draft([{ day: 2, slot: 1, span: 1, entries: [entry(A.offering, riya)] },
     { day: 6, slot: 2, span: 1, entries: [entry(A.offering, riya)] }]) }),
-  new RegExp(`Saturday P3 \\(Introduction to Programming\\): riya rao already teaches ${B.name} in P3 on Saturday`, "i"));
+  new RegExp(`Saturday P3 \\(Introduction to Programming\\): Riya Rao already teaches ${B.name} in P3 on Saturday`));
   assert.equal((await sectionGrid(hod, A.section))!.slots.length, before_, "nothing changed");
 });
 

@@ -3,6 +3,7 @@ import { cases } from "./cases";
 import { requestNames, requests } from "./connected";
 import { feeRecords, feeRupees } from "./fee-office";
 import { ownMarks } from "./internal-marks";
+import { standingWords } from "./labels";
 import { localeDateFormat } from "./locale-format";
 import { workspaceQuery, type Scope } from "./scope";
 import { riderStop } from "./home-bus";
@@ -21,13 +22,15 @@ export async function publishedMarks(scope: Scope): Promise<Mark[]> {
 }
 
 export type Sent = { title: string; at: Date; state: string; note: string | null; href: string; /** What the student wrote, for a request to the office. */ said?: string };
-const states: Record<string, string> = { submitted: "Sent. The office has not opened it yet", in_progress: "The office is working on it", open: "Sent. The office has not opened it yet", resolved: "Done", declined: "Declined" };
+/** The student's own view says more while the request is open; an ended one has the words of every page (lib/labels.ts). */
+const open: Record<string, string> = { submitted: "Sent. The office has not opened it yet", in_progress: "The office is working on it", open: "Sent. The office has not opened it yet", resolved: "Done" };
+const stands = (state: string, takenBack: boolean) => !takenBack && open[state] || standingWords(state, takenBack);
 const kinds: Record<string, string> = { enrollment_letter: requestNames.enrollment_letter, examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
 /** What the student sent to the office, newest first, with where it stands in plain words. */
 export async function sentRequests(scope: Scope): Promise<Sent[]> {
   const [asked, letters] = await Promise.all([requests(scope), cases(scope, "letter")]);
-  return [...asked.map(r => ({ title: kinds[r.category] ?? "Request", at: r.created_at, note: r.outcome, href: "/requests", said: r.description, state: r.certificate_state === "issued" ? "Done. Your certificate is issued" : states[r.status] ?? r.status })),
-    ...letters.map(l => ({ title: l.title, at: l.created_at, note: l.outcome, href: "/cases?kind=letter", state: states[l.state] ?? l.state }))].sort((a, b) => +b.at - +a.at);
+  return [...asked.map(r => ({ title: kinds[r.category] ?? "Request", at: r.created_at, note: r.withdrawn ? null : r.outcome, href: "/requests", said: r.description, state: r.certificate_state === "issued" ? "Done. Your certificate is issued" : stands(r.status, r.withdrawn) })),
+    ...letters.map(l => ({ title: l.title, at: l.created_at, note: l.withdrawn ? null : l.outcome, href: "/cases?kind=letter", state: stands(l.state, l.withdrawn) }))].sort((a, b) => +b.at - +a.at);
 }
 
 /** Approved fees that are not fully paid, earliest first. `known` is false when the office keeps no fee record for this student. */

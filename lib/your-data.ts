@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -147,9 +148,14 @@ export async function askDeletion(scope: Scope, raw: unknown) {
   });
 }
 
+/** Every step on one deletion request waits for the one before it: the person taking it back, the office's answer, the first and the second press. Taken
+ * before any row, so no two of them can hold what the other needs, and whoever is second reads how it stands then. */
+export const lockDeletion = (client: PoolClient, request: string) => client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`deletion:${request}`]);
+
 export async function withdrawDeletion(scope: Scope, raw: unknown) {
   const id = z.uuid().parse(raw);
   return transaction(async client => {
+    await lockDeletion(client, id);
     // Also after the college agreed, until a second person has carried it out (db/999_…_200).
     const { rows: [{ taken }] } = await client.query<{ taken: boolean }>("SELECT public.take_back_erasure($1,$2,$3) AS taken", [scope.institution, id, scope.account]);
     if (!taken) throw new WorkflowError("This request is already closed, so it cannot be taken back.");
@@ -173,6 +179,7 @@ export async function answerDeletion(scope: Scope, raw: unknown) {
   if (scope.role !== "admin") throw unavailable();
   const x = answerInput.parse(raw);
   return transaction(async client => {
+    await lockDeletion(client, x.request);
     await office(client, scope);
     const { rows: [row] } = await client.query<{ account_id: string }>(`UPDATE deletion_request SET state=$3,answer=$4,answered_by=$5,closed_at=clock_timestamp()
       WHERE institution_id=$1 AND id=$2 AND state='open' AND account_id<>$5 RETURNING account_id`, [scope.institution, x.request, x.decision, x.answer, scope.account]);

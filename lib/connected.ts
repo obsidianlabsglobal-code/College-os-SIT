@@ -326,7 +326,7 @@ export async function requestPage(current: Scope, view: QueueView = "all", show 
     db.query<{ id: string }>(`SELECT r.id FROM service_request r WHERE ${inRequestView("r")} AND r.status IN ('submitted','in_progress')`, values),
     db.query<{ id: string }>(`SELECT r.id FROM service_request r WHERE ${inRequestView("r")} AND r.status IN ('resolved','declined')
       ORDER BY r.closed_at DESC,r.id LIMIT $5`, [...values,show + 1]),
-    db.query<{ status: keyof RequestCounts; n: number }>(`SELECT r.status,count(*)::int AS n FROM service_request r WHERE ${inRequestView("r")} GROUP BY r.status`, values)]);
+    db.query<{ status: keyof RequestCounts; n: number }>(`SELECT r.status,count(*)::int AS n FROM service_request r WHERE ${inRequestView("r")} AND r.withdrawn_at IS NULL GROUP BY r.status`, values)]);
   const link = z.uuid().safeParse(linked).success ? linked! : null;
   const ids = [...new Set([...open.rows,...closed.rows.slice(0,show)].map(r => r.id).concat(link ?? []))];
   const waiting = (r: { status: string }) => r.status === "submitted" || r.status === "in_progress";

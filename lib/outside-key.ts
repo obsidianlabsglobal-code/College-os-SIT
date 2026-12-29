@@ -3,7 +3,7 @@ import { z } from "zod";
 import { holidayOn, notReplaced } from "./academic-day";
 import { audit, WorkflowError } from "./assignments";
 import { draftNotice } from "./connected";
-import { db, transaction } from "./db";
+import { db, joinTransaction, transaction } from "./db";
 import type { Scope } from "./scope";
 import { semesterPhase, subjectClosed } from "./semester-dates";
 import { notSuspendedSql } from "./suspension-sql";
@@ -127,8 +127,12 @@ async function draft(k: Holder, by: Scope, raw: unknown, sendKey?: string): Prom
   const x = notice.safeParse(raw);
   if (!x.success) return no(400, "Send a title of at most 160 letters and a text of at most 8,000, and nothing else.");
   try {
-    const id = await draftNotice(by, x.data.title, x.data.text, undefined, {}, { key: z.uuid().safeParse(sendKey).data });
-    await transaction(client => audit(client, by, id, "outside_key.notice_drafted"));
+    // One step with the draft: the same send again finds the draft and its line, and writes neither a second time.
+    const id = await transaction(async client => {
+      const draft = await joinTransaction(client, () => draftNotice(by, x.data.title, x.data.text, undefined, {}, { key: z.uuid().safeParse(sendKey).data }));
+      if (!(await client.query("SELECT 1 FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action='outside_key.notice_drafted'", [by.institution, draft])).rowCount) await audit(client, by, draft, "outside_key.notice_drafted");
+      return draft;
+    });
     return { status: 201, body: { id, state: "draft" } };
   } catch (error) { if (error instanceof WorkflowError) return no(400, error.message); throw error; }
 }

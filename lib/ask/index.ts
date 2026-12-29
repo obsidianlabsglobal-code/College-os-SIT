@@ -66,6 +66,7 @@ async function open(scope: Scope, choice: Choice, workspace: string, rows: { abs
       return item("/timetable#corrections", d.date ? [["day", d.date], ["view", "day"]] : []);
     }
     case "do:certificate": if (d.purpose) known.push(`For ${d.purpose.toLowerCase()}`); return form("/requests#ask-title", "certificate", { purpose: d.purpose });
+    case "do:details": return form("/requests#ask-title", "request", { title: d.title, purpose: d.purpose });
     case "do:request": return form("/requests#ask-title", "request", { title: d.title });
     case "do:repair": if (d.title) known.push(d.title); return form("/cases#open-title", "case", { title: d.title }, [["kind", "facility"]]);
     // What a person writes about these stays out of the address: the form opens empty.

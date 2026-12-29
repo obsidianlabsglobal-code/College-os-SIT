@@ -20,3 +20,10 @@ export const auditAreas = ["account", "allocation", "application", "assignment",
   "learning", "library", "loan", "meeting", "mentoring", "outcome", "policy", "preferences", "profile", "question", "quiz", "research",
   "room", "roster_import", "search", "service_desk", "service_request", "signup", "sport", "student_record", "study_group", "submission", "support_service", "team", "transport"]
   .map(value => ({ value: `${value}.`, label: actionLabel(value) })).sort((a, b) => a.label.localeCompare(b.label));
+
+/** Where a request to the office, a letter or a case stands, in the words every page, the home and the ask box use. The database closes a request that was
+ * taken back as "declined" with a time beside it, so the flag is always asked for: nobody declined it. */
+const standing = { submitted: "Submitted", open: "Open", in_progress: "In progress", resolved: "Resolved", declined: "Declined" } as const;
+export type Standing = keyof typeof standing;
+export const TAKEN_BACK = "Taken back";
+export const standingWords = (state: string, takenBack: boolean) => takenBack ? TAKEN_BACK : standing[state as Standing] ?? sentence(state);

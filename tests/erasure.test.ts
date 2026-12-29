@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { Pool, type PoolClient } from "pg";
+import { WorkflowError } from "../lib/workflow-error";
 import { db, joinTransaction } from "../lib/db";
 import { carryOutErasure, erasures, erasuresDone, partWords, prepareErasure, stopErasure } from "../lib/erasure";
 import { myWork } from "../lib/work";
@@ -231,7 +232,7 @@ test("the person can take an agreed deletion back until the second press, and no
   await withdrawDeletion(a.who, a.request);
   assert.equal((await toDelete(admin2)).length, waited, "nobody is asked for it any more");
   await assert.rejects(carryOutErasure(admin2, { request: a.request, name: a.name }), /./);
-  await assert.rejects(prepareErasure(first, { request: a.request, name: a.name }), /agreed request/);
+  await assert.rejects(prepareErasure(first, { request: a.request, name: a.name }), /took the request back/);
   assert.deepEqual(await kept(a.who.account), before, "nothing was deleted");
   // Both press at the same moment: either it is taken back and nothing goes, or it is done and taking back is refused.
   const b = await student(8);
@@ -242,6 +243,21 @@ test("the person can take an agreed deletion back until the second press, and no
   assert.equal((await kept(b.who.account)).goals, done.status === "fulfilled" ? 0 : 1);
   if (done.status === "rejected") await carryOutErasure(admin2, { request: b.request, name: b.name }).then(() => assert.fail("deleted after it was taken back"), () => undefined);
   else await assert.rejects(withdrawDeletion(b.who, b.request), /already/);
+});
+
+test("two office presses and the person taking it back at the same moment: one side wins and every other press is told", async () => {
+  const first = one("admin"), told = /took the request back|already|has to check this first|You checked this first|agreed request/;
+  for (let n = 0; n < 12; n++) {
+    const a = await student(20 + n); await a.agree();
+    if (n % 2) await prepareErasure(first, { request: a.request, name: a.name });
+    const presses = n % 2 ? [() => carryOutErasure(admin2, { request: a.request, name: a.name }), () => prepareErasure(admin2, { request: a.request, name: a.name }), () => withdrawDeletion(a.who, a.request)]
+      : [() => prepareErasure(first, { request: a.request, name: a.name }), () => prepareErasure(admin2, { request: a.request, name: a.name }), () => withdrawDeletion(a.who, a.request)];
+    const results = await Promise.allSettled((n % 4 < 2 ? presses : presses.reverse()).map(press => press())), back = results[n % 4 < 2 ? 2 : 0].status === "fulfilled";
+    for (const r of results) if (r.status === "rejected") { assert.ok(r.reason instanceof WorkflowError, `round ${n}: ${r.reason}`); assert.match(r.reason.message, told); }
+    const { rows: [now] } = await owner.query("SELECT r.state,(SELECT count(*)::int FROM erasure e WHERE e.request_id=r.id AND e.done_at IS NOT NULL) AS done,(SELECT count(*)::int FROM erasure e WHERE e.request_id=r.id) AS steps FROM deletion_request r WHERE r.id=$1", [a.request]);
+    assert.deepEqual(now, back ? { state: "withdrawn", done: 0, steps: 0 } : { state: "agreed", done: 1, steps: 1 }, `round ${n}`);
+    if (back) await assert.rejects(carryOutErasure(admin2, { request: a.request, name: a.name }), /took the request back/);
+  }
 });
 
 test("what has to be finished first is said, staff work is never taken away, and another college keeps its part", async () => {
