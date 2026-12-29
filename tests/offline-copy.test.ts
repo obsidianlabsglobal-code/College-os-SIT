@@ -118,14 +118,14 @@ function worker(net: Record<string, Answer>, disk = new Map<string, Map<string, 
   };
   class At extends Date { constructor(...a: []) { super(...(a.length ? a : [clock] as unknown as [])); } static override now() { return clock; } }
   const self: Record<string, unknown> = { location: { origin }, addEventListener: (name: string, run: (event: unknown) => void) => { handlers[name] = run; }, skipWaiting() {}, clients: { claim() {} } };
-  const context = vm.createContext({ self, caches, fetch: fetcher, Response, URL, Intl, Date: At, Map, Promise, Number, String, setTimeout });
+  const context = vm.createContext({ self, caches, fetch: fetcher, Response, URL, Intl, Date: At, Map, Promise, Number, String, setTimeout, crypto });
   context.importScripts = () => vm.runInContext(readFileSync(new URL("../public/offline-copy.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), context);
   const event = async (name: string, more: object) => { const waits: Promise<unknown>[] = []; let answer: Promise<Response> | undefined; handlers[name]({ ...more, waitUntil: (p: Promise<unknown>) => waits.push(p), respondWith: (p: Promise<Response>) => { answer = p; } }); return { answer: await answer, done: () => Promise.all(waits) }; };
   const get = (path: string, more: object = {}) => event("fetch", { request: { url: origin + path, method: "GET", mode: "navigate", cache: "default", headers: new Headers(), ...more } });
   return { asked, disk, later: (ms: number) => { clock += ms; },
     /** Opens an address as a link, a typed address or the app's icon does. */
-    async open(path: string, more: object = {}) { const { answer, done } = await get(path, more); const text = await answer!.text(); return { text, status: answer!.status, done }; },
+    async open(path: string, more: object = {}) { const { answer, done } = await get(path, more); const text = await answer!.text(); return { text, status: answer!.status, policy: answer!.headers.get("content-security-policy"), done }; },
     async refresh(path: string) { return (await get(path, { mode: "cors", headers: new Headers({ "x-nexus-refresh": "1" }) })).answer!.status; },
     async save(path: string) { await (await get(path, { method: "POST", mode: "cors", headers: new Headers({ "next-action": "x" }) })).done(); },
     async say(data: object) { let reply: unknown; await (await event("message", { data: { ...data, url: (data as { url?: string }).url && origin + (data as { url: string }).url }, ports: [{ postMessage: (v: unknown) => { reply = v; } }] })).done(); return reply; },
@@ -144,6 +144,8 @@ test("a page seen today opens from the phone at once, is fetched once, and then 
   assert.match(second.text, /<h1>Three classes<\/h1>/);
   assert.match(second.text, /<div class="nexus-offline-note" role="status" hidden/);
   assert.match(second.text, /x-nexus-refresh/);
+  const [, number] = /<script nonce="([^"]+)">/.exec(second.text)!;
+  assert.ok(second.policy?.startsWith(`script-src 'nonce-${number}';`) && second.text.match(/<script/g)?.length === 1, "only the copy's own script may run");
   assert.equal(await phone.refresh("/"), 204, "the page has come");
   const itself = await phone.open("/", { cache: "no-cache" });
   assert.ok(itself.text.includes("Four classes") && !itself.text.includes("nexus-offline-note"));

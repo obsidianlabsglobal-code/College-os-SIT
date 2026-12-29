@@ -78,7 +78,12 @@ async function copyForNow(url) {
   const copy = await savedPage(url);
   return copy && mayOpenAtOnce(putPartsInPlace(copy.html), copy.at, await lastChange(), Date.now()) ? copy : null;
 }
-const asPage = html => new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+/** A copy as a page. Only the copy's own script, its last, may run: the same rule as for the pages themselves (lib/page-headers.ts). */
+function asPage(html) {
+  const nonce = crypto.randomUUID(), at = html.lastIndexOf("<script>");
+  return new Response(`${html.slice(0, at)}<script nonce="${nonce}">${html.slice(at + 8)}`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+    "content-security-policy": `script-src 'nonce-${nonce}'; script-src-attr 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'` } });
+}
 
 /** The page from the network. `whole` settles when all of it has come and its copy is kept. */
 async function fromNetwork(request, url) {
