@@ -2,6 +2,7 @@ import { z } from "zod";
 import { timetable } from "../../academic-day";
 import { pendingStudentAssignments } from "../../assignments";
 import { createRequest, requests } from "../../connected";
+import { standingWords } from "../../labels";
 import { clip, isoDay, plural, when } from "./format";
 import { defineAgent, type CatalogAgent } from "./types";
 
@@ -65,10 +66,10 @@ const studentServices = defineAgent({
         : `${plural(open.length, "open request")} out of ${rows.length}.`,
       sections: [
         { heading: "Your open requests", empty: "You have no open requests.",
-          items: open.map(row => ({ title: clip(row.description, 120), detail: `Status: ${row.status.replaceAll("_", " ")}`, href: "/requests", source: "Your service requests" })) },
+          items: open.map(row => ({ title: clip(row.description, 120), detail: standingWords(row.status, false), href: "/requests", source: "Your service requests" })) },
         { heading: "Closed requests", empty: "No closed requests yet.",
           items: rows.filter(row => !open.includes(row)).slice(0, 10).map(row => ({ title: clip(row.description, 120),
-            detail: `Status: ${row.status.replaceAll("_", " ")}${row.outcome ? ` · ${clip(row.outcome, 120)}` : ""}`, href: "/requests", source: "Your service requests" })) },
+            detail: `${standingWords(row.status, row.withdrawn)}${row.outcome && !row.withdrawn ? ` · ${clip(row.outcome, 120)}` : ""}`, href: "/requests", source: "Your service requests" })) },
       ],
       draft: description ? { label: "Service request", target: "Sent to the office as a new open request in your service requests",
         fields: { description }, fieldLabels: { description: "Request" }, hidden: { kind: input.kind } } : undefined,

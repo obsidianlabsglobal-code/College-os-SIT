@@ -5,6 +5,7 @@ import { DoneNotice } from "../done-notice";
 import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
+import { standingWords } from "../../lib/labels";
 import { FilledNote } from "../search/filled-note";
 import { caseAction } from "../actions/cases";
 import { recordOpened } from "../../lib/record-access";
@@ -19,7 +20,6 @@ import { localeDateFormat } from "../../lib/locale-format";
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
   "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed", "case.withdrawn": "Taken back by the sender", "case.evidence_report": "Photo added",
   "case.evidence_resolution": "Evidence of the fix added" };
-const stateLabel = { open: "Open", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const kindLabel: Record<CaseKind, string> = { support: "Student support", grievance: "Grievances", facility: "Repairs", integrity: "Integrity appeals", department: "Department requests", representation: "Student representation", letter: "Letters", transport_incident: "Transport incidents", lost_and_found: "Lost and found", safety: "Safety incidents" };
 const about: Record<CaseKind, string> = {
   support: "Academic support coordinated by the department head. Students do not see these cases.",
@@ -57,7 +57,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const selected = params.item === undefined ? undefined : selectedItem(rows, params.item);
   const caseArticle = (row: (typeof rows)[number], open = false) =>
         <article aria-label={row.title} className="stack">
-          <div className="row spread"><h3>{open ? <Link className="queue-open" href={`${base}&item=${row.id}`}>{row.title}</Link> : row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{row.withdrawn ? "Taken back" : stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && (kind === "transport_incident" ? " · verified by reporter" : " · confirmed fixed")}</span></div>
+          <div className="row spread"><h3>{open ? <Link className="queue-open" href={`${base}&item=${row.id}`}>{row.title}</Link> : row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{standingWords(row.state, row.withdrawn)}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && (kind === "transport_incident" ? " · verified by reporter" : " · confirmed fixed")}</span></div>
           {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
           <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
             {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
@@ -166,7 +166,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label={`All ${kindLabel[kind].toLowerCase()}`}>
             {rows.length ? <ul>{rows.map(row => <li key={row.id}><Link className="queue-detail-link" href={`${base}&item=${row.id}`} aria-current={row.id === selected?.id ? "true" : undefined}>
-              <span>{row.title}</span><span className="tag">{row.withdrawn ? "Taken back" : stateLabel[row.state]}</span></Link></li>)}</ul> : <p className="empty-state">No cases.</p>}
+              <span>{row.title}</span><span className="tag">{standingWords(row.state, row.withdrawn)}</span></Link></li>)}</ul> : <p className="empty-state">No cases.</p>}
           </nav>
           <div className="stack" aria-label="Chosen case" role="region">
             <Link className="queue-detail-back" href={base}>Back to all {kindLabel[kind].toLowerCase()}</Link>

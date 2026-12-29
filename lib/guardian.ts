@@ -584,12 +584,12 @@ export function guardianTransport(actor: GuardianActor, link: unknown): Promise<
   });
 }
 
-export type GuardianRequest = { id: string; category: RequestCategory; description: string; status: string; outcome: string | null; created_at: Date };
+export type GuardianRequest = { id: string; category: RequestCategory; description: string; status: string; /** Taken back by the student. */ withdrawn: boolean; outcome: string | null; created_at: Date };
 /** GU-009: the requests this guardian raised for the student, and the kinds the student delegated. */
 export function guardianRequests(actor: GuardianActor, link: unknown): Promise<{ categories: RequestCategory[]; requests: GuardianRequest[] }> {
   return transaction(async client => {
     const access = await holdAccess(client, actor, String(link), "service_requests");
-    const requests = (await client.query<GuardianRequest>(`SELECT r.id,r.category,r.description,r.status,r.outcome,r.created_at FROM service_request r
+    const requests = (await client.query<GuardianRequest>(`SELECT r.id,r.category,r.description,r.status,r.withdrawn_at IS NOT NULL AS withdrawn,r.outcome,r.created_at FROM service_request r
       WHERE r.institution_id=$1 AND r.student_id=$2 AND r.guardian_link_id=$3 ORDER BY r.created_at DESC LIMIT 50`,
     [access.institution_id, access.student_id, String(link)])).rows;
     return { categories: access.categories, requests };

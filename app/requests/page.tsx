@@ -11,6 +11,7 @@ import { DoneNotice } from "../done-notice";
 import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
+import { standingWords } from "../../lib/labels";
 import { FilledNote } from "../search/filled-note";
 import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
@@ -25,7 +26,6 @@ import { REVIEW_TARGET_HOURS, reviewTargetActive } from "../../lib/service-timel
 const requestStates: GraphState[][] = [[{ key: "submitted", label: "Submitted" }], [{ key: "in_progress", label: "In progress" }],
   [{ key: "resolved", label: "Resolved", tone: "done" }, { key: "declined", label: "Declined", tone: "stop" }]];
 
-const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 
 const views: Record<QueueView,string> = { desk: "My desks", mine: "Assigned to me", unassigned: "Unassigned", all: "All requests" };
 // OP-012: plain names for request kinds and desks.
@@ -62,7 +62,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
   const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference <span title={record.id}>{record.id.slice(0, 8).toUpperCase()}</span></p>
-            <p className="row" style={{ gap: ".375rem", marginBlock: ".5rem" }}><span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></p>
+            <p className="row" style={{ gap: ".375rem", marginBlock: ".5rem" }}><span className="tag">{standingWords(record.status, record.withdrawn)}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></p>
             {!record.withdrawn && <StateGraph title="Where this request can go next" columns={requestStates} current={record.status} />}
             {current.role === "admin" && !record.withdrawn && <ReviewClock submitted={new Date(record.created_at)} now={now} reviewing={record.status === "in_progress"} targetHours={reviewMark ? REVIEW_TARGET_HOURS : null}
               started={(s => s && new Date(s))(stepAt(record.id, "service_request.in_progress"))}
@@ -120,7 +120,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
         {selected === undefined ? records.map(record => requestArticle(record, true)) : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label="All requests in this view">
             <ul>{records.map(record => <li key={record.id}><Link className="queue-detail-link" href={`${base}&item=${record.id}`} aria-current={record.id === selected?.id ? "true" : undefined}>
-              <span>{current.role === "admin" ? record.student : categoryLabel[record.category]}</span><span className="tag">{record.withdrawn ? "Taken back" : statuses[record.status]}</span></Link></li>)}</ul>
+              <span>{current.role === "admin" ? record.student : categoryLabel[record.category]}</span><span className="tag">{standingWords(record.status, record.withdrawn)}</span></Link></li>)}</ul>
           </nav>
           <div className="stack" aria-label="Chosen request" role="region">
             <Link className="queue-detail-back" href={base}>Back to all requests</Link>
@@ -138,7 +138,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
             <Field label="Kind of request" name="category" as="select" defaultValue={general.asked ? general.title === "fees" ? "fees" : "other" : "enrollment_letter"}>{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</Field>
           </GuidedStep>
           <GuidedStep step={2} of={3} title="Say why and how you want it">
-            <Field label="Purpose and delivery needs" name="description" as="textarea" missing="Say what you need and why." maxLength={4000} required defaultValue={certificate.asked ? `Bonafide certificate${certificate.purpose ? ` for ${certificate.purpose[0].toLowerCase()}${certificate.purpose.slice(1)}` : ""}.` : undefined} />
+            <Field label="Purpose and delivery needs" name="description" as="textarea" missing="Say what you need and why." maxLength={4000} required defaultValue={certificate.asked ? `Bonafide certificate${certificate.purpose ? ` for ${certificate.purpose[0].toLowerCase()}${certificate.purpose.slice(1)}` : ""}.` : general.asked ? general.purpose : undefined} />
           </GuidedStep>
           <GuidedStep step={3} of={3} title="Check and send">
             <p className="meta">Read it once more. After you submit, it appears under Your requests with where it stands.</p>

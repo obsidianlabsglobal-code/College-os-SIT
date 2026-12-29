@@ -20,7 +20,7 @@ export default async function RecordsOpened({ params, searchParams }: { params: 
     <section className="panel stack" aria-labelledby="watch-title">
       <h2 id="watch-title">{watch.reader} opened {watch.day_people} people&apos;s records</h2>
       <p>{watch.role === "guardian" ? "Parent or guardian" : roleLabels[watch.role]} · {watch.hour_people} of them within an hour · noticed {when.format(watch.noticed_at)}</p>
-      <p className="meta">This is more than usual for this role. It may be normal work, so ask them first.{current.role === "admin" && <> If it was not them, <Link href={`/admin?${query}&view=access#suspension-title`}>pause their access</Link>.</>}</p>
+      <p className="meta">Their own mentees and students are not counted. This is more than usual for this role. It may be normal work, so ask them first.{current.role === "admin" && <> If it was not them, <Link href={`/admin?${query}&view=access#suspension-title`}>pause their access</Link>.</>}</p>
       <ul className="row" aria-label="What was opened">{kinds.map(([what, rows]) => <li key={what} className="tag">{officeWords[what as Opened]}: {rows.length}</li>)}</ul>
     </section>
     <section className="panel stack" aria-labelledby="people-title">

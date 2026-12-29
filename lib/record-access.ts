@@ -22,6 +22,16 @@ export const openedWords: Record<Opened, string> = { details: "Your name, USN, p
 export const officeWords: Record<Opened, string> = { details: "Personal details", list: "The downloaded student list with the USN and email", marks: "Marks", attendance: "Attendance and reasons given", fees: "Fees", case: "A case or letter",
   support: "A support case", mentoring: "Mentoring notes", file: "An added file", application: "An application" };
 
+/** SQL: this person is one the reader answers for: their mentee, a student of a class they teach or are class mentor of, or for a head a student of their
+ * department. Opening those one by one is the work itself, so the watch below does not count them. The line in the log is written all the same. */
+const answersFor = (institution: string, reader: string, role: string, subject: string) => `(${role}='faculty' AND (
+      EXISTS (SELECT 1 FROM mentor_assignment ma WHERE ma.institution_id=${institution} AND ma.mentor_id=${reader} AND ma.student_id=${subject} AND ma.ended_at IS NULL)
+      OR EXISTS (SELECT 1 FROM roster sr JOIN offering so ON (so.institution_id,so.id)=(sr.institution_id,sr.offering_id) WHERE sr.institution_id=${institution} AND sr.account_id=${subject} AND sr.role='student' AND sr.ended_at IS NULL
+        AND (EXISTS (SELECT 1 FROM roster tr WHERE (tr.institution_id,tr.offering_id)=(sr.institution_id,sr.offering_id) AND tr.account_id=${reader} AND tr.role='faculty' AND tr.ended_at IS NULL)
+          OR EXISTS (SELECT 1 FROM section_mentor sm WHERE (sm.institution_id,sm.section_id)=(so.institution_id,so.section_id) AND sm.account_id=${reader} AND sm.ended_at IS NULL))))
+    OR ${role}='hod' AND EXISTS (SELECT 1 FROM membership h JOIN course hc ON (hc.institution_id,hc.department_id)=(h.institution_id,h.department_id) JOIN offering ho ON (ho.institution_id,ho.course_id)=(hc.institution_id,hc.id)
+      JOIN roster hr ON (hr.institution_id,hr.offering_id)=(ho.institution_id,ho.id) WHERE h.institution_id=${institution} AND h.account_id=${reader} AND h.role='hod' AND h.ended_at IS NULL AND hr.account_id=${subject} AND hr.role='student' AND hr.ended_at IS NULL))`;
+
 export type Reader = { institution: string; account: string; role: Scope["role"] | "guardian" };
 /** Notes that `reader` opened this about these people. Their own records are left out. */
 export async function recordOpened(reader: Reader, what: Opened, subjects: readonly (string | null | undefined)[], on: Pick<PoolClient, "query"> = db) {
@@ -33,11 +43,13 @@ export async function recordOpened(reader: Reader, what: Opened, subjects: reado
         AND a.reader_role=$3 AND a.what=$4 AND a.opened_at>clock_timestamp()-interval '${AGAIN}') RETURNING subject_id,alone),
     seen AS (SELECT count(DISTINCT x.subject_id) FILTER (WHERE x.at>clock_timestamp()-interval '1 hour')::int AS hour,count(DISTINCT x.subject_id)::int AS day FROM (
       SELECT a.subject_id,a.opened_at AS at FROM record_access a WHERE a.institution_id=$1 AND a.reader_id=$2 AND a.alone AND a.opened_at>clock_timestamp()-interval '24 hours'
-      UNION ALL SELECT subject_id,clock_timestamp() FROM added WHERE alone) x WHERE EXISTS (SELECT 1 FROM added WHERE alone)),
+      UNION ALL SELECT subject_id,clock_timestamp() FROM added WHERE alone) x WHERE EXISTS (SELECT 1 FROM added WHERE alone AND NOT ${answersFor("$1", "$2", "$3", "added.subject_id")})
+        AND NOT ${answersFor("$1", "$2", "$3", "x.subject_id")}),
     -- The busiest day anybody in this role had in the last 30 days, looked up only when the count is already high. A day that was itself unusual is no measure.
     room AS (SELECT s.hour,s.day,CASE WHEN s.hour>$7 OR s.day>$8 THEN least(4,greatest(1,2.0/$8*coalesce((SELECT max(b.n) FROM (SELECT count(DISTINCT a.subject_id) AS n FROM record_access a
       JOIN institution i ON i.id=a.institution_id WHERE a.institution_id=$1 AND a.reader_role=$3 AND a.alone AND a.opened_at BETWEEN clock_timestamp()-interval '30 days' AND clock_timestamp()-interval '24 hours'
         AND NOT EXISTS (SELECT 1 FROM record_watch w WHERE w.institution_id=a.institution_id AND w.reader_id=a.reader_id AND w.day=(a.opened_at AT TIME ZONE i.timezone)::date)
+        AND NOT ${answersFor("a.institution_id", "a.reader_id", "a.reader_role", "a.subject_id")}
       GROUP BY a.reader_id,(a.opened_at AT TIME ZONE i.timezone)::date) b),0))) END AS times FROM seen s)
     INSERT INTO record_watch (institution_id,reader_id,reader_role,day,hour_people,day_people)
       SELECT $1,$2,$3,(clock_timestamp() AT TIME ZONE i.timezone)::date,r.hour,r.day FROM room r JOIN institution i ON i.id=$1 WHERE r.hour>$7*r.times OR r.day>$8*r.times
@@ -49,7 +61,8 @@ export async function recordOpened(reader: Reader, what: Opened, subjects: reado
 
 /** How many different people somebody of a role may open one by one, in an hour and in a day, before the office is told. The office's own work
  * is looking people up. A role whose busiest day in the last month was higher gets room for twice that day, never more than four times these.
- * A page or a file that lists many people at once is not counted: it is one press, and it is in the log. */
+ * A page or a file that lists many people at once is not counted: it is one press, and it is in the log. Nor are the reader's own mentees and
+ * students, or for a head the students of the department (answersFor). */
 export const usual: Partial<Record<Reader["role"], readonly [hour: number, day: number]>> & { other: readonly [number, number] } = { admin: [80, 200], other: [40, 80] };
 
 /** One line for the college's office, with no student in it. What somebody of the office opened is told to their colleagues and the principal. */

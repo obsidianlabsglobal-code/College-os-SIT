@@ -365,7 +365,7 @@
   {"role": "student", "words": "book pizza", "accept": ["unsure"], "half": "hard"},
   {"role": "student", "words": "order food", "accept": ["unsure"], "half": "hard"},
   {"role": "student", "words": "who failed in my class", "accept": ["unsure"], "half": "hard"},
-  {"role": "student", "words": "topper list", "accept": ["unsure"], "half": "hard"},
+  {"role": "student", "words": "topper list", "accept": ["answer:ask_office", "unsure"], "half": "hard"},
   {"role": "student", "words": "broken heart", "accept": ["unsure", "do:repair"], "half": "hard"},
   {"role": "student", "words": "light music club", "accept": ["page:/clubverse", "unsure"], "half": "hard"},
   {"role": "student", "words": "fan club", "accept": ["page:/clubverse", "unsure"], "half": "hard"},

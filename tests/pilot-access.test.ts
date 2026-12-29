@@ -280,12 +280,14 @@ test("the office imports students as pending requests or admits them, with the s
     `Taken Usn ${tag},${mail("imp3")},4SI${tag}01,3,Section B,`,
     `Mech Only ${tag},${mail("imp4")},4SI${tag}94,3,Mech only ${tag},`,
     `Existing ${tag},${demoEmail("student")},4SI${tag}95,3,Section A,`,
-    `Odd Term ${tag},${mail("imp6")},4SI${tag}96,12,Section B,`), "pending", source);
+    `Odd Term ${tag},${mail("imp6")},4SI${tag}96,12,Section B,`,
+    `No Section ${tag},${mail("imp7")},4SI${tag}97,3,Nope,`), "pending", source);
   const errors = Object.fromEntries(bad.rows.map(r => [r.line, r.errors.join(" ")]));
   assert.equal(errors[2], "");
   assert.match(errors[3], /Same USN as line 2/);
   assert.match(errors[4], /already belongs to another student/);
-  assert.match(errors[5], /no switched-on department/);
+  assert.match(errors[5], /is not open for students yet\. It needs a subject in a department that is switched on/);
+  assert.match(errors[8], /^No section is called "Nope"\./);
   assert.match(errors[6], /already a student here/);
   assert.match(errors[7], /Semester must be/);
   await rejects(() => applyStudentImport(admin, bad.id), /no longer pass/);

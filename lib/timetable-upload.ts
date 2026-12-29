@@ -265,7 +265,7 @@ export async function saveUpload(scope: Scope, raw: unknown) {
           const weeks = await seriesWeeks(client, institution, offering.id, date);
           const room = await roomFor(client, institution, entry.room || (batch ? undefined : draft.room) || undefined, batch ? `${cls.name} · ${batch.name}` : cls.name);
           const slots = await usableSlots(client, institution, offering.id, await scheduleSlots(client, institution, start, end, weeks));
-          if (!slots.length) throw new WorkflowError("every one of these classes falls on a holiday or after the term ends.");
+          if (!slots.length) throw new WorkflowError("Every one of these classes falls on a holiday or after the term ends.");
           const pending = pendingName(entry.teacher);
           // A teacher who hasn't joined has no other classes to clash with; the class, batch and room are still checked.
           const clash = await firstClash(client, institution, { slots, section, faculty: pending !== null ? "" : entry.teacher, room, batch: batch?.number ?? null,
@@ -280,7 +280,7 @@ export async function saveUpload(scope: Scope, raw: unknown) {
             created.push(series.series_id);
           }
         } catch (error) {
-          if (error instanceof WorkflowError) throw new WorkflowError(`${name}: ${error.message.charAt(0).toLowerCase()}${error.message.slice(1)}`);
+          if (error instanceof WorkflowError) throw new WorkflowError(`${name}: ${error.message}`);  // as it is: it may begin with a teacher's name
           const conflict = error as { code?: string };
           if (conflict.code === "23P01") throw new WorkflowError(`${name}: this teacher, class, lab batch or room already has a class at that time.`);
           throw error;

@@ -2,6 +2,7 @@ import type { RiderStop } from "./home-bus";
 import { daysAway } from "./home-prompts";
 import type { HomeFact } from "./home-view";
 import { feeRupees } from "./fee-office";
+import { TAKEN_BACK } from "./labels";
 import type { feesOwed, Mark, Sent } from "./student-facts";
 import { clockTime, dateFormat } from "./time-format";
 import type { MyBus } from "./transport/bus-list";
@@ -45,7 +46,7 @@ export function markFact(marks: readonly Mark[], { now, query }: At): HomeFact |
 
 export function requestFact([last]: readonly Sent[], { now, query }: At): HomeFact | null {
   if (!last) return null;
-  const state = last.state.replace(/\. .*$/, ""), answered = state === "Done" || state === "Declined";
+  const state = last.state.replace(/\. .*$/, ""), answered = state === "Done" || state === "Declined" || state === TAKEN_BACK;
   if (answered && !within(last.at, now, ANSWERED_DAYS)) return null;
   return { key: "request", value: state === "The office is working on it" ? "In progress" : state, what: last.title, href: `${last.href}${last.href.includes("?") ? "&" : "?"}${query}` };
 }

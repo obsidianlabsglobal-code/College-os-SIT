@@ -5,6 +5,7 @@ import { assignCase, cases, officeKinds, type CaseKind, type CaseRow } from "../
 import { certificatePreview, certificates, certificateStudents, draftCertificate, kindLabel, type CertificateKind } from "../../certificates";
 import { assignRequest, requests, requestStaff } from "../../connected";
 import { institutionCatalog } from "../../institution";
+import { standingWords } from "../../labels";
 import { scheduledEnds } from "../../lifecycle";
 import type { Scope } from "../../scope";
 import { findStudents, studentRecords, type StudentRecord } from "../../student-records";
@@ -23,7 +24,6 @@ const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 const istDate = (value: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(value);
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10);
 const open = (state: string) => state === "open" || state === "in_progress" || state === "submitted";
-const stateWord = (state: string) => state.replace(/_/g, " ");
 const certificateState = (state: string) => (state === "draft" ? "Draft" : state === "issued" ? "Issued" : "Revoked");
 const caseLabel: Record<CaseKind, string> = {
   support: "Academic support", grievance: "Grievance", facility: "Estate repair", integrity: "Integrity appeal", department: "Department request",
@@ -367,10 +367,10 @@ export const recordsAssistant = defineAgent({
       { heading: "Certificates", empty: "No certificate matches.", items: certs.slice(0, 40).map(c => ({
         title: `${kindLabel[c.kind]} · ${c.student}`, detail: `${certificateState(c.state)} · ${formatDate(c.issued_at ?? c.drafted_at)}`, href: `/certificates?${query}` })) },
       { heading: "Service requests", empty: "No service request matches.", items: reqs.slice(0, 40).map(r => ({
-        title: `${r.student} · ${stateWord(r.status)}`, detail: `${short(oneLine(r.description), 200)} · ${formatDate(r.created_at)}${r.assignee ? ` · with ${r.assignee}` : ""}`,
+        title: `${r.student} · ${standingWords(r.status, r.withdrawn)}`, detail: `${short(oneLine(r.description), 200)} · ${formatDate(r.created_at)}${r.assignee ? ` · with ${r.assignee}` : ""}`,
         href: `/requests?${query}` })) },
       { heading: "Leave and permission letters", empty: "No letter matches.", items: lets.slice(0, 40).map(l => ({
-        title: `${l.opener} · ${short(l.title, 120)}`, detail: `${stateWord(l.state)} · ${formatDate(l.created_at)}`, href: `/cases?${query}&kind=letter` })) },
+        title: `${l.opener} · ${short(l.title, 120)}`, detail: `${standingWords(l.state, l.withdrawn)} · ${formatDate(l.created_at)}`, href: `/cases?${query}&kind=letter` })) },
     ];
     return {
       summary: `For "${short(input.search, 40)}": ${plural(students.length, "student")}, ${plural(certs.length, "certificate")}, ${plural(reqs.length, "service request")} and ${plural(lets.length, "letter")}.`,

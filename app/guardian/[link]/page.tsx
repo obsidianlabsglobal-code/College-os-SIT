@@ -9,6 +9,7 @@ import {
   guardianAttendance, guardianMeetings, guardianMessages, guardianNotices, guardianOverview, guardianProgress, guardianRequests, guardianTransport,
   relationshipLabel, type GuardianActor, type RecordType,
 } from "../../../lib/guardian";
+import { standingWords } from "../../../lib/labels";
 import { recordOpened } from "../../../lib/record-access";
 import { viewerLocale } from "../../../lib/locale-format";
 import { shared, sharedOrder } from "../shared";
@@ -65,7 +66,6 @@ function suggestedSlots(busy: readonly Date[]) {
 }
 
 const categoryLabel = requestNames;
-const requestStatus: Record<string, string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const tripStatus: Record<string, string> = { scheduled: "Scheduled", preparing: "Getting ready", active: "On the way", paused: "Stopped for safety",
   delayed: "Delayed", completed: "Arrived", cancelled: "Cancelled" };
 const meetingState: Record<string, string> = { requested: "Waiting for the teacher", accepted: "Accepted", declined: "Declined", cancelled: "Cancelled",
@@ -163,8 +163,8 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
         </ActionForm>
         <h3>Requests you sent</h3>
         {!r.requests.length && <p>None yet.</p>}
-        <ul className="items nx-timeline">{r.requests.map(q => <li key={q.id}><strong>{categoryLabel[q.category]}</strong> · {requestStatus[q.status]} · <span className="meta">{when(q.created_at)}</span>
-          <p className="prose-text">{q.description}</p>{q.outcome && <p className="prose-text">Outcome: {q.outcome}</p>}</li>)}</ul></>;
+        <ul className="items nx-timeline">{r.requests.map(q => <li key={q.id}><strong>{categoryLabel[q.category]}</strong> · {standingWords(q.status, q.withdrawn)} · <span className="meta">{when(q.created_at)}</span>
+          <p className="prose-text">{q.description}</p>{q.outcome && !q.withdrawn && <p className="prose-text">Outcome: {q.outcome}</p>}</li>)}</ul></>;
     }
     case "messages": {
       const threads = await guardianMessages(actor, link);

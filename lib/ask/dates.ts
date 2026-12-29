@@ -4,7 +4,8 @@ import type { Read } from "./words";
 // Dates, times and head counts said in an ask. Days are the college's own dates (YYYY-MM-DD); `today` comes from the caller.
 export type Said = { from: string | null; to: string | null; half: boolean; time: string | null; people: number | null; minutes: number | null;
   /** A day was named but not understood whole: a form then leaves its date empty rather than guess. */
-  unclear: boolean };
+  unclear: boolean;
+  /** "For 3 days" beside no day that starts them. */ days: number | null };
 
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const monthOf = (word: string | undefined) => word && /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/.test(word) ? months.indexOf(word.slice(0, 3)) : -1;
@@ -38,7 +39,7 @@ export function dayWriter(today: string, timeZone: string) {
 
 /** Reads the days, time and people out of the words. `used` marks the words that were part of them. `past`: the sentence looks back. */
 export function readDates(words: Read[], today: string, past = false): { said: Said; used: Set<number> } {
-  const used = new Set<number>(), said: Said = { from: null, to: null, half: false, time: null, people: null, minutes: null, unclear: false };
+  const used = new Set<number>(), said: Said = { from: null, to: null, half: false, time: null, people: null, minutes: null, unclear: false, days: null };
   const take = (...at: number[]) => at.forEach(i => used.add(i));
   const number = (i: number) => /^\d{1,3}$/.test(words[i]?.word ?? "") ? Number(words[i].word) : numbers[words[i]?.word ?? ""] ?? null;
   /** `after`: the same words read from another day on, for the end of a range. */
@@ -89,6 +90,7 @@ export function readDates(words: Read[], today: string, past = false): { said: S
     days.splice(k, 2, { ...date, at: a.at, end: b.end });
   }
   // "From A to B" is a range; two days said together ("Friday and Monday") are not one, so the form leaves them to the person.
+  if (!days.length) said.days = length;
   if (days.length === 1) { said.from = days[0].day; said.to = length ? plusDays(days[0].day, length - 1) : days[0].day; }
   else if (days.length === 2 && ["to", "till", "until", "upto", "se"].includes(words.slice(days[0].end + 1, days[1].at).map(x => x.word).join(" "))) {
     // "28 dec to 2 jan", "monday to wednesday": the end is the first such day after the start, and never months away.
