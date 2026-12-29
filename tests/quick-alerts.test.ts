@@ -102,7 +102,7 @@ beforeEach(async () => {
   // What earlier files or tests left is out of the way, the clock is noon and the pass has never run.
   await owner.query("UPDATE job SET status='cancelled',finished_at=now() WHERE status IN ('queued','running')");
   await owner.query("UPDATE push_message SET phone_state='skipped',next_attempt_at=NULL WHERE phone_state IN ('waiting','failed')");
-  await owner.query("UPDATE quick_alert_pass SET enabled=true,since=NULL,lease_token=NULL,lease_until=NULL,last_run_at=NULL,looked_at=NULL");
+  await owner.query("UPDATE quick_alert_pass SET enabled=true,since=NULL,lease_token=NULL,lease_until=NULL,last_run_at=NULL,looked_at=NULL,reminders_from=now()-interval '1 hour'");
   await owner.query("DELETE FROM channel_setting WHERE institution_id=ANY($1)", [[i, f.otherInstitution]]);
   await clockTo(12);
   answer = () => 201; calls.length = 0;
@@ -280,7 +280,7 @@ test("a reminder that falls due leaves after somebody opens a page, with nobody 
   const item = randomUUID(), title = `Circuits ${tag}`;
   await owner.query("INSERT INTO library_item (institution_id,id,title,author,copies,created_by) VALUES ($1,$2,$3,'Made up',1,$4)", [i, item, title, account("admin")]);
   await owner.query("INSERT INTO custody_loan (institution_id,book_id,borrower_id,due_on,issued_by) VALUES ($1,$2,$3,current_date+1,$4)", [i, item, account("student"), account("admin")]);
-  await owner.query("UPDATE worker_schedule SET next_run_at=CASE WHEN key='library-reminders' THEN now()-interval '1 minute' ELSE now()+interval '1 hour' END,last_finished_at=now()-interval '1 day'");
+  await owner.query("UPDATE worker_schedule SET next_run_at=CASE WHEN key='library-reminders' THEN now()-interval '1 minute' ELSE now()+interval '1 hour' END");
   const about = () => count("SELECT count(*) FROM notification WHERE recipient_id=$1 AND title LIKE $2", [account("student"), `%${title}%`]);
   // Two servers, two views each, at the same moment.
   const one = site(), views = [await one.request(() => db.query("SELECT 1")), await one.request(() => db.query("SELECT 1"))], two = site();
@@ -299,10 +299,10 @@ test("a reminder that falls due leaves after somebody opens a page, with nobody 
   await owner.query("UPDATE quick_alert_pass SET looked_at=now()-interval '10 minutes'");
   await owner.query("UPDATE worker_schedule SET next_run_at=now()-interval '1 minute' WHERE key='library-reminders'");
   await runLook({ steps: steps() });
-  // So does the very first run of a reminder, on the day a new version goes live.
+  // So do the first reminders after an update, on the day a new version goes live.
   await owner.query("DELETE FROM channel_setting WHERE institution_id=$1", [i]);
   await owner.query("UPDATE quick_alert_pass SET looked_at=now()-interval '10 minutes'");
-  await owner.query("UPDATE worker_schedule SET last_finished_at=NULL WHERE key='library-reminders'");
+  await owner.query("UPDATE quick_alert_pass SET reminders_from=now()+interval '1 minute'");
   await runLook({ steps: steps() });
   await owner.query("WITH l AS (DELETE FROM loan_reminder WHERE loan_id IN (SELECT id FROM custody_loan WHERE book_id=$1)) UPDATE custody_loan SET returned_at=now(),received_by=$2 WHERE book_id=$1", [item, account("admin")]);
   assert.equal(await count("SELECT count(*) FROM worker_schedule WHERE key='library-reminders' AND next_run_at<now()"), 1);

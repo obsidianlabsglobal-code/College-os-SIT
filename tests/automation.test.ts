@@ -301,3 +301,19 @@ test("the office reads before the night run how much of it lands on one student,
   assert.deepEqual(told.map(n => n.length), [1, 1, 1, 0]);
   assert.equal((await nightForecast(f.institution)).most, 0, "nothing is left to say");
 });
+
+test("news about a team and a closed report count too: the office never reads less than what comes", async () => {
+  await owner.query("DELETE FROM automation_setting");
+  await owner.query("UPDATE job SET status='cancelled',finished_at=now() WHERE status IN ('queued','running')");
+  const i = f.institution, one = async (sql: string, values: unknown[]) => (await owner.query<{ id: string }>(sql, values)).rows[0].id;
+  const team = await one("INSERT INTO sport_team (institution_id,sport,name,created_by) VALUES ($1,'Kabaddi',$2,$3) RETURNING id", [i, `Fictional ${room.slice(0, 6)}`, people.admin]);
+  await owner.query("INSERT INTO team_player (institution_id,team_id,student_id,state,decided_at) VALUES ($1,$2,$3,'selected',now())", [i, team, people.student]);
+  const post = await one("INSERT INTO team_announcement (institution_id,team_id,author_id,body) VALUES ($1,$2,$3,'Practice at five') RETURNING id", [i, team, people.admin]);
+  const report = await one(`INSERT INTO case_record (institution_id,kind,subject_id,opened_by,title,body,state,assigned_to,assigned_at,closed_at,outcome)
+    VALUES ($1,'grievance',$2,$2,'Fictional','Fictional','resolved',$3,now(),now(),'Done') RETURNING id`, [i, people.student, people.admin]);
+  for (const [entity, action, subject] of [[team, "sport.player_selected", people.student], [post, "sport.announcement_posted", null], [report, "case.closed", null]])
+    await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id) VALUES ($1,$2,$3,$4,$5)", [i, people.admin, entity, action, subject]);
+  const { most } = await nightForecast(i), count = async () => Number((await owner.query("SELECT count(*) FROM notification WHERE recipient_id=$1", [people.student])).rows[0].count), before = await count();
+  await drain();
+  assert.deepEqual([most, await count() - before], [3, 3]);
+});

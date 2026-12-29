@@ -86,7 +86,7 @@ test("the worker role reminds once before and once on the due date, for approved
   assert.ok((await notifications(student)).some(n => n.kind === "fee" && n.entity_id === fees.today), "the student sees it in their inbox");
   const { rows: phone } = await owner.query<{ phone_state: string; url: string }>("SELECT phone_state,url FROM push_message WHERE kind='fee' AND account_id=$1 AND body LIKE 'Fictional today fee%'",
     [id.get("student")]);
-  assert.deepEqual(phone, [{ phone_state: "muted", url: `/fees?institution=${f.institution}&role=student` }], "phone mute respected; the link opens NEXUS, not a payment page");
+  assert.deepEqual(phone, [{ phone_state: "muted", url: `/finance?institution=${f.institution}&role=student` }], "phone mute respected; the link opens NEXUS, not a payment page");
   const { rows: [event] } = await owner.query("SELECT action,subject_id,ref FROM audit_event WHERE entity_id=$1", [fees.today]);
   assert.deepEqual(event, { action: "fee.due_reminder", subject_id: id.get("student"), ref: "system" }, "audit is metadata only");
 });

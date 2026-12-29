@@ -8,7 +8,7 @@ export function shortSubject(course: string) {
   const name = course.replace(/\blaboratory\b/gi, "Lab");
   if (course.length <= ROOM) return course;
   if (name.length <= ROOM) return name;
-  const lab = /\blab\b/i.test(name) ? " Lab" : "", room = ROOM - lab.length, words = lab ? name.replace(/\s*\blab\b/i, "") : name;
+  const lab = /\blab\b/i.test(name) ? " Lab" : "", room = ROOM - lab.length, words = lab ? name.replace(/\s*\blab\b/i, "").trim().replace(/^(?:of|for|in)\s+/i, "") : name;
   // First what a joining word brings in, from the end: "for Electrical Engineering", ", Professional Ethics". "and" may join two halves of one name ("Design and …"), so two words have to stay.
   const joins = [...words.matchAll(/\s+(?:for|with|using)\s|\s*[:;(]|\s+-\s|,|\s+(?:and|&)\s/gi)].map(m => [words.slice(0, m.index).trim(), /for|with|using/i.test(m[0])] as const);
   const head = joins.findLast(([left, alone]) => left && left.length <= room && (alone || left.includes(" ")))?.[0];

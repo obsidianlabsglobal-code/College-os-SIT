@@ -46,9 +46,9 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
         <div><dt>Last alert sent</dt><dd>{alerts.last_sent ? when.format(alerts.last_sent) : "None yet"}</dd></div>
         <div><dt>Alerts waiting</dt><dd>{alerts.now_waiting + alerts.night_waiting}{waiting && <span className="meta"> {waiting}</span>}</dd></div>
         <div><dt>Phone alerts waiting</dt><dd>{alerts.phones_waiting}</dd></div>
-        {tonight && <div><dt>Most for one student tonight</dt><dd>{tonight.most}</dd></div>}
+        {tonight && <div><dt>Most waiting for one student</dt><dd>{tonight.most}</dd></div>}
       </dl>
-      {tonight && <p>{!tonight.students ? "Tonight's run tells no student anything." : `Tonight's run tells ${tonight.students} ${tonight.students === 1 ? "student" : "students"} at most ${tonight.most} ${tonight.most === 1 ? "thing" : "things"} each.`}
+      {tonight && <p>{!tonight.students ? "Nothing that waits for tonight's run is for a student." : `Tonight's run has at most ${tonight.most} waiting ${tonight.most === 1 ? "alert" : "alerts"} for one student, and reaches at most ${tonight.students} ${tonight.students === 1 ? "student" : "students"}.`} Reminders of a fee, a library book or low attendance come on top.
         {tonight.over > 0 && <> <strong>{tonight.over} of them would get more than {MANY_ALERTS}.</strong> Look at what is waiting below. Pause rule keeps it; Disable rule, then Resume rule, throws it away.</>}</p>}
       {current.role === "admin" && <ActionForm key={String(alerts.college_on)} action={automation} context={current} operation="quick-alerts" secondary
         label={alerts.college_on ? "Send alerts only at night" : "Send alerts right away"} confirmationTitle="Hold alerts for the night" confirmationLabel="Yes, only at night"

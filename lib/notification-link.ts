@@ -16,7 +16,7 @@ export const notificationLink = (item: { kind: string; entity_id: string; place?
   : item.kind === "record_watch" ? `/audit/opened/${item.entity_id}?${query}`
   : item.kind === "mail_limit" ? `/admin/channels?${query}`
   : item.kind === "account" ? `/settings?${query}#password-title`
-  : item.kind === "fee" ? `/fees?${query}`
+  : item.kind === "fee" ? `/finance?${query}`
   : item.kind === "library_hold" ? `/facilities?${query}#item-${item.entity_id}`
   : item.kind === "loan_due" ? `/facilities?${query}#item-${item.entity_id}`
   : item.kind === "bus" || item.kind === "bus_eta" ? `/transport?${query}#bus-alerts`

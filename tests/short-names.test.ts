@@ -22,7 +22,7 @@ test("a name that does not show which word is the first name is said whole", () 
 test("a long subject loses words at its end, never a part of a word, and a lab stays a lab", () => {
   for (const [course, short] of [["Communicative English", "Communicative English"], ["Physics for Electrical Engineering", "Physics"], ["Mathematics for Electrical Engineering Stream 1", "Mathematics"], [long, "Programming Fundamentals Lab"],
     ["Constitution of India, Professional Ethics and Human Rights", "Constitution of India"], ["Elements of Mechanical Engineering", "Elements of Mechanical"], ["Design and Analysis of Algorithms", "Design and Analysis"],
-    ["Engineering Mathematics III for Electrical Science", "Engineering Mathematics III"], ["Analog Electronic Circuits Laboratory", "Analog Electronic Circuits Lab"]]) {
+    ["Engineering Mathematics III for Electrical Science", "Engineering Mathematics III"], ["Analog Electronic Circuits Laboratory", "Analog Electronic Circuits Lab"], ["Laboratory of Fundamentals of Electrical Engineering", "Fundamentals of Electrical Lab"]]) {
     assert.equal(shortSubject(course), short);
     for (const word of short.replace(/ Lab$/, "").split(" ")) assert.ok(course.split(/[\s,]+/).includes(word), `${word} is a whole word of ${course}`);
   }
