@@ -1,0 +1,67 @@
+name: Daily copy of College OS
+# Every night: takes a copy, locks it, opens the locked copy again in a throwaway database, compares every row, and keeps it for 30 days.
+# Secrets: SOURCE_URL (Neon's connection string) and COPY_KEY (the key that opens the copies).
+on:
+  schedule:
+    - cron: '7 20 * * *' # 1:37 AM in India; GitHub can start it later
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: daily-copy
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: opened
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d opened" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Stop if other people can open this repository
+        run: '[[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .private) == true ]] || { echo "This repository is public. No copy is made here."; exit 1; }'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the PostgreSQL 18 tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - name: Take the copy and lock it
+        env:
+          SOURCE_URL: ${{ secrets.SOURCE_URL }}
+          COPY_KEY: ${{ secrets.COPY_KEY }}
+        run: ./copy.sh copies
+      - name: Open the locked copy and compare every row
+        env:
+          TARGET_URL: postgresql://postgres:throwaway@127.0.0.1:5432/opened
+          COPY_KEY: ${{ secrets.COPY_KEY }}
+        run: ./restore.sh copies/*.copy
+      - name: Check there is room for 30 copies
+        run: |
+          size=$(stat -c %s copies/*.copy)
+          # A free account holds 500 MB. Thirty copies of 14 MB are 420 MB.
+          [[ $size -lt 14000000 ]] || echo "TOO_BIG=1" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: college-os-copy
+          path: copies/
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - name: Tell the owner (when it failed, is running out of room, or was started by hand)
+        if: always() && (job.status != 'success' || env.TOO_BIG == '1' || github.event_name == 'workflow_dispatch')
+        run: |
+          if [[ "${{ job.status }}" != success ]]; then title="College OS has no new copy today"; text="The daily copy failed. The older copies are still there."
+          elif [[ "${TOO_BIG:-}" == 1 ]]; then title="College OS copies are running out of free room"; text="Today's copy is saved and opens. Thirty copies of this size will soon not fit in the free 500 MB."
+          else title="College OS copy saved and checked"; text="The copy was locked, opened again, and every row matched. You also get a message like this when a daily copy fails."; fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "$title ($(TZ=Asia/Kolkata date '+%-d %b %Y'))" \
+            --body "$text"$'\n\n'"What happened: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

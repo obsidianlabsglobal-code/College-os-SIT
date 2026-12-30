@@ -117,7 +117,7 @@ for a time that falls due later, with the first request that looks after it.
 - Study blocks have no reminder and promise none.
 - Duty, guardian grant, notice, club check-in and sign-in code expiry are checked when read, so they are always exact.
 - The 5 and 15 minute trip reminders run inside the driver app.
-- `backup-daily.yml` uses GitHub Actions like the 15-minute caller, with its own secrets. Whether it has ever run was not checked.
+- The nightly database copy runs in its own private repository, made from `ops/private-backup` (`docs/BACKUP_AND_RESTORE.md`).
 
 ## Before the first deploy
 

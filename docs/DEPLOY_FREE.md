@@ -14,21 +14,21 @@ This is the step-by-step setup for running NEXUS at no cost: the database on **N
 | Database | Neon Free | PostgreSQL 17. Scales to zero after 5 minutes without queries. |
 | Background worker (notices, reminders, digests, retention clean-up) | `/api/cron/worker` on Vercel, called every 15 minutes by `.github/workflows/worker-cron.yml` and once a day by Vercel Cron | One bounded pass per call, as `nexus_worker`. |
 | Migrations, backups, restore drills | Your machine or GitHub Actions | Use the **direct** host as the owner role. |
-| Daily backup and restore drill | `.github/workflows/backup-daily.yml` | Off until its secrets exist. |
+| Nightly locked copy, opened again each time | A separate private repository made from `ops/private-backup` | Step 6. |
 
 ## Limits to know
 
 | Limit | What it means for NEXUS |
 | --- | --- |
 | **Cold start.** Neon suspends the database after 5 minutes without queries. The next connection waits for it to start, usually under a second, sometimes a few seconds. | The first page after a quiet spell is slower. New connections are retried up to 3 times with backoff (`lib/db-connect.ts`), so a slow start is not an error page. A plain read whose connection dropped is tried again (`readQuery`); a write is never re-run. |
-| **Storage.** Neon Free allows about 0.5 GB per project. A migrated database with the fictional seed was about 31 MB on this machine. | `npx tsx scripts/storage-budget.ts` shows the size, the biggest tables and a warning at 80%. The daily backup workflow runs it too. Neon also counts its restore history, so its dashboard can show more than the script. |
+| **Storage.** Neon Free allows about 0.5 GB per project. A migrated database with the fictional seed was about 31 MB on this machine. | `npx tsx scripts/storage-budget.ts` shows the size, the biggest tables and a warning at 80%. Neon also counts its restore history, so its dashboard can show more than the script. |
 | **Compute hours.** Neon Free gives a monthly allowance of compute time. | Every worker call wakes the database, which then stays on for 5 minutes. Calls every 15 minutes keep it on at least a third of the time: about 240 hours a month at the smallest size (about 60 compute-unit hours), before any real use. Compare this with the allowance on Neon's pricing page. If it is too close, change the schedule to every 30 minutes (`*/30 * * * *`), which halves it. |
 | **Cron frequency.** Vercel Hobby runs a cron job at most once a day, at some time within the chosen hour. | That is why GitHub Actions calls the worker every 15 minutes. GitHub may start a scheduled run late when it is busy, and it switches off schedules in a public repository after 60 days with no repository activity. Notices and reminders can arrive up to about 15 minutes late (longer if GitHub is late). The 5-minute bus alert never waits for the worker. |
 | **Alerts between worker calls.** | A request that queued an alert also sends it, right after its own answer (`lib/quick-alerts.ts`), with `WORKER_DATABASE_URL`. The 15-minute caller is optional for timely alerts. |
 | **Function time.** Vercel stops a function at its time limit. | The worker route declares 60 seconds and keeps its work to a 40-second budget (`NEXUS_CRON_BUDGET_MS`, at most 50 s). Work still running at the end is left for the next pass: it is claimed with leases that expire. |
 | **Function calls.** The 15-minute schedule is about 3,000 calls a month. | Small next to Hobby's monthly function allowance; each call mostly waits on the database. Check the Usage page after the first week. |
 | **Plan terms.** Vercel Hobby is for personal, non-commercial use. | Fine for a fictional demo. Check the terms with the founder before a college pilot; that may need a paid plan. |
-| **Backups.** Neon Free keeps only a short restore history. It is not a daily backup kept for days. | The NEXUS dump in `backup-daily.yml` is the daily backup. See "Backups" below for where the dump goes. |
+| **Backups.** Neon Free keeps only a short restore history. It is not a daily backup kept for days. | The nightly copy in step 6 is the daily backup. |
 
 ## 1. Create the Neon project
 
@@ -140,25 +140,11 @@ The route answers:
 
 ## 6. Turn on the daily backup
 
-Add these repository secrets:
+1. Make a new **private** repository and put the contents of `ops/private-backup` in it, without `selftest.sh`.
+2. In that repository, add the secrets `SOURCE_URL` (Neon, Connect, Copy snippet) and `COPY_KEY` (at least 32 random characters; keep a second copy outside GitHub).
+3. Run **Daily copy of College OS** once by hand. A message about it reaches the owner by email.
 
-- `NEXUS_BACKUP_DATABASE_URL`: the **direct** owner URL from step 3 (`…?sslmode=verify-full`).
-- `NEXUS_BACKUP_TARGET`: the same without the password and the query.
-- `NEXUS_BACKUP_ENCRYPTION_KEY` (optional): `openssl rand -hex 32`, also kept in your password manager. Without it, no copy is kept.
-- `NEXUS_RESTORE_DATABASE_URL` and `NEXUS_RESTORE_TARGET` (optional): the direct owner URL and target of a **second** free Neon project, used only for restore drills.
-
-Optional repository variables: `NEXUS_PG_MAJOR` (default `17`, must match the Neon server) and `NEXUS_DB_STORAGE_LIMIT_MB` (default `512`).
-
-Every day at 20:15 UTC (01:45 in India) **Daily backup and restore drill**:
-
-1. checks storage and warns at 80% of the limit;
-2. runs `scripts/backup.ts` (custom-format dump plus manifest, see [Backup and restore](BACKUP_AND_RESTORE.md));
-3. runs `scripts/restore-drill.ts`: it restores the dump into a new scratch database, checks the migration ledger, the row counts and college integrity, and drops it. The scratch copy briefly doubles the storage used, so on the main project it runs only while a second copy fits (`copyFits` in the storage check). Otherwise it needs the second project above, and the run shows a warning;
-4. keeps the dump only if `NEXUS_BACKUP_ENCRYPTION_KEY` is set: the dump and its manifest are encrypted with it (GnuPG, AES-256) and kept as the `nexus-backup-encrypted` artifact for **3 days**. Then GitHub deletes it.
-
-**Where the dump goes.** This repository is **public**. Its Actions logs are public, and anyone signed in to GitHub can download a public repository's artifacts, so they are **not** private to collaborators here. (In a private repository they would be limited to people with read access.) That is why the workflow prints only sizes and pass or fail, never uploads an unencrypted dump, and deletes its local copies at the end. Without the encryption key the dump lives only on the throwaway GitHub runner and is gone when the job ends: the run then proves that a backup can be made and restored, but keeps nothing.
-
-To keep a copy longer than 3 days, download the encrypted artifact within those days into the team's encrypted store, and delete it there after 35 days at most ([Backup and restore](BACKUP_AND_RESTORE.md)). To restore it: `gpg --decrypt <file>.dump.gpg > <file>.dump` (and the same for the manifest), then follow the restore drill in that document.
+What it does, and why it is not in this public repository: [Backup and restore](BACKUP_AND_RESTORE.md), "The nightly copy on free hosting".
 
 ## 7. Know when something fails
 
@@ -180,7 +166,7 @@ Codes: `timeout` (a query ran into its 5 second limit), `database-busy` (no free
 
 ## Checking it later
 
-- **Storage:** run `npx tsx scripts/storage-budget.ts` with the step 3 migration variables, or read the backup workflow's storage line. Add `--strict` to make it fail at 80%.
+- **Storage:** run `npx tsx scripts/storage-budget.ts` with the step 3 migration variables. Add `--strict` to make it fail at 80%.
 - **Worker:** the Automation Centre shows schedules with their last run and outcome. A heartbeat named `hosted-cron` is the route's.
 - **JIT:** if `SHOW jit;` says `on` on your database, run `ALTER ROLE nexus_app SET jit = off;` once. The pages' queries are short; compiling them would take longer than running them.
 - **Cold starts:** the first request after a quiet spell is slower; repeated failures in Vercel's logs ("could not start") mean the database or its credentials are wrong, not a cold start.

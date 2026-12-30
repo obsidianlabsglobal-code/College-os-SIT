@@ -120,30 +120,18 @@ Run the drill after the first backup of each environment, monthly, and after any
 
 `tests/backup-restore.test.ts` runs both scripts end to end against a fictional database. It checks the file name, the archive header, the file modes, the manifest's SHA-256, ledger and counts, and that no password is printed. It restores into a scratch database and confirms it was dropped. It confirms refusals of the live name, an existing database, and servers that are not approved. It confirms that the drill catches a changed byte, a dump that does not match its manifest's rows, and a ledger that differs from `db/`, and that the college check finds cross-college rows. `pg_dump` cannot read a newer server, so when the installed tools are older than the test server (here, PostgreSQL 16 tools and a PostgreSQL 18 server), the test builds a throwaway fictional database with the PostgreSQL server of the tools' own version, runs the migrations and the fictional seed into it, and removes it afterwards. It skips only when the client tools, or a server to match them, are missing.
 
-## Scheduled on free hosting (written, not yet run)
+## The nightly copy on free hosting
 
-`.github/workflows/backup-daily.yml` runs the storage check, `scripts/backup.ts` and the restore drill every day against the hosted database once its repository secrets exist (`docs/DEPLOY_FREE.md`, step 6). Until then it does nothing. It never uploads an unencrypted dump: the repository is public, so its logs and artifacts are not private. With `NEXUS_BACKUP_ENCRYPTION_KEY` set, the encrypted dump and manifest are kept as a 3-day workflow artifact; without it, nothing is kept. On Neon Free the drill's scratch copy counts against the same storage limit, so it runs on the main project only while a second copy fits, or on a second project given by `NEXUS_RESTORE_DATABASE_URL`.
+The nightly copy does not run in this repository. It is public, and anyone signed in to GitHub can download a public repository's workflow artifacts. The folder `ops/private-backup` holds everything a **separate private repository** needs: the workflow, the scripts and its own README with the steps for bringing records back.
 
-### Making the daily one run
+Each night that repository takes one copy from a read-only snapshot, locks it with a key only the owner keeps (GnuPG, AES-256), opens the locked copy again in a throwaway PostgreSQL 18 on the runner, and compares the row count and content of every table. It keeps the locked copy for 30 days, which stays inside the 35-day limit above. The hosted database is only read, and no second copy counts against its storage. A failed run opens an issue assigned to the owner. The run stops itself if its repository is public.
 
-The workflow has never run. GitHub starts a scheduled workflow only from the repository's default branch, and this one also needs its secrets. These steps are the owner's; nobody else should hold the values.
+It needs two secrets, which only the owner sees: `SOURCE_URL` (Neon's connection string; the direct host and the certificate check are applied for it) and `COPY_KEY` (at least 32 random characters, with a second copy kept outside GitHub, because a lost key means no copy can be opened).
 
-1. **Put the file on the default branch.** On GitHub, Settings, General shows the default branch. `.github/workflows/backup-daily.yml` must be in that branch: merge a branch that has it, or make the release branch the default one.
-2. **Find the direct address** of the hosted database for its owner login, not the pooled one, ending in `?sslmode=verify-full` ([Deploy free](DEPLOY_FREE.md), step 3).
-3. **Add the secrets** in Settings, Secrets and variables, Actions, New repository secret:
-   - `NEXUS_BACKUP_DATABASE_URL`: that address, with the password.
-   - `NEXUS_BACKUP_TARGET`: the same address without the password and without `?sslmode=verify-full`.
-   - `NEXUS_BACKUP_ENCRYPTION_KEY`: a new random text of at least 32 characters. Keep a second copy in a password manager. Without it no copy is kept; with it lost, no copy can be opened.
-   - `NEXUS_RESTORE_DATABASE_URL` and `NEXUS_RESTORE_TARGET`, if a second free database is used for the restore drill, so the copy does not fill the main one.
-4. **Set the variable** `NEXUS_PG_MAJOR` on the Variables tab to the hosted server's main version (`SHOW server_version`), if it is not 17.
-5. **Run it once by hand:** Actions, Daily backup and restore drill, Run workflow. Open the run. It must be green, and "Restore drill into a scratch database" must end with `Restore drill passed`. If it says that the backup is not configured, a secret is missing. If the drill was skipped, a second copy did not fit; add the restore database.
-6. **Open one copy yourself.** Download the encrypted artifact, decrypt it on a trusted machine (`gpg --decrypt`), and run `scripts/restore-drill.ts` on it against a scratch server. A backup nobody has opened is a hope.
-7. **Look the next day** that the scheduled run (01:45 in India) came by itself, and turn on GitHub's email for failed workflows. GitHub pauses schedules in a repository with no activity for 60 days.
-8. **Keep copies longer than 3 days** somewhere other than GitHub, encrypted, for at most 35 days.
+`ops/private-backup/selftest.sh` proves the scripts on made-up data, and `.github/workflows/backup-selftest.yml` runs it with PostgreSQL 18: a copy opens in an empty database on another server under an owner without superuser rights, with the same rows and the same app rights; a wrong key, a damaged copy, a changed row and a target that is not empty are refused; nothing secret is printed.
 
 ## Still needs the hosted deployment
 
 - Switch on the provider's daily backups and point-in-time recovery, and restore one into a separate project (step 5 of the pilot runbook in `DEPLOYMENT.md`). Neon Free keeps only a short restore history.
-- Follow "Making the daily one run" above, and set up the encrypted off-site copy kept up to 35 days (the workflow artifact lasts 3 days).
 - Run the drill against the hosted database with an approved `NEXUS_RESTORE_TARGET`, and record it.
 - Agree recovery objectives with the founder. Proposed: at most 24 hours of lost data and service back within 4 hours.

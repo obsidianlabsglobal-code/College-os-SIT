@@ -1,0 +1,56 @@
+name: Backup scripts on made-up data
+# Tests ops/private-backup (docs/BACKUP_AND_RESTORE.md) with PostgreSQL 18 and fictional records. It has no secrets and reaches no hosted database.
+on:
+  push:
+    paths: [ops/private-backup/**, .github/workflows/backup-selftest.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      source:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: ci-source-only, POSTGRES_DB: nexus }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres -d nexus" --health-interval 5s --health-timeout 5s --health-retries 20
+      empty:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: ci-empty-only }
+        ports: ['5433:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://nexus_app:ci-app-only@127.0.0.1:5432/nexus
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci-source-only@127.0.0.1:5432/nexus
+      WORKER_DATABASE_URL: postgresql://nexus_worker:ci-worker-only@127.0.0.1:5432/nexus
+      NEXUS_DEMO_SEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Get the PostgreSQL 18 tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - run: psql "$MIGRATION_DATABASE_URL" -c "CREATE ROLE nexus_app LOGIN PASSWORD 'ci-app-only'" -c "CREATE ROLE nexus_worker LOGIN PASSWORD 'ci-worker-only'"
+      - run: npm run db:migrate && npm run db:seed
+      - run: ops/private-backup/selftest.sh
+        env:
+          SOURCE_URL: ${{ env.MIGRATION_DATABASE_URL }}
+          ADMIN_URL: postgresql://postgres:ci-empty-only@127.0.0.1:5433/postgres
+      # Every script line of the nightly run parses, and its secrets reach only the two steps that need them.
+      - run: |
+          python3 - <<'PY'
+          import subprocess, yaml
+          job = yaml.safe_load(open("ops/private-backup/.github/workflows/daily-copy.yml"))["jobs"]["copy"]
+          users = [s["name"] for s in job["steps"] if "secrets." in str(s)]
+          assert users == ["Take the copy and lock it", "Open the locked copy and compare every row"], users
+          assert "secrets." not in str(job["env"])
+          for s in job["steps"]:
+              if "run" in s: subprocess.run(["bash", "-n", "-c", s["run"]], check=True)
+          PY
+      - run: shellcheck ops/private-backup/*.sh
