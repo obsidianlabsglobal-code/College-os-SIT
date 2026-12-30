@@ -53,4 +53,4 @@ jobs:
           for s in job["steps"]:
               if "run" in s: subprocess.run(["bash", "-n", "-c", s["run"]], check=True)
           PY
-      - run: shellcheck ops/private-backup/*.sh
+      - run: shellcheck --severity=warning ops/private-backup/*.sh

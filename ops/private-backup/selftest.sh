@@ -14,8 +14,9 @@ admin -c "DROP ROLE IF EXISTS copy_owner" -c "CREATE ROLE copy_owner LOGIN CREAT
 source_ -c "DO \$\$ BEGIN CREATE ROLE cloud_admin; CREATE ROLE neon_superuser; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$" \
   -c "ALTER DEFAULT PRIVILEGES FOR ROLE cloud_admin IN SCHEMA public GRANT ALL ON TABLES TO neon_superuser WITH GRANT OPTION"
 names=(); fresh() { names+=("$1"); admin -c "CREATE DATABASE $1 OWNER copy_owner TEMPLATE template0"; }
-trap 'for n in "${names[@]}"; do admin -c "DROP DATABASE IF EXISTS $n WITH (FORCE)" || true; done; rm -rf "$work"' EXIT
-fails() { local want=$1; shift; if "$@" > "$work/out" 2>&1; then echo "Should have failed: $want"; exit 1; fi; grep -q "$want" "$work/out" || { echo "Wrong failure, wanted: $want"; cat "$work/out"; exit 1; }; cat "$work/out" >> "$work/all"; echo "ok  $want"; }
+clean() { local n; for n in "${names[@]}"; do admin -c "DROP DATABASE IF EXISTS $n WITH (FORCE)" || true; done; rm -rf "$work"; }
+trap clean EXIT
+fails() { local want=$1; shift; if "$@" > "$work/out" 2>&1; then echo "Should have failed: $want"; exit 1; fi; grep -q "$want" "$work/out" || { echo "Wrong failure, wanted: $want"; cat "$work/out"; exit 1; }; cat "$work/out" >> "$work/all"; echo "ok  refused: ${want//\\|/ or }"; }
 id=copytest_$$
 
 "$here/copy.sh" "$work/copies" 2>&1 | tee -a "$work/all"; copy=$(ls "$work"/copies/*.copy)
