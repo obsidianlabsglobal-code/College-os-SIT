@@ -1,4 +1,4 @@
-import { kannadaLatin, kannadaScript } from "./kannada-words";
+import { kannadaLatin, kannadaScript, kannadaTurns } from "./kannada-words";
 
 // The words people use for things in College OS: English as typed in Indian colleges, short forms, and Hindi in English letters.
 // Kannada words are in kannada-words.ts. One meaning per line; "_" joins the words of a phrase. Longer phrases are read first.
@@ -43,7 +43,7 @@ const english: Record<string, string> = {
   THING: "tap taps projectors tubelight mic speaker speakers fan fans light lights tube_light bulb projector ac switch plug socket bench benches desk chair chairs table door window tap water washroom toilet wifi wi_fi internet network_connection computer pc monitor board smartboard equipment oscilloscope printer lift water_cooler",
   LOST: "left_my left_behind lost missing missing_my found_a misplaced kho_gaya gum", BELONGING: "item items things id_card idcard umbrella bag wallet bottle keys phone mobile laptop watch charger tiffin", RAGGING: "ragging ragged ragg bullying bullied", SENIORS: "seniors senior",
   INJURY: "hurt injured injury accident fire shock gas_leak hazard unsafe bleeding fell", RUDE: "rude rudely misbehaving misbehaved misbehaviour misbehave behaviour", RASH: "driving_fast driving_too_fast drives_fast rash_driving puncture tyre rash overspeeding over_speeding speeding overcrowded late_daily skipped_my_stop breakdown", PROBLEM: "problem problems issue issues",
-  BUS: "bus buses transport van pickup pick_up", STOP: "stop stops route routes", PASS: "pass", LATE: "late delay delayed", REACH: "reach arrive arrival come timing timings time times", DRIVER: "driver drivers", TRIP: "trip trips",
+  BUS: "bus buses gadi transport van pickup pick_up", STOP: "stop stops route routes", PASS: "pass", LATE: "late delay delayed", REACH: "reach arrive arrival come timing timings time times", DRIVER: "driver drivers", TRIP: "trip trips",
   ROOM: "staff_room room rooms classroom rm", HALL: "hall seminar_hall auditorium audi conference_room", FREE: "free available vacant empty",
   LIBRARY: "library_desk library lib", RENEW: "renew renewal extend", RETURN: "return returned", BORROWED: "borrowed took taken issued i_took",
   NOTICE: "notice notices notification circular circulars announcement announcements news announced college_announce", HOLIDAY: "holiday holidays vacation have_college is_there_college there_college college_open college_closed working_day", CALENDAR: "calendar academic_calendar important_dates calendar_of_events", EVENT: "convocation graduation freshers farewell event events fest programme program",
@@ -93,6 +93,13 @@ for (const word of `above over din dina bhul bhool forgot he she they them their
   serious seriously several shift short shown side simple simply single small somebody somehow someone sometimes somewhere speaking special specific spot stay staying step still stuck such sudden suddenly suppose supposed sure talking therefore though thought through throughout tired together tonight top totally towards true truly type under
   understand unless unable understood unknown updated use used useful using usual usually various via wait wants week well went whenever wherever whether whichever whose willing wish within without wonder wondering word words worry worried worth would write writing yeah yep yes yours yourself
   aur bas bahut bhaiya didi abhi aisa kaisa kuch kahi kyu kyun kyon liye wala wali wale raha rahi rahe tha thi thay gaya gayi gaye hua hui hue hoti hota milega milegi mil mila milta lag laga lagta sakta sakte sakti sakthe pata chal hum tum aap apna apni mujhko humko isme usme kaafi zyada thoda sirf wapas phir fir matlab bolo bol suno accha acha theek thik chalo baje
+  running runs run coming comes came comeback gonna gotta sending bring brings brought supposed usually hopefully somewhat whichever everytime attended counted counts count recorded shows display displayed mentioned written wrote
+  cleared collected collect standing sits sitting located situated exact exactly actual remember reminded remind told tells called names named sort type types no num website portal login system screen page tab button option menu
+  link links photo pic image copy original xerox print printout hard soft colour color black white boy girl boys girls team member members neighbour person sirr sirji mamji teacherji morningg eve noon midnight oclockk weekend
+  weekends beginning fastly jaldi tabhi kabhi hamesha roz agar lekin magar ye yeh wo woh vo uska uski iska iski inka unka jaana jana jaye jayega jaunga jaungi lena lene dena dene deni diya diye di le lo liya liye rakha chuka hain
+  hein chalega chahta chahti bataiye bataye bataaye batado sun suniye andar bahar upar samajh tera teri tumhara hamara hamari humara humari sabse kuchh koi kisi waha wahan yaha yahan yahi wahi idhar udhar jab jo jis jiska unko
+  usko isko maine mene humne ongoing planned scheduled fixed final finalised finalized fix set sets exist exists existing visible seeing saw look looks looked wondering curious silly literally honestly btw fyi lol haha omg idk ngl
+  tbh rly rlly srsly
   asking ya aaye aaya aayi aayega aayegi aati aata bharna compulsory minimum maximum online batch attend attending attended feel haakidru hakidru haakidre hakidre haakidare hakidare idde sister sisters cousin cousins uncles showing newly slot clock oclock o gante gantege reached applied aa ah haan han na nah naa`.split(/\s+/)) if (!single.has(word)) single.set(word, "FILLER");
 
 /** A word that means something here or in everyday talk: it was typed on purpose, so no search puts another in its place. */
@@ -120,6 +127,8 @@ function meaningOf(word: string): { meaning: string; slip: boolean; far?: boolea
   const stem = /^([a-z]{4,}?)(?:s|es|ed|d|ing)$/.exec(word)?.[1], ending = stem && !realWords.has(word) ? (/([a-z])\1$/.test(stem) ? [stem] : [stem, `${stem}e`]).map(w => single.get(w)).find(m => m && m !== "FILLER") : undefined;
   if (ending) return { meaning: ending, slip: false };
   if (/\p{Script=Kannada}/u.test(word)) { const hit = script.find(([start]) => start.length >= 3 && word.startsWith(start)); return hit ? { meaning: hit[1], slip: false } : null; }
+  // Kannada in English letters puts the person, the time and "please" at the end of the verb: such a word is talk, whatever its stem is.
+  if (/^[a-z]{3,}(?:bahud[au]|beku?|beka|bekagide|t+h?ira+|t+h?a+re|t+h?ini|t+h?ide|t+h?ive|akke|okke|alikke|agalla|olla|idira+|idd?ira|idd?ini|idd?ivi|idd?are|agutt[ae]|utt?h?ade)$/.test(word)) return { meaning: "FILLER", slip: false };
   if (word.length < 4 || realWords.has(word) || !/^[a-z]+$/.test(word)) return null;
   const most = word.length >= 8 ? 2 : 1;
   const near = spellable.filter(w => w[0] === word[0] && distance(word, w, most) <= most);
@@ -129,12 +138,36 @@ function meaningOf(word: string): { meaning: string; slip: boolean; far?: boolea
 
 /** Short forms from phone typing, written out before anything is read. A form that is also a word of its own here ("hw", homework) is left alone. */
 const typed: Record<string, string> = { shud: "should", shld: "should", cud: "could", wud: "would", nxt: "next", wen: "when", whn: "when", whr: "where", wer: "where", wre: "where", wat: "what", wht: "what", wats: "what", hv: "have", hav: "have", abt: "about", bcoz: "because", bcz: "because", coz: "because", cuz: "because", dis: "this", dat: "that",
-  evry: "every", tym: "time", frm: "from", wid: "with", cls: "class", clg: "college", clge: "college", colg: "college", ppl: "people", dnt: "dont", cnt: "cant", b4: "before", r: "are", u: "you", ur: "your", yr: "year", gonna: "going to", rn: "right now", wch: "which", whch: "which", mny: "many", mch: "much", tdays: "today", yday: "yesterday", ystrdy: "yesterday", prev: "previous", asgn: "assignment", assgnmnt: "assignment", attndnc: "attendance", atndnc: "attendance", tmng: "timing" };
+  evry: "every", tym: "time", frm: "from", wid: "with", cls: "class", clg: "college", clge: "college", colg: "college", ppl: "people", dnt: "dont", cnt: "cant", b4: "before", r: "are", u: "you", ur: "your", yr: "year", gonna: "going to", rn: "right now", wch: "which", whch: "which", mny: "many", mch: "much", tdays: "today", yday: "yesterday", ystrdy: "yesterday", prev: "previous", asgn: "assignment", assgnmnt: "assignment", attndnc: "attendance", atndnc: "attendance", tmng: "timing",
+  howmany: "how many", howmuch: "how much", hows: "how is", wheres: "where is", whens: "when is", wheni: "when i", whatis: "what is", phn: "phone", fone: "phone", mob: "mobile", yest: "yesterday", ystday: "yesterday", mrng: "morning", aftn: "afternoon", evng: "evening", plis: "please", teh: "the", tht: "that", thn: "then", lst: "last", clss: "class", clas: "class", clases: "classes", rslt: "result", xam: "exam", xams: "exams", exm: "exam", exms: "exams", mrks: "marks", mrk: "mark", subj: "subject", evn: "even" };
+/** Hindi verbs and everyday turns in English letters, put into the English words that every reader here knows, so that a turn of speech is learned once
+ * and not in every rule. Needs a Hindi reader. The Kannada ones are in ./kannada-words.ts. */
+const hindiTurns: [string, string][] = [
+  ["teaches", "padh?a+t(?:a|e|i)|padha+(?:yenge|enge)"], ["taught", "padh?a+ya"], ["fever", "bu(?:k|kh)a+r"], ["sick", "bima+r|tabiya?t (?:kharab|theek nahi)"],
+  ["cannot come", "nahi+n? aa? ?(?:sakta|sakti|paunga|paungi|raha|rahi)|(?:aa|aane) nahi+ (?:sakta|sakti|paunga|paungi)"], ["what to do", "kya kar(?:u|un|oon|oo|e|en|na|ein)?"], ["what happened", "kya (?:kya )?hua|kya ho gaya"],
+  ["lost", "kho ?(?:gaya|gayi|gya|gyi|diya)|gum (?:gaya|gayi|ho gaya|ho gayi)"], ["over", "khat(?:a)?m ho (?:gaya|gayi|gaye|chuk[aei])|ho ?chuk[aei]"], ["left", "bac(?:h|hh)[aei] (?:hai|hain|h|he)"],
+  ["change", "badal(?:na|wana|vana|ne|o|u|un|oon)|badl(?:na|wana|vana|i)"], ["changed", "badal ?(?:gaya|gayi|gaye|di|diya)"], ["late", "der (?:se|hai|ho)"], ["come", "aa?ye? (?:hain?|the|kya)|a+ (?:rahe|raha|rahi) hai+n?"], ["not come", "nahi+n? a+y(?:a|e|i)"],
+  ["checked", "check (?:kiya|kiye|ho ?gaya|ho ?gayi|kar ?(?:diya|liya))|ja+n?ch(?:a|i|e)? (?:kiya|liya)"], ["friend", "dost|yaar ka|yaar ki"], ["who", "kisne|kisko"], ["which", "konsa|konsi|kaun ?s(?:a|i|e)"], ["how to", "kaise kar(?:e|u|na|te|en|oon)?"], ["until", "tak(?= |$)"], ["reached", "pahu?nch(?:a|i|e|ega|egi)"],
+];
+const turns: [RegExp, string][] = [...hindiTurns, ...kannadaTurns].map(([english, said]) => [new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${said})(?![\p{L}\p{N}])`, "gu"), english]);
 /** "Miss kiya", "bunk madide": the verb beside the English word puts it in the past. */
 const done = /\b(miss|bunk|skip) (?:kiya|kiye|kar diya|kardiya|ki|ho gaya|hogaya|ho gayi|hua|aytu|aaytu|madide|madidde|madidini|aagide|agide)\b/g;
 /** "My last mark" is a score; "mark attendance" is something to do. */
 const oneMark = /\b(my|highest|lowest|best|worst|latest|last|total|ia|cie|internal) mark\b/g;
-export const spelledOut = (text: string) => text.replace(/[a-z0-9]+/g, word => typed[word] ?? word).replace(done, "missed").replace(oneMark, "$1 marks");
+export const spelledOut = (text: string) => turns.reduce((said, [from, to]) => said.replace(from, to), text.replace(/[a-z0-9]+/g, word => typed[word] ?? apart(word)).replace(done, "missed")).replace(oneMark, "$1 marks");
+/** "nextexamwhen": words typed without spaces, cut only where every piece is a word of this list and two of them say something. A name, a subject or a
+ * near miss of one word is never cut. */
+const pieces = new Set("is my to do in me am ia on at of hw cl the for and how are any was did has ka ki ke se hai nale".split(" "));
+function apart(word: string): string {
+  if (word.length < 6 || word.length > 40 || !/^[a-z]+$/.test(word) || single.has(word) || realWords.has(word) || phraseWord(word)) return word;
+  const best: (string[] | null)[] = [[]];
+  for (let end = 1; end <= word.length; end++) { best[end] = null;
+    for (let from = Math.max(0, end - 14); from < end; from++) { const piece = word.slice(from, end), before = best[from];
+      if (before && (piece.length >= 4 || pieces.has(piece) || piece.length === 3 && single.has(piece) && single.get(piece) !== "FILLER") && (single.has(piece) || pieces.has(piece)) && (!best[end] || before.length + 1 < best[end]!.length)) best[end] = [...before, piece]; } }
+  const cut = best[word.length], says = cut?.filter(p => single.has(p) && single.get(p) !== "FILLER") ?? [];
+  return cut && says.length >= 2 && says.some(p => p.length >= 4) ? cut.join(" ") : word;
+}
+const phraseWord = (word: string) => [...phrases].some(([first, list]) => first === word || list.some(e => e.words.includes(word)));
 
 export type Read = { word: string; meaning: string | null; slip?: boolean; /** Two letters away: only ever a suggestion ("convocation" is not "condonation"). */ far?: boolean };
 export const normal = (text: string) => spelledOut(text.normalize("NFKC").toLowerCase()).replace(/[’`]/g, "'").replace(/\b(ia|cie)(\d)\b/g, "$1 $2").replace(/\bma'am\b/g, "maam").replace(/n't\b/g, "nt").replace(/'(s|re|m|ll|ve|d)\b/g, " ")
