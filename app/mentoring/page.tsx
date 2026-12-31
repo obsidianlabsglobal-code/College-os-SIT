@@ -74,7 +74,8 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
       {options.pairs.length ? <ul className="items">{options.pairs.map(p => <li key={p.id}>{p.student} · mentored by {p.mentor}</li>)}</ul> : <p className="empty-state">No mentors assigned yet.</p>}
     </section>}
     {current.role !== "admin" && (pairs.length ? pairs.map((pair, n) => <section key={pair.id} className="panel stack" aria-label={current.role === "faculty" ? pair.student : "Your mentor"}>
-      <h2>{current.role === "faculty" ? pair.student : `Mentor: ${pair.mentor}`}</h2>
+      <div className="row spread"><h2>{current.role === "faculty" ? pair.student : `Mentor: ${pair.mentor}`}</h2>
+        <Link className="table-action" href={`/mentoring/record/${current.role === "faculty" ? pair.student_id : "me"}?${query}`}>{current.role === "faculty" ? "Open the record" : "Open my record"}</Link></div>
       <p className="meta">Since {when.format(pair.started_at)}</p>
       {current.role === "faculty" && <EvidenceCard name={pair.student} {...evidence(pair.student_id)} />}
       {pair.records.length ? <ul className="items">{pair.records.map(record => <li key={record.id}>

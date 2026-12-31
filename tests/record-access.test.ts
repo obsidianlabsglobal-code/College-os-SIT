@@ -156,7 +156,7 @@ test("opening far more people's records than usual tells the office once a day, 
 
 test("every page and download that opens one person's private record writes the line", () => {
   // The readers of such a record. One of them in a page or a route without recordOpened beside it is a record opened without a trace.
-  const readers = /\b(studentRecord|proctorRecords?|entryProof|caseEvidenceFile|printableCertificate|feeRecords|attendanceExceptions|scholarshipApplications|cases|guardianProgress|guardianAttendance)\(/;
+  const readers = /\b(studentRecord|proctorRecords?|entryProof|caseEvidenceFile|printableCertificate|feeRecords|attendanceExceptions|scholarshipApplications|cases|guardianProgress|guardianAttendance|studentRecordPage)\(/;
   const without: Record<string, string> = {
     "app/profile/page.tsx": "a student's own record",
     "app/leadership/boards.tsx": "counts what is waiting, shows nobody",

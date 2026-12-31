@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionForm } from "../forms";
 import { degreeRecordAction } from "../actions/degree-records";
 import { workspaceQuery, type Scope } from "../../lib/scope";
@@ -116,7 +117,7 @@ export async function DegreeRecords({ current, group }: { current: Scope; group:
         <div className="table-scroll" role="region" aria-label="Students" tabIndex={0}><table>
           <thead><tr><th scope="col">Student</th><th scope="col">Class</th>{group === "activity" ? <><th scope="col">Points approved</th><th scope="col">Target</th></>
             : <><th scope="col">Internships</th><th scope="col">Projects</th></>}<th scope="col">Waiting</th></tr></thead>
-          <tbody>{overview.map(s => <tr key={s.student}><th scope="row">{s.name}</th><td>{s.section ?? "—"}</td>
+          <tbody>{overview.map(s => <tr key={s.student}><th scope="row">{current.role === "hod" || current.role === "principal" ? <Link className="table-action" href={`/mentoring/record/${s.student}?${query}`}>{s.name}</Link> : s.name}</th><td>{s.section ?? "—"}</td>
             {group === "activity" ? <><td>{s.awarded}</td><td>{s.target}</td></> : <><td>{s.internships}</td><td>{s.projects}</td></>}<td>{s.waiting}</td></tr>)}</tbody>
         </table></div>
       </> : <p className="empty-state">No students yet in the classes you teach or look after.</p>}

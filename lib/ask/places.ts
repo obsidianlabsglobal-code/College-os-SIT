@@ -29,6 +29,7 @@ export const pages: Place[] = [
   { key: "page:/attendance-exceptions", path: "/attendance-exceptions", label: "Attendance exceptions", hint: "Absences the department has excused", roles: ["student", "hod"], when: ["EXCEPTION ATTENDANCE?", "MEDICAL CERTIFICATE ATTENDANCE?"] },
   { key: "page:/questions", path: "/questions", label: "Question bank", hint: "Questions saved for tests", roles: ["faculty"], when: ["QUESTION BANK", "QUESTION"] },
   { key: "page:/mentoring", path: "/mentoring", label: "Mentoring", hint: "Mentors, mentees and their notes", roles: ["student", "faculty", "admin"], when: ["MENTOR MY? WHO? STUDENT?"] },
+  { key: "page:/mentoring/record", path: "/mentoring/record", label: "Student record", hint: "One page for one student, ready to print", roles: ["student", "faculty", "hod", "principal"], when: [] },
   { key: "page:/learning", path: "/learning", label: "My learning", hint: "Goals, notes and study plan", roles: ["student"], when: ["LEARNING MY?", "REVISION"] },
   { key: "page:/groups", path: "/groups", label: "Study groups", hint: "Study with classmates", roles: ["student"], when: ["GROUP JOIN? MY?"] },
   { key: "page:/catalog", path: "/catalog", label: "Course catalog", hint: "All courses in the college", roles: college, free: true, when: ["SYLLABUS COURSE?", "COURSE ALL"] },

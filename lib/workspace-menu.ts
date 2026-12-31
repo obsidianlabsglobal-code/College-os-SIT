@@ -80,6 +80,7 @@ const more = {
   "/attendance-exceptions": { label: "Attendance exceptions", icon: "clock", hint: "Absences excused for a reason" },
   "/timetable/grid": { label: "Weekly timetable", icon: "calendar", hint: "Each class's week on one page" },
   "/mentoring/diary": { label: "Proctor records", icon: "mentor", hint: "Meetings between mentors and their students" },
+  "/mentoring/record": { label: "Student record", icon: "scroll", hint: "One page for one student, ready to print" },
   "/mentoring/ptm": { label: "Parent and teacher meetings", icon: "people", hint: "Meeting dates, places and what was agreed" },
   "/cases/anti-ragging": { label: "Anti-ragging", icon: "shield", hint: "Report ragging, and what was done" },
   "/approvals/delegated": { label: "Decisions passed on", icon: "usercheck", hint: "Approvals handed to someone else, and name corrections" },
@@ -105,7 +106,7 @@ type Menu = { dock: PagePath[]; groups: [name: string, pages: PagePath[]][] };
 export const menus: Record<Role, Menu> = {
   student: { dock: ["/", "/timetable", "/materials", "/notices"], groups: [
     ["Classes and work", ["/assignments", "/exams", "/calendar", "/learning", "/groups", "/aura", "/catalog"]],
-    ["Attendance and marks", ["/academics", "/marks", "/results", "/history", "/activity-points", "/internships", "/certificates", "/outcomes"]],
+    ["Attendance and marks", ["/academics", "/mentoring/record", "/marks", "/results", "/history", "/activity-points", "/internships", "/certificates", "/outcomes"]],
     ["Bus, fees and library", ["/transport", "/facilities", "/fees", "/finance", "/scholarships"]],
     ["Clubs, sports and jobs", ["/clubverse", "/sports", "/opportunities", "/careers", "/volunteering"]],
     ["Ask for help", ["/requests", "/cases", "/cases/anti-ragging", "/mentoring", "/support", "/letters", "/aura/agents"]],
@@ -113,14 +114,14 @@ export const menus: Record<Role, Menu> = {
   ] },
   faculty: { dock: ["/", "/timetable", "/notices", "/marks"], groups: [
     ["Teaching", ["/grading", "/materials", "/exams", "/questions", "/calendar", "/catalog", "/outcomes"]],
-    ["Your students", ["/approvals/students", "/mentoring", "/activity-points", "/internships", "/eligibility", "/guardians"]],
+    ["Your students", ["/approvals/students", "/mentoring", "/mentoring/record", "/activity-points", "/internships", "/eligibility", "/guardians"]],
     ["Your work and leave", ["/work", "/leave", "/meetings", "/cases", "/letters", "/procurement", "/improvement"]],
     ["Research and growth", ["/growth", "/publications", "/partnerships", "/aura", "/aura/agents"]],
     ["Campus", ["/transport", "/facilities", "/clubverse", "/sports", "/volunteering"]],
     ["Settings and help", ["/overview", "/notifications", "/search", "/support", "/policies", "/settings", "/help"]],
   ] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], groups: [
-    ["People", ["/work", "/leave", "/meetings", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
+    ["People", ["/work", "/leave", "/meetings", "/mentoring/record", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
     ["Classes and teaching", ["/subjects", "/admin/semester", "/timetable/grid", "/materials", "/catalog", "/outcomes", "/growth"]],
     ["Attendance and marks", ["/marks", "/eligibility", "/attendance-exceptions", "/exams", "/activity-points", "/internships"]],
     ["Requests and buying", ["/cases", "/cases/anti-ragging", "/department/dependencies", "/procurement", "/budgets", "/letters"]],
@@ -137,7 +138,7 @@ export const menus: Record<Role, Menu> = {
       "/notifications", "/search", "/settings", "/help"]],
   ] },
   principal: { dock: ["/", "/notices", "/work"], groups: [
-    ["People and requests", ["/leave", "/meetings", "/cases", "/cases/anti-ragging", "/approvals/delegated", "/letters"]],
+    ["People and requests", ["/mentoring/record", "/leave", "/meetings", "/cases", "/cases/anti-ragging", "/approvals/delegated", "/letters"]],
     ["Classes and results", ["/timetable", "/exams", "/eligibility", "/materials", "/catalog", "/outcomes", "/activity-points", "/internships"]],
     ["Reports", ["/overview", "/indicators", "/accreditation", "/improvement", "/sustainability", "/automation", "/aura/agents"]],
     ["Money", ["/finance", "/budgets", "/procurement", "/scholarships"]],

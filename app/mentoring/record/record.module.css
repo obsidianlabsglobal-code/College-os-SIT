@@ -1,0 +1,25 @@
+/* One student on one page (app/mentoring/record). On paper: black on white, A4, the table instead of the cards, nothing of the menu. */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; align-items: start; }
+.wrap { overflow-wrap: anywhere; }
+.paper { display: none; }
+
+@page record { size: A4; margin: 12mm; }
+@media print {
+  :global(body):has(.sheet) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.nx-hero-actions)) { display: none !important; }
+  :global(body):has(.sheet) :global(.app-shell) { display: block; }
+  :global(body):has(.sheet) { background: #fff !important; }
+  .sheet { page: record; gap: 3mm !important; }
+  .sheet, .sheet * { color: #000 !important; background: #fff !important; box-shadow: none !important; }
+  .sheet :global(.hero) { padding: 0; border: 0; min-height: 0; }
+  .sheet :global(.hero h1) { font-size: var(--text-xl); }
+  .sheet :global(.panel) { padding: 2mm 3mm; border: 1px solid #999; border-radius: 0; gap: 1mm; }
+  .sheet :is(h2, p, ul) { margin: 0; }
+  .sheet h2 { font-size: var(--text-md); break-after: avoid; }
+  .sheet :is(p, li, td, th) { font-size: var(--text-xs); padding-block: .5mm; min-height: 0; }
+  .sheet :is(th, td) { border: 1px solid #999; padding: 1mm 2mm; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .block, .sheet :is(tr, li) { break-inside: avoid; }
+  .screen, .sheet :global(.only-phone) { display: none !important; }
+  .sheet :global(.only-laptop) { display: block !important; overflow: visible !important; }
+  .paper { display: block; }
+}

@@ -50,6 +50,8 @@ export default async function ParentTeacherMeetings({ searchParams }: { searchPa
   const when = localeDateFormat({ weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   const student = current.role === "student";
+  // The class mentor has the one-page record at hand while the parent sits there.
+  const record = (s: MeetingStudent) => current.role === "faculty" && <Link className="table-action" href={`/mentoring/record/${s.id}?${query}`} aria-label={`Open the record of ${s.name}`}>Open the record</Link>;
   return <Chrome user={user} current={current} section="/mentoring">
     <PageHeader title="Parent–teacher meetings" parent={current.role === "hod" ? { href: `/?${query}`, label: "Today" } : { href: `/mentoring?${query}`, label: "Mentoring" }}
       context={student ? "Meetings your department has arranged with parents for your section. Please let your parents know the date, time and place."
@@ -82,13 +84,13 @@ export default async function ParentTeacherMeetings({ searchParams }: { searchPa
           {m.upcoming && <p className="meta">Attended and did not attend can be recorded once the meeting has started.</p>}
           {m.students.length ? <>
             <ul className="items only-phone">{m.students.map(s => <li key={s.id} className="stack">
-              <div className="row spread"><strong>{s.name}</strong><span className="tag">{s.status ? outcomeLabels[s.status] : "Not recorded"}</span></div>
+              <div className="row spread"><strong>{s.name}</strong>{record(s)}<span className="tag">{s.status ? outcomeLabels[s.status] : "Not recorded"}</span></div>
               <OutcomeForm current={current} meeting={m} student={s} />
             </li>)}</ul>
             <div className="table-scroll only-laptop"><table>
               <thead><tr><th scope="col">Student</th><th scope="col">Outcome</th><th scope="col">Note</th><th scope="col">Record</th></tr></thead>
               <tbody>{m.students.map(s => <tr key={s.id}>
-                <th scope="row">{s.name}</th><td>{s.status ? outcomeLabels[s.status] : "Not recorded"}</td><td className={styles.wrap}>{s.note ?? ""}</td>
+                <th scope="row">{s.name} {record(s)}</th><td>{s.status ? outcomeLabels[s.status] : "Not recorded"}</td><td className={styles.wrap}>{s.note ?? ""}</td>
                 <td><OutcomeForm current={current} meeting={m} student={s} /></td>
               </tr>)}</tbody>
             </table></div>
