@@ -58,7 +58,7 @@ function Result({ result, current, day }: { result: CourseResult; current: Scope
     <section className="panel stack" aria-labelledby="said-title">
       <h2 id="said-title">What students said</h2>
       <p className="meta">{result.before ? `Beside it, the round that closed ${day(result.before.closes)} (${result.before.section}, ${result.before.answers} answers).` : "This is the first round of this course, so there is nothing to compare with yet."}</p>
-      {result.questions.map(q => <section key={q.key} className="stack" aria-labelledby={`q-${q.key}`}>
+      {result.questions.map(q => <section key={q.key} className={`stack ${styles.asked}`} aria-labelledby={`q-${q.key}`}>
         <h3 id={`q-${q.key}`}>{q.ask}</h3>
         <p><strong>{q.good}%</strong> said {q.choices.filter(c => c.good).map(c => c.label.toLowerCase()).join(" or ")}{q.before !== null && <span className="meta"> · {q.before}% last time</span>}</p>
         <ul className={styles.shares}>{q.choices.map(c => <li key={c.label}><span>{c.label}</span><Meter value={c.percent} max={100} label={`${c.label}: ${c.percent}%`} hue={hue} /><b>{c.percent}%</b></li>)}</ul>

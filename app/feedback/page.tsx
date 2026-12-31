@@ -47,9 +47,9 @@ async function Student({ current }: { current: Scope }) {
   return <>
     <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">{waiting.length ? `${waiting.length} ${waiting.length === 1 ? "course waits" : "courses wait"} for your answer` : "Your courses"}</h2>
-      {waiting.length > 0 && <ul className="items">{waiting.map(c => <li key={c.id} id={anchor(c)} className="row spread" data-hue={subjectHue(c.course)}>
+      {waiting.length > 0 && <ul className="items">{waiting.map(c => <li key={c.id} id={anchor(c)} className={`row spread ${styles.line}`} data-hue={subjectHue(c.course)}>
         <span><strong>{c.course}</strong><br /><span className="meta">{c.teachers} · {until(c)}</span></span><Link className="button" href={`/feedback/${c.id}?${query}`} aria-label={`Answer about ${c.course}`}>Answer</Link></li>)}</ul>}
-      {answered.length > 0 && <ul className="items">{answered.map(c => <li key={c.id} id={anchor(c)} className="row spread" data-hue={subjectHue(c.course)}>
+      {answered.length > 0 && <ul className="items">{answered.map(c => <li key={c.id} id={anchor(c)} className={`row spread ${styles.line}`} data-hue={subjectHue(c.course)}>
         <span><strong>{c.course}</strong> <span className="tag" data-tone="success">Answered</span><br /><span className="meta">{c.teachers} · {until(c)}</span></span><Link className="button secondary" href={`/feedback/${c.id}?${query}`} aria-label={`Change your answer about ${c.course}`}>Change</Link></li>)}</ul>}
       {!courses.length && <p className="empty-state">Nothing to answer now. When your head of department asks how your courses are going, they show here and you get an alert.</p>}
     </section>
@@ -65,8 +65,8 @@ async function Staff({ current }: { current: Scope }) {
   const head = current.role === "hod";
   const [{ open, closed }, round] = await Promise.all([feedbackOverview(current), head ? roundChoices(current) : null]);
   const query = workspaceQuery(current), day = shortDay(), rounds = [...new Set(open.map(o => o.round))].map(id => open.filter(o => o.round === id));
-  const line = (c: ClosedCourse) => <li key={c.id} className="row spread" data-hue={subjectHue(c.course)}>
-    <span><strong>{c.course}</strong>, {c.section}<br /><span className="meta">{current.role === "faculty" ? "" : `${c.teachers} · `}closed {day(c.closes)} · {c.answers} of {c.asked} answered</span></span>
+  const line = (c: ClosedCourse) => <li key={c.id} className={`row spread ${styles.line}`} data-hue={subjectHue(c.course)}>
+    <span><strong>{c.course}</strong>, <span className={styles.whole}>{c.section}</span><br /><span className="meta">{current.role === "faculty" ? "" : `${c.teachers} · `}closed {day(c.closes)} · {c.answers} of {c.asked} answered</span></span>
     {c.shown ? <Link className="button secondary" href={`/feedback/${c.id}?${query}`} aria-label={`See the answers about ${c.course}, ${c.section}`}>See answers</Link> : <span className="tag">Too few answers to show</span>}
   </li>;
   return <>
@@ -88,7 +88,7 @@ function Round({ list, current, day }: { list: OpenCourse[]; current: Scope; day
   return <section className="panel stack" aria-labelledby={id}>
     <h2 id={id}>{first.started ? `Students are answering until ${day(first.closes)}` : `Opens on ${day(first.opens)}, until ${day(first.closes)}`}</h2>
     <p className="meta">Nobody sees an answer before the round closes.</p>
-    <ul className="items">{list.map(c => <li key={c.id} className="row spread" data-hue={subjectHue(c.course)}><span><strong>{c.course}</strong>, {c.section}{current.role !== "faculty" && <><br /><span className="meta">{c.teachers}</span></>}</span>
+    <ul className="items">{list.map(c => <li key={c.id} className={`row spread ${styles.line}`} data-hue={subjectHue(c.course)}><span><strong>{c.course}</strong>, <span className={styles.whole}>{c.section}</span>{current.role !== "faculty" && <><br /><span className="meta">{c.teachers}</span></>}</span>
       {c.answered !== null && first.started && <span className="tag">{c.answered} of {c.asked} answered</span>}</li>)}</ul>
     {current.role === "hod" && <ActionForm action={feedbackAction} context={current} operation="stop" label="Stop this round" secondary confirmationTitle="Stop this round?" confirmationLabel="Stop and delete"
       confirmation="The answers so far are deleted and nobody sees them. This cannot be undone."><input type="hidden" name="round" value={first.round} /></ActionForm>}

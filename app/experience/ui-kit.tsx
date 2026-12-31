@@ -232,7 +232,7 @@ export function useChoiceChips(form: RefObject<HTMLFormElement | null>, ready: b
       if (fieldset === element.querySelector(".form-fields") || fieldset.closest("dialog")) continue;
       const boxes = Array.from(fieldset.querySelectorAll<HTMLInputElement>("input[type=checkbox][name]"));
       const names = new Set(boxes.map(box => box.name));
-      if (boxes.length < 2 || names.size !== 1) continue;
+      if (boxes.length < 2 || names.size !== 1 || boxes.every(box => box.disabled)) continue;
       groups.push({ group: fieldset, choices: () => Array.from(fieldset.querySelectorAll<HTMLInputElement>("input[type=checkbox][name]"))
         .map(box => ({ text: labelText(box), chosen: box.checked })),
         anchor: strip => { const legend = fieldset.querySelector(":scope > legend"); if (legend) legend.after(strip); else fieldset.prepend(strip); } });

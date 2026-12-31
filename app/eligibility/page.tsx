@@ -149,7 +149,7 @@ function NeedsList({ list }: { list: ReturnType<typeof needsList> }) {
     {list.unset > 0 && <p className="meta">{list.unset} {list.unset === 1 ? "subject has" : "subjects have"} no eligibility values yet and cannot be checked.</p>}
     {list.courses.map(c => <div key={c.offering_id} className="stack">
       <h3>{c.course} · {c.section} <span className="meta">{c.rows.filter(r => r.internal).length} short of internal marks, {c.rows.filter(r => r.attendance).length} short of attendance{c.frozen ? ", list frozen" : ""}</span></h3>
-      <table className={styles.sheet} aria-label={`Students who are short in ${c.course}, ${c.section}`}>
+      <table className={`${styles.sheet} ${styles.short}`} aria-label={`Students who are short in ${c.course}, ${c.section}`}>
         <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Short of</th><th scope="col">Internal marks</th><th scope="col">Attendance</th></tr></thead>
         <tbody>{c.rows.map(r => <tr key={r.student_id}><th scope="row">{r.name}</th><td data-label="USN" className={styles.num}>{r.usn ?? "—"}</td>
           <td data-label="Short of">{[r.internal && "Internal marks", r.attendance && `Attendance${r.condonable ? " (can be condoned)" : ""}`].filter(Boolean).join(" and ") || r.reason}</td>
