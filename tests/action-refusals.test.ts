@@ -190,6 +190,7 @@ const routes: Route[] = [
   { file: "settings/data/copy", method: "GET", as: "student", open: true },
   { file: "api/transport/timeline", method: "GET", as: "student", open: true }, { file: "api/transport/office-alerts", method: "POST", as: "transport" },
   { file: "api/transport/backup", method: "POST", as: "student", json: { trip: f.offering } }, { file: "api/transport/driver/photo", method: "GET", as: "transport", query: () => ({ report: f.offering }) },
+  { file: "api/cron/alerts", method: "GET" },
   ...(["GET", "POST"] as const).flatMap(method => ["api/transport/driver", "api/transport/boarding", "api/transport/osmand", "api/cron/worker"].map(file => ({ file, method, ...(method === "POST" ? { json: { operation: "start" } } : {}) }))),
 ];
 /** Addresses anyone may open, each with its reason. */

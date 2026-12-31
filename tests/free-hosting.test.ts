@@ -326,3 +326,21 @@ test("the storage budget warns at 80% and lists the biggest tables without readi
   });
   assert.equal(strict, 2, "--strict fails a scheduled check at the warning level or above");
 });
+
+test("the host's file asks for nothing the free plan does not give: one night run, and a short look every hour of the day", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const file = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[]; schedules: Record<string, Record<string, string | number>> };
+  assert.deepEqual(file.crons, [{ path: "/api/cron/worker", schedule: "30 21 * * *" }], "the night run is as it was; the free plan runs a cron job once a day");
+  assert.deepEqual(Object.keys(file.schedules), ["day-alerts"], "its name is its identity at the host: renaming it makes a new one");
+  for (const { path, schedule, requestMethod, ...rest } of Object.values(file.schedules)) {
+    assert.ok(existsSync(`app${path}/route.ts`) && !file.crons.some(c => c.path === path), "a page of its own, or it would run twice");
+    assert.equal(requestMethod, "GET");
+    assert.equal("jitter" in rest, false, "the free plan has its own fixed start window");
+    const [minute, hours, ...days] = String(schedule).split(" ");
+    assert.match(minute, /^\d{1,2}$/, "at most once an hour: every run wakes the free database for five minutes");
+    const [, from, to] = /^(\d+)-(\d+)$/.exec(hours)!.map(Number);
+    assert.ok(from >= 7 && to <= 20 && rest.timezone === "Asia/Kolkata", "never in the hours when phones are quiet");
+    assert.deepEqual(days, ["*", "*", "*"]);
+    assert.ok((to - from + 1) * 31 <= 5000, "within the runs a month the free plan has");
+  }
+});

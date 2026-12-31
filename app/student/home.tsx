@@ -147,7 +147,7 @@ export async function StudentHome({current, timezone, all}:{current:Scope;timezo
         {/* The region keeps the name it has always had for its assignments; people see "What needs you". */}
         <span id="next-coursework" className="sr-only">{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : overdue ? "Deadline passed" : "Assignments"}</span>
         {lead ? <>
-          <NeedsYou items={needs.shown} fmt={fmt} lead={leadWork && <Unfold summary="Assignment details">
+          <NeedsYou items={needs.shown} fmt={fmt} courses={plans.map(p=>p.course)} lead={leadWork && <Unfold summary="Assignment details">
             {/* Bible row 293: unfold in place for the full due or return time and the section. */}
             <UnfoldFacts rows={[
               leadWork.result_published_at ? { label: "Returned", value: <time dateTime={leadWork.result_published_at.toISOString()}>{fmt.dateTime(leadWork.result_published_at)}</time> }

@@ -16,7 +16,7 @@ type Action = (prior: object, form: FormData) => Promise<unknown>;
 async function send(action: Action, who: Person, role: string, fields: Fields) {
   signInAs(who);
   const answer = await routed(() => action({}, formOf({ institution: i, role, ...fields }))) as Answer;
-  assert.equal(answer.error, undefined, answer.error);
+  assert.equal(answer.error, undefined);
   return answer;
 }
 const asOffice = async (fields: Fields) => send((await trips()).transportAction, office, "transport", fields);
@@ -24,7 +24,7 @@ type Pin = Parameters<Awaited<ReturnType<typeof lists>>["stopPinAction"]>[2];
 async function pin(input: Pin) {
   signInAs(office);
   const answer = await routed(async () => (await lists()).stopPinAction(i, "transport", input));
-  assert.equal(answer.error, undefined, answer.error);
+  assert.equal(answer.error, undefined);
 }
 type Row = [rider: string, stop: string, time: string];
 async function sheet(rows: Row[]) {
