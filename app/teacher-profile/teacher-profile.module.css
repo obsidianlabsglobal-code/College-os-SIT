@@ -8,8 +8,13 @@
 .facts h3 { margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
 .facts strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
 .facts p { margin: 0; }
+/* What is behind a number, and the way to it, on one line until it is opened. */
+.more { display: flex; flex-wrap: wrap; align-items: start; gap: 0 1.25rem; }
+.more > details[open] { flex-basis: 100%; }
 .facts a, .open { display: inline-flex; align-items: center; min-height: 44px; }
 .list td { vertical-align: middle; }
+.list td::first-letter { text-transform: uppercase; }
+.post { display: block; font-weight: 400; }
 /* Two answers beside each other on a laptop, so no box is a metre wide. */
 .two { display: grid; gap: 1rem; min-width: 0; }
 @media (min-width: 55rem) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .two > .wide { grid-column: 1 / -1; } }

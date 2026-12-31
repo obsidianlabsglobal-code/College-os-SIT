@@ -66,7 +66,7 @@ function Details({ person, current }: { person: TeacherProfile; current: Scope }
     <h2 id="details-title">{person.mine ? person.name : "Details"}</h2>
     <dl className={styles.details}>{rows.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {missing.length > 0 && <p className={`meta ${styles.noPrint}`}>{person.mine ? "Still to add: " : "Not filled in by the teacher: "}{missing.join(", ").toLowerCase().replace("orcid id", "ORCID iD")}.</p>}
-    {person.mine && <details key={d.revision} className={styles.noPrint} open={d.revision === 0}><summary>{d.revision ? "Change your details" : "Add your details"}</summary>
+    {person.mine && <details key={d.revision} className={`${styles.noPrint} folds`} open={d.revision === 0}><summary>{d.revision ? "Change your details" : "Add your details"}</summary>
       <ActionForm action={teacherProfileAction} context={current} operation="details" label="Save details">
         <input type="hidden" name="seen" value={d.revision} />
         <div className={styles.two}>
@@ -90,12 +90,12 @@ async function Year({ current, teacher, year }: { current: Scope; teacher: strin
   return <>
     {known.length > 0 && <ul className={styles.facts}>{known.map(f => <li key={f.key}>
       <h3>{f.label}</h3><strong>{f.value}</strong><p className="meta">{f.basis}</p>
-      {f.items.length > 0 && <><details className={styles.noPrint}><summary>{f.items.length === 1 ? "Show what it is" : `Show all ${f.items.length}`}</summary>
-        <ul className="items">{f.items.map((item, n) => <li key={n}>{item.title}{item.detail && <span className="meta"> {item.detail}</span>}</li>)}</ul></details>
-        <p className={styles.printOnly}>{f.items.map(item => item.detail ? `${item.title} (${item.detail})` : item.title).join("; ")}</p></>}
-      {f.href && <p className={styles.noPrint}><Link href={f.href}>Open the records<span className="sr-only">: {f.label}</span></Link></p>}
+      <div className={`${styles.noPrint} ${styles.more}`}>{f.items.length > 0 && <details><summary>{f.items.length === 1 ? "Show what it is" : `Show all ${f.items.length}`}</summary>
+        <ul className="items">{f.items.map((item, n) => <li key={n}>{item.title}{item.detail && <span className="meta"> {item.detail}</span>}</li>)}</ul></details>}
+        {f.href && <Link href={f.href}>Open the records<span className="sr-only">: {f.label}</span></Link>}</div>
+      {f.items.length > 0 && <p className={styles.printOnly}>{f.items.map(item => item.detail ? `${item.title} (${item.detail})` : item.title).join("; ")}</p>}
     </li>)}</ul>}
-    {empty.length > 0 && <details className={styles.noPrint} open={!known.length}><summary>{known.length ? `Nothing recorded for ${empty.length} more` : "Nothing is recorded for this year yet"}</summary>
+    {empty.length > 0 && <details className={`${styles.noPrint} folds`} open={!known.length}><summary>{known.length ? `Nothing recorded for ${empty.length} more` : "Nothing is recorded for this year yet"}</summary>
       <ul className="items">{empty.map(f => <li key={f.key}><strong>{f.label}</strong><p className="meta">{f.basis}{f.href && <> <Link href={f.href}>Open<span className="sr-only"> the records: {f.label}</span></Link></>}</p></li>)}</ul></details>}
   </>;
 }
@@ -128,7 +128,7 @@ function Work({ person, current, query, open, adding }: { person: TeacherProfile
         confirmation="It is deleted from your profile. You can add it again."><input type="hidden" name="item" value={chosen.id} /><input type="hidden" name="seen" value={chosen.revision} /></ActionForm>
       <p><Link href={`/teacher-profile?${query}#work`}>Close without a change</Link></p>
     </div>}
-    {person.mine && !chosen && <details key={person.work.length} className={styles.noPrint} open={adding || !groups.length}><summary>Add to your list</summary>
+    {person.mine && !chosen && <details key={person.work.length} className={`${styles.noPrint} folds`} open={adding || !groups.length}><summary>Add to your list</summary>
       <ActionForm action={teacherProfileAction} context={current} operation="add" label="Add to my profile" once><WorkFields today={person.today} /></ActionForm></details>}
     {groups.map(([kind, items]) => <div key={kind} className="stack"><h3>{workKinds[kind]} <span className="meta">{items.length}</span></h3>
       <ul className="items">{items.map(item => <li key={item.id}>
@@ -158,7 +158,7 @@ async function Teachers({ current, query, department }: { current: Scope; query:
       <ul className="items only-phone">{teachers.map(t => <li key={t.teacher}><Link className={styles.open} href={open(t.teacher)}>{t.name}</Link>
         <p className="meta">{[t.designation, ...t.departments].filter(Boolean).join(", ") || "No department yet"}</p><p className="meta">Filled in: {filled(t).toLowerCase().replace("orcid id", "ORCID iD")}. Papers and other work: {entries(t.items).toLowerCase()}.</p></li>)}</ul>
       <div className="table-scroll only-laptop"><table className={styles.list}><thead><tr><th scope="col">Teacher</th><th scope="col">Department</th><th scope="col">Filled in</th><th scope="col">Papers and other work</th></tr></thead>
-        <tbody>{teachers.map(t => <tr key={t.teacher}><th scope="row"><Link className={styles.open} href={open(t.teacher)}>{t.name}</Link>{t.designation && <span className="meta"> {t.designation}</span>}</th>
+        <tbody>{teachers.map(t => <tr key={t.teacher}><th scope="row"><Link className={styles.open} href={open(t.teacher)}>{t.name}</Link>{t.designation && <span className={`meta ${styles.post}`}>{t.designation}</span>}</th>
           <td>{t.departments.join(", ") || "None yet"}</td><td>{filled(t)}</td><td>{entries(t.items)}</td></tr>)}</tbody></table></div>
     </section>
   </>;

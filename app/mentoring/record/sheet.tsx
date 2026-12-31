@@ -10,17 +10,17 @@ import styles from "./record.module.css";
 const attendance = (s: RecordSubject) => !s.attendance ? null : !s.attendance.recorded ? "No class recorded yet"
   : <><strong>{s.attendance.share}%</strong> <span className="meta">{s.attendance.present} of {s.attendance.recorded}, {s.attendance.college ? "minimum" : "target"} {s.attendance.target}%{s.attendance.excused ? `, ${s.attendance.excused} excused` : ""}</span>
     {s.attendance.below && <> <span className="tag tag-attention">Below</span></>}</>;
-const tests = (s: RecordSubject) => s.tests ? s.tests.length ? s.tests.map(t => `${t.name}: ${t.absent ? "absent" : t.marks === null ? "not entered" : `${t.marks} of ${t.max_marks}`}`).join(", ") : "None published yet"
+const tests = (s: RecordSubject) => s.tests ? s.tests.length ? s.tests.map((t, n) => <span key={n} className={styles.test}>{t.name}: {t.absent ? "absent" : t.marks === null ? "not entered" : `${t.marks} of ${t.max_marks}`}{n < s.tests!.length - 1 && ", "}</span>) : "None published yet"
   : s.exam?.cie != null ? `${s.exam.cie}%` : null;
 
 /** The subjects, as cards on a phone and one table on a laptop and on paper. A column nobody may read here is left out. */
 function Subjects({ record }: { record: StudentRecordPage }) {
   const rows = record.subjects!, has = { attendance: rows.some(s => s.attendance), marks: rows.some(s => tests(s) !== null), exam: rows.some(s => s.exam) };
   return <>
-    <ul className="items only-phone" aria-label="Subjects">{rows.map(s => <li key={s.id} className="stack">
-      <div className="row spread"><strong>{s.course}</strong>{s.exam && <span className="meta">Exam: {s.exam.words}</span>}</div>
-      {s.attendance && <p>{attendance(s)}</p>}{tests(s) !== null && <p className="meta">Internal marks: {tests(s)}</p>}</li>)}</ul>
-    <div className="table-scroll only-laptop" role="region" aria-label="Subjects" tabIndex={0}><table>
+    <ul className="items only-phone" aria-label="Subjects">{rows.map(s => <li key={s.id} className={styles.subject}>
+      <strong>{s.course}</strong>
+      {s.attendance && <p>{attendance(s)}</p>}{tests(s) !== null && <p className="meta">Internal marks: {tests(s)}</p>}{s.exam && <p className="meta">Exam: {s.exam.words}</p>}</li>)}</ul>
+    <div className="table-scroll only-laptop" role="region" aria-label="Subjects" tabIndex={0}><table className={styles.subjects}>
       <thead><tr><th scope="col">Subject</th>{has.attendance && <th scope="col">Attendance</th>}{has.marks && <th scope="col">Internal marks</th>}{has.exam && <th scope="col">Semester-end exam</th>}</tr></thead>
       <tbody>{rows.map(s => <tr key={s.id}><th scope="row">{s.course}</th>{has.attendance && <td>{attendance(s) ?? <span className="meta">In the total</span>}</td>}{has.marks && <td>{tests(s)}</td>}{has.exam && <td>{s.exam?.words}</td>}</tr>)}</tbody>
     </table></div>
