@@ -41,7 +41,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary, missing } = data;
   // Lowest first: the subject to be careful with leads. A subject with no class counted yet has nothing to say here.
   const standing = subjects.flatMap(s => s.plan?.counted ? [{ s, plan: s.plan, words: standWords(s.plan) }] : []).sort((a, b) => a.plan.present / a.plan.counted - b.plan.present / b.plan.counted || a.s.course.localeCompare(b.s.course));
-  const short = shortNames(subjects.map(({ course }) => ({ course })));
+  const names = subjects.map(s => s.course), short = shortNames(subjects.map(({ course }) => ({ course })));
   const all = [...facts, ...missing.includes("your exams") ? [] : [{ key: "exam", label: "Next exam", empty: !summary.exam, value: summary.exam ? summary.exam.course : "", href: `/exams?${query}`,
     detail: summary.exam ? `${dayWords(summary.exam.start, now, timezone)}, ${summary.exam.title}` : "" }]], known = all.filter(fact => !fact.empty), none = all.filter(fact => fact.empty);
   const { shown, more } = visibleActions(actions, FIRST);
@@ -52,7 +52,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
       <PartMissing what={missing} />
       {standing.length > 0 && <section className={styles.rings} aria-labelledby="miss-title">
         <h2 id="miss-title">Can I miss a class?</h2>
-        <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
+        <p className="meta">This term, if you attend the others. Counted from your timetable today: if classes are cancelled later, you can miss fewer.</p>
         <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
           <ProgressRing value={plan.present} total={plan.counted} target={plan.minimum} hue={subjectHue(s.course)} label={`${s.course} attendance`} size={92} />
           <a href={`#subject-${s.id}`}><strong><ShortName short={short(s.course)} full={s.course} /></strong><span className={styles.words}>{words.text}</span></a></li>)}</ul>
@@ -61,8 +61,8 @@ export default async function Academics({ searchParams }: { searchParams: Promis
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
         <h2 id="needs-you-title"><Icon name="check" />What needs you</h2>
         {actions.length ? <>
-          <NeedsYou items={shown} fmt={fmt} />
-          {more > 0 && <details><summary>and {more} more</summary><NeedsYou items={actions.filter(a => !shown.includes(a))} fmt={fmt} compact /></details>}
+          <NeedsYou items={shown} fmt={fmt} courses={names} />
+          {more > 0 && <details><summary>and {more} more</summary><NeedsYou items={actions.filter(a => !shown.includes(a))} fmt={fmt} courses={names} compact /></details>}
         </> : !missing.length && <p className="empty-state">Nothing needs you right now.</p>}
       </section>
 

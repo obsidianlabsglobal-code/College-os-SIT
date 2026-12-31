@@ -104,3 +104,12 @@ test("a part of a section has the next heading level: rooms, a mentee's figures,
   assert.deepEqual([...html.matchAll(/<h(\d)/g)].map(m => m[1]), ["3", "3", "3"]);
   assert.doesNotMatch(readFileSync("app/leadership/boards.tsx", "utf8"), /<h4/);
 });
+
+test("on a laptop the card of a day in figures is never held open: beside two lines or more, or as wide as the page above one", () => {
+  const css = readFileSync("app/home/home.module.css", "utf8"), rules = css.match(/\.top\[data-figures\][^{]*\{[^}]*\}/g)!;
+  assert.ok(rules.length >= 6);
+  assert.ok(rules.every(rule => !/min-height/.test(rule)), "its height is that of its words and figures, or of the list beside it");
+  const lone = rules.filter(rule => rule.includes(":not(:has(.list > :nth-child(2)))"));
+  assert.match(lone[0], /grid-template-columns: minmax\(0, 1fr\);/, "with one line or none, one column");
+  assert.match(lone.at(-1)!, /> :last-child \{ grid-column: 2; grid-row: 1 \/ span 2; \}/, "and the figures beside the words");
+});

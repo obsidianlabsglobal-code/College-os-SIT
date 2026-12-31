@@ -26,6 +26,9 @@ uses the worker login the host already has. There is no new service, secret, set
   reminder schedules that are due: library, fees, attendance below the minimum and the mentors' digest. They cover all colleges at once, so they wait for the night while any
   college has switched to "only at night". This is also the fallback if the INFO message were ever lost between the database and the app: alerts then take
   up to five minutes of use instead of a second. Nothing runs when nobody uses the app, and an idle database is not kept awake.
+- **When nobody opens a page.** From the first deploy that has `schedules` in `vercel.json`, the host calls `/api/cron/alerts` once an hour from 7 AM to 8 PM (India) and starts the
+  same look (`handleCronLook`). It shares the look's one turn in four minutes and the pass's claim, so two calls, or a call beside a page view, send nothing twice. Same secret as the
+  night run; the night run is unchanged and still does everything else. To stop it without a deploy: Vercel, Observability, Schedules, `day-alerts`, Disable. Limits: `docs/DEPLOY_FREE.md`.
 - **Night.** From 21:00 to 07:00 notices and reminders appear in the app only. The first request that looks after 07:00 wakes the phones, unless
   the alert is over 18 hours old or its notice has ended.
 - **Not touched:** safety reports, transport reports, SOS and other safety or transport-office phone alerts, and safety texts. They keep their pace until

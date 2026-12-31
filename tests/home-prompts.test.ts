@@ -116,7 +116,8 @@ test("can I miss it: the number My academics gives, a warning on the edge and be
 
 test("My academics says what to do in each subject, with the same figures", () => {
   const say = (p: AttendancePlan) => standWords(p).text;
-  assert.equal(say(plan("a", 20, 20)), missWords(plan("a", 20, 20), { live: false })!.text);
+  assert.equal(say(plan("a", 20, 20)), "You can miss 9 more");
+  assert.equal(say(plan("a", 20, 20, { unmarked: 2 })), "You can miss 9 more, 2 not marked yet");
   assert.equal(say(plan("a", 17, 20)), "Don't miss the next one");
   assert.equal(say(plan("a", 16, 20)), `Attend the next ${classesNeeded(16, 20, 85)}`);
   assert.equal(say(plan("a", 5, 20, { remaining: 3 })), "Talk to your teacher");

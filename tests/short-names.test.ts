@@ -46,3 +46,11 @@ test("the mark of what is needed is a dot on the ring, not a line beside the fig
   assert.doesNotMatch(html, /<line/);
   assert.match(html, /<circle class="target" cx="50" cy="8" r="3" transform="rotate\(270 50 50\)"/);
 });
+
+test("My academics' list of what needs the student names long subjects short, with the whole name for those who listen or point", async () => {
+  const { NeedsYou } = await import("../app/student/needs-you"), { formats } = await import("../lib/locale-format");
+  const item = { key: "attendance:x", band: "attendance" as const, what: `${long} attendance`, why: "14 of 20 classes, below the 75% the exam needs", when: "Next class tomorrow", at: null, href: "/academics" };
+  const html = renderToStaticMarkup(createElement(NeedsYou, { items: [item], fmt: formats("en", "Asia/Kolkata"), courses: [long, "Physics"] }));
+  assert.ok(html.includes(`<span title="${long} attendance"><span aria-hidden="true">Programming Fundamentals Lab attendance</span><span class="sr-only">${long} attendance</span></span>`), html);
+  assert.ok(html.includes(">14 of 20 classes, below the 75% the exam needs</p>"), "a line without a long name is left as it is");
+});

@@ -15,6 +15,8 @@ export function rollNumber(usn: string | null | undefined): number | null {
 
 export const studentLabel = (s: RollStudent) => s.name.trim() || s.usn || "Name not given";
 /** "4 Asha Sen", or just the name without a USN. */
+/** How much room a name needs on a phone's half-wide tile, so that no part of it is broken: one long word is set smaller, a very long one takes the whole row. */
+export const nameRoom = (s: RollStudent) => { const longest = Math.max(...studentLabel(s).split(/\s+/).map(word => word.length)); return longest > 15 ? "row" as const : longest > 12 ? "small" as const : undefined; };
 export const calledAs = (s: RollStudent) => { const n = rollNumber(s.usn); return n === null ? studentLabel(s) : `${n} ${studentLabel(s)}`; };
 
 /** Register order: by roll number, then USN; students without a USN come last, by name. */

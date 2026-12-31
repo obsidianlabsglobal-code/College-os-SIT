@@ -31,12 +31,31 @@ export function cronBudgetMs(env: Env): number {
 
 const headers = { "Cache-Control": "no-store" };
 
-export async function handleCronWorker(request: Request, { env, runPass }: { env: Env; runPass: (budgetMs: number) => Promise<PassResult> }) {
-  // No secret configured: the route is switched off and says nothing more.
+/** The answer to a caller who may not start background work, or null. No secret configured: the route is switched off and says nothing more. */
+function refused(request: Request, env: Env) {
   if (!env.CRON_SECRET || env.CRON_SECRET.length < CRON_SECRET_MIN_LENGTH) return new Response(null, { status: 404, headers });
-  if (!cronAuthorized(request.headers.get("authorization"), env.CRON_SECRET)) {
-    return new Response(null, { status: 401, headers: { ...headers, "WWW-Authenticate": "Bearer" } });
+  return cronAuthorized(request.headers.get("authorization"), env.CRON_SECRET) ? null : new Response(null, { status: 401, headers: { ...headers, "WWW-Authenticate": "Bearer" } });
+}
+
+/**
+ * /api/cron/alerts (the hourly schedule of the day in vercel.json): the same short look for due work that opening a page starts
+ * (runLook in lib/quick-alerts.ts), for hours when nobody opens one. It is not a night run: old work, clean-up and reports stay with that.
+ */
+export async function handleCronLook(request: Request, { env, look }: { env: Env; look: () => Promise<{ ms: number } | null> }) {
+  const no = refused(request, env);
+  if (no) return no;
+  try {
+    const pass = await look();
+    return Response.json({ status: pass ? "done" : "nothing due" }, { headers });
+  } catch (error) {
+    console.error("Hosted look for due work failed", { code: (error as { code?: string })?.code ?? "unknown" });
+    return Response.json({ status: "unavailable" }, { status: 503, headers });
   }
+}
+
+export async function handleCronWorker(request: Request, { env, runPass }: { env: Env; runPass: (budgetMs: number) => Promise<PassResult> }) {
+  const no = refused(request, env);
+  if (no) return no;
   const budgetMs = cronBudgetMs(env);
   try {
     const pass = await runPass(budgetMs);

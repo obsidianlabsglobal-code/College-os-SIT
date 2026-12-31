@@ -5,7 +5,7 @@ import type { HomeItem } from "./home-prompts";
 // Each role has one function that builds this from its own records (lib/home-student.ts, lib/home-staff.ts); app/home draws it.
 export type HomeAction = { label: string; href: string };
 export type HomeMain = { /** Two or three words above the title: "Now", "Next class". */ eyebrow: string; live?: boolean; title: string; detail: string; /** The subject it is about: its colour warms the card. */ subject?: string;
-  /** A student's own answer to "can I miss it". */ verdict?: { text: string; tone: "ok" | "warn" | "plain" };
+  /** A student's own answer to "can I miss it". */ verdict?: { text: string; tone: "ok" | "warn" | "plain" }; /** Where the same is said of every subject. */ verdictHref?: string;
   /** For a phone, whose list of the next classes is then empty: "Last class today". */ then?: string; /** One more plain line, and the same with the whole name of its subject. */ note?: string; fullNote?: string; action?: HomeAction; second?: HomeAction };
 /** `value` is the answer ("7:25 AM", "₹45,000"), `what` says of what ("Bus from Fern Square", "Fees due 15 Jan"). */
 export type HomeFact = { key: "bus" | "fees" | "mark" | "request"; value: string; what: string; /** `what` with the whole name of its subject. */ full?: string; href: string; /** It should be looked at soon. */ soon?: boolean };

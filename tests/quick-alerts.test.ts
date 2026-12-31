@@ -7,7 +7,7 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { createAssignment, publishAssignment } from "../lib/assignments";
 import { alertsRightAway, automationOverview, notifications, runJobs, setQuickAlerts, setRuleState } from "../lib/automation";
-import { closeHostedWorkerPool, hostedWorkerPass } from "../lib/cron-worker";
+import { closeHostedWorkerPool, handleCronLook, hostedWorkerPass } from "../lib/cron-worker";
 import { createRequest, draftNotice, publishNotice, withdrawNotice } from "../lib/connected";
 import { createDatabasePool, db, routeDatabase, transaction } from "../lib/db";
 import { quickSteps, runLook, runQuickPass, type QuickPass } from "../lib/quick-alerts";
@@ -306,6 +306,32 @@ test("a reminder that falls due leaves after somebody opens a page, with nobody 
   await runLook({ steps: steps() });
   await owner.query("WITH l AS (DELETE FROM loan_reminder WHERE loan_id IN (SELECT id FROM custody_loan WHERE book_id=$1)) UPDATE custody_loan SET returned_at=now(),received_by=$2 WHERE book_id=$1", [item, account("admin")]);
   assert.equal(await count("SELECT count(*) FROM worker_schedule WHERE key='library-reminders' AND next_run_at<now()"), 1);
+});
+
+test("the hourly schedule sends what fell due while nobody used the app; two runs at once send it once, and nobody else can start one", async () => {
+  const secret = "fictional-cron-secret-0123456789abcdef", item = randomUUID(), title = `Machines ${tag}`;
+  const call = (authorization?: string, given: string | undefined = secret, look = () => runLook({ steps: steps() })) =>
+    handleCronLook(new Request("https://nexus.example.invalid/api/cron/alerts", { headers: authorization ? { authorization } : {} }), { env: { CRON_SECRET: given }, look });
+  await owner.query("INSERT INTO library_item (institution_id,id,title,author,copies,created_by) VALUES ($1,$2,$3,'Made up',1,$4)", [i, item, title, account("admin")]);
+  await owner.query("INSERT INTO custody_loan (institution_id,book_id,borrower_id,due_on,issued_by) VALUES ($1,$2,$3,current_date+1,$4)", [i, item, account("student"), account("admin")]);
+  await owner.query("UPDATE worker_schedule SET next_run_at=CASE WHEN key='library-reminders' THEN now()-interval '1 minute' ELSE now()+interval '1 hour' END");
+  await owner.query("UPDATE quick_alert_pass SET looked_at=now()-interval '10 minutes'");
+  const about = () => count("SELECT count(*) FROM notification WHERE recipient_id=$1 AND title LIKE $2", [account("student"), `%${title}%`]);
+  const waiting = await rows("SELECT looked_at,asked FROM quick_alert_pass"), night = () => rows("SELECT seen_at FROM worker_heartbeat WHERE worker='hosted-cron'"), last = await night();
+  assert.deepEqual([(await call(`Bearer ${secret}`, "")).status, (await call(undefined)).status, (await call("Bearer wrong")).status], [404, 401, 401]);
+  assert.deepEqual([await about(), await rows("SELECT looked_at,asked FROM quick_alert_pass")], [0, waiting], "a refused call looks at nothing");
+  const both = await Promise.all([call(`Bearer ${secret}`), call(`Bearer ${secret}`)]);
+  assert.deepEqual(both.map(r => r.status), [200, 200]);
+  assert.deepEqual((await Promise.all(both.map(r => r.json() as Promise<{ status: string }>))).map(r => r.status).sort(), ["done", "nothing due"]);
+  assert.deepEqual([await about(), calls.length], [1, 1], "one line in the app, one phone rung once");
+  assert.deepEqual(await night(), last, "it is not the night run, and does not say that one was");
+  // The database is away: an answer without a reason in it.
+  const quiet = console.error; console.error = () => undefined;
+  try {
+    const failed = await call(`Bearer ${secret}`, secret, async () => { throw Object.assign(new Error("password of nexus_worker"), { code: "28P01" }); });
+    assert.deepEqual([failed.status, await failed.json()], [503, { status: "unavailable" }]);
+  } finally { console.error = quiet; }
+  await owner.query("WITH l AS (DELETE FROM loan_reminder WHERE loan_id IN (SELECT id FROM custody_loan WHERE book_id=$1)) UPDATE custody_loan SET returned_at=now(),received_by=$2 WHERE book_id=$1", [item, account("admin")]);
 });
 
 test("when the look fails the page has long been answered, and the next look tries again", async () => {

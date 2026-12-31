@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { confirmation, calledAs, countMarks, countWords, exceptions, fullMarks, parseRollEntry, rollNumber, sameMarks, settleKept, studentLabel, type Mark, type Marks } from "../../lib/roll-entry";
+import { confirmation, calledAs, countMarks, countWords, exceptions, fullMarks, nameRoom, parseRollEntry, rollNumber, sameMarks, settleKept, studentLabel, type Mark, type Marks } from "../../lib/roll-entry";
 import { twelveHourFormat } from "../../lib/time-format";
 import type { Scope } from "../../lib/scope";
 import { draftKey } from "../experience/ui-kit";
@@ -288,7 +288,7 @@ function Editor({ current, session, revision, learners, correction, title, when,
               onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); tap(l.student, value !== "absent"); } }}
               aria-label={`${number === null ? "" : `${number}, `}${studentLabel(l)}, absent${state === "late" ? " (now marked late)" : ""}`} />
             <span className={styles.number} aria-hidden="true"><b>{number ?? "–"}</b><i>{state === "present" ? "✓" : markWord[value]}</i></span>
-            <span className={styles.who} aria-hidden="true"><b>{studentLabel(l)}</b>{l.usn ? l.name.trim() && <small>{l.usn}</small> : <small>No USN yet</small>}</span>
+            <span className={styles.who} data-room={nameRoom(l)} aria-hidden="true"><b>{studentLabel(l)}</b>{l.usn ? l.name.trim() && <small>{l.usn}</small> : <small>No USN yet</small>}</span>
           </label></li>; })}</ul> : <p className="empty-state">No student matches “{find.trim()}”.</p>}
         {ready && <details className={styles.more}><summary>Find a name, or mark everyone</summary>
           <label>Find a student<input type="search" value={find} onChange={event => setFind(event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} placeholder="Name or USN" /></label>

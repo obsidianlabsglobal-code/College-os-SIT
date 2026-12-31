@@ -31,7 +31,8 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   const { health, alerts } = overview;
   const waiting = [alerts.now_waiting && `${alerts.now_waiting} going out next`, alerts.night_waiting && `${alerts.night_waiting} for the night run`].filter(Boolean).join(" · ");
   const wait = health.oldest_wait_seconds;
-  const tonight = alerts.night_waiting ? await nightForecast(current.institution) : null;
+  // A reminder set for a later hour is not in the count of what waits now, but it goes out tonight all the same.
+  const forecast = await nightForecast(current.institution), tonight = alerts.night_waiting || forecast.students ? forecast : null;
   // A rule whose group has no name here still shows, so none can be missed again (PR-027).
   const groups = [...new Set([...Object.keys(workflows), ...overview.rules.map(rule => rule.workflow)])].map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);
   return <Chrome user={user} current={current} section="/automation">

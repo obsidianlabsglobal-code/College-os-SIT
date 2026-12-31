@@ -75,9 +75,9 @@ export function missWords(p: AttendancePlan | undefined, c: { live: boolean; mar
   return { text: `You can miss ${spare} more${left === null ? "" : c.brief ? "" : " this term if you attend the rest"}${unmarked}`, tone: "ok" };
 }
 
-/** The same for a list of subjects, where the figure stands beside it: what to do from now on. */
+/** The same for a list of subjects, where the figure stands beside it and the page says once what it is counted from: what to do from now on. */
 export function standWords(p: AttendancePlan): { text: string; tone: "ok" | "warn" | "plain" } {
-  const said = missWords(p, { live: false });
+  const said = missWords(p, { live: false, brief: true });
   if (!said) return { text: p.frozen ? "The list is closed" : p.remaining === 0 ? "No more classes this term" : "Shortage excused", tone: "plain" };
   if (said.tone !== "warn" || !p.counted || p.minimum === null) return said;
   const needed = classesNeeded(p.present, p.counted, p.minimum);
