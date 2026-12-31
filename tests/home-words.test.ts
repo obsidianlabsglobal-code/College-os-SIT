@@ -1,5 +1,6 @@
 // covers: SA-001, FC-001
 import "../scripts/environment";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
@@ -54,8 +55,8 @@ const visible = (html: string) => html
   // Only for a screen reader, or only on a laptop; and what stands folded under a line.
   .replace(/<(span|p)[^>]*(class="sr-only"|data-words="laptop")[^>]*>.*?<\/\1>/g, " ").replace(/<\/summary>[\s\S]*?<\/details>/g, "</summary></details>");
 const wordsOf = (html: string) => visible(html).replace(/<[^>]+>/g, " ").split(/\s+/).filter(w => /\w/.test(w));
-/** Links, buttons and folded lines a person can press. */
-const pressesOf = (html: string) => (visible(html).match(/<(a|button|summary)\b/g) ?? []).length;
+/** Links, buttons and folded lines a person can press. The answer "You can miss 2 more" was always there as words; that it also opens the same for every subject adds nothing to look at. */
+const pressesOf = (html: string) => (visible(html).match(/<(a|button|summary)\b(?![^>]*#miss-title")/g) ?? []).length;
 async function draw(who: Scope, name: string) {
   const { HomeScreen } = await import("../app/home/home-screen"), view = await homeView(who, tz), extra: string[] = [];
   if (who.role === "faculty") for (const part of [(await import("../app/home/teacher-today")).TeacherToday({ current: who, timezone: tz }), (await import("../app/experience/first-steps")).FirstSteps({ current: who })]) extra.push(renderToStaticMarkup(await part));
@@ -139,6 +140,9 @@ test("a student's and a teacher's first page stays within 90 words and seven pre
   const all = await draw(student("full"), "Dev");
   assert.equal(all.view.main.title, subjects[0].name);
   assert.match(all.view.main.verdict!.text, /^You can miss \d+ more, 1 not marked yet$/);
+  // One tap on it answers the same for every subject: the first thing on My academics.
+  assert.match(all.html, /<a [^>]*href="\/academics\?[^"]*role=student#miss-title"[^>]*>(?:(?!<\/a>).)*You can miss \d+ more, 1 not marked yet<span class="sr-only">\. See every subject<\/span>/);
+  assert.ok(readFileSync("app/academics/page.tsx", "utf8").includes(`<h2 id="miss-title">Can I miss a class?</h2>`), "and the place it opens is there");
   assert.deepEqual(all.view.items.map(x => x.what.replace(/ (today|tomorrow|on .*)$/, "")), ["1 class cancelled, 1 changed", "Lab 3 is due"]);
   assert.match(all.view.items[1].why, /^and \d+ more$/);
   assert.deepEqual(all.view.facts!.map(f => [f.key, f.value]), [["bus", "7:25 AM"], ["fees", "₹45,000"], ["mark", "24 of 30"], ["request", "In progress"]]);

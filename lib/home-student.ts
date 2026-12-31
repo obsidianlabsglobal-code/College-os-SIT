@@ -83,7 +83,7 @@ export function studentMain({ day, sittings, now, timezone, query, plans = [], s
   if (next) {
     const live = next.start <= now, later = heldClasses(day.classes, now).filter(c => c.id !== next.id && daysAway(c.start, now, timezone) === daysAway(next.start, now, timezone) && c.start >= next.start)[0];
     return { eyebrow: live ? "Class now" : "Next class", live, title: next.course, subject: next.course, detail: `${hours(next)} · ${next.room}${next.substitute ? ` · ${next.substitute} covers` : ""}`,
-      verdict: missWords(plans.find(p => p.offering_id === next.offering_id), { live, marked: next.marked, brief: true }) ?? undefined,
+      verdict: missWords(plans.find(p => p.offering_id === next.offering_id), { live, marked: next.marked, brief: true }) ?? undefined, verdictHref: `/academics?${query}#miss-title`,
       then: !later && daysAway(next.start, now, timezone) === 0 ? "Last class today" : undefined, note: holiday,
       action: { label: "Open this class", href: `/timetable?${query}&day=${localDate(next.start, timezone)}&view=day&session=${next.id}#class-details` } };
   }

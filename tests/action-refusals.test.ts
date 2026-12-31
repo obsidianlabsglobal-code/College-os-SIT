@@ -130,7 +130,7 @@ for (const item of cases) test(`${item.action} ${item.name}`, async () => {
     const result = await attempt(item, right, f.institution, role, { swap });
     assert.deepEqual(result.changed, [], `another college's ${table} changed ${result.changed.join(", ")} (${result.kind}: ${result.text})`);
     assert.ok(result.kind === "refused" || result.kind === "missing", `another college's ${table} is refused, got ${result.kind}: ${result.text}`);
-    assert.doesNotMatch(result.text, /could not confirm|could not be confirmed/i, `another college's ${table} is refused by a rule, not by a failure`);
+    assert.doesNotMatch(result.text, /could not (confirm|be confirmed|save)/i, `another college's ${table} is refused by a rule, not by a failure`);
     triedStrange.set(table, (triedStrange.get(table) ?? 0) + 1);
   }
   const done = await attempt(item, right, f.institution, role);

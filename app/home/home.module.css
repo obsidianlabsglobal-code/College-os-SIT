@@ -17,6 +17,8 @@
 .verdict { display: inline-flex; align-items: center; gap: .5rem; justify-self: start; max-width: 100%; margin: .25rem 0; padding: .375rem .875rem .375rem .625rem; border-radius: var(--radius-control);
   background: var(--slab-2); color: var(--slab-text) !important; font: 620 var(--text-base)/1.35 var(--font-body); font-variant-numeric: tabular-nums; }
 .verdict svg { flex: none; }
+a.verdict { min-height: 44px; padding-inline-end: .625rem; text-decoration: none; }
+a.verdict:hover { text-decoration: underline; text-underline-offset: .2em; }
 .verdict[data-tone="ok"] { background: var(--mint-tint); color: var(--mint-text) !important; }
 .verdict[data-tone="warn"] { background: var(--apricot-tint); color: var(--apricot-text) !important; }
 /* The colour of the subject, as light from the card's far corner. The words stand on the ink. */
@@ -76,11 +78,14 @@
   .facts { grid-column: 1 / -1; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .facts li:last-child:nth-child(odd) { grid-column: auto; }
   .facts a { padding: .875rem 1rem; }
-  /* A day in figures (principal, office, head, transport): the card stands as tall as the screen has room for, with its figures large at the foot, and what
-     needs the person beside it instead of under it, so the first screen is full and nothing is said twice. */
-  .top[data-figures] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; }
-  .top[data-figures] .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; min-height: clamp(22rem, 100dvh - 16rem, 36rem); }
+  /* A day in figures (principal, office, head, transport): with two lines or more the list stands beside the card, which is as tall as the list or its own words. */
+  .top[data-figures] { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2rem; align-items: stretch; }
+  .top[data-figures] .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
   .top[data-figures] .main > :last-child { grid-row: 3; align-self: end; }
+  /* With one small line or none, the card is as wide as the page with its figures beside the words, and the line stands under it: no large card half empty. */
+  .top[data-figures]:not(:has(.list > :nth-child(2))) { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .top[data-figures]:not(:has(.list > :nth-child(2))) .main { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 2.5rem; }
+  .top[data-figures]:not(:has(.list > :nth-child(2))) .main > :last-child { grid-column: 2; grid-row: 1 / span 2; }
   .top[data-figures] .main:only-child h2 { font-size: var(--text-hero); }
   .list li > a { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .mark { grid-row: 1; align-self: center; }

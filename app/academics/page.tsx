@@ -52,7 +52,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
       <PartMissing what={missing} />
       {standing.length > 0 && <section className={styles.rings} aria-labelledby="miss-title">
         <h2 id="miss-title">Can I miss a class?</h2>
-        <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
+        <p className="meta">This term, if you attend the others. Counted from your timetable today: if classes are cancelled later, you can miss fewer.</p>
         <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
           <ProgressRing value={plan.present} total={plan.counted} target={plan.minimum} hue={subjectHue(s.course)} label={`${s.course} attendance`} size={92} />
           <a href={`#subject-${s.id}`}><strong><ShortName short={short(s.course)} full={s.course} /></strong><span className={styles.words}>{words.text}</span></a></li>)}</ul>

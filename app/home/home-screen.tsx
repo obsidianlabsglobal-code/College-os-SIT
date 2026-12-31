@@ -40,6 +40,12 @@ function HomeFacts({ facts }: { facts: readonly HomeFact[] }) {
 }
 
 const verdictIcon = { ok: "check", warn: "alert", plain: "chart" } as const;
+/** Whether the next class can be missed. One tap on it answers the same for every subject (My academics, "Can I miss a class?"). */
+function Verdict({ text, tone, href }: NonNullable<HomeView["main"]["verdict"]> & { href?: string }) {
+  const words = <><Icon name={verdictIcon[tone]} size={16} />{text}</>;
+  return href ? <Link className={styles.verdict} data-tone={tone} href={href}>{words}<span className="sr-only">. See every subject</span><Icon name="chevron" size={16} /></Link>
+    : <p className={styles.verdict} data-tone={tone}>{words}</p>;
+}
 
 /** Every role's home: one main thing with the line (or the figures) of the day, a short list of what needs the person, and nothing twice: every
  * other page is in the menu and in Ask or search. `children` is a role's own work that belongs right under the list (a teacher's attendance, the first steps of someone new). */
@@ -56,7 +62,7 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           <p className={styles.eyebrow}>{main.live && <span className="nx-live" aria-hidden="true" />}{main.eyebrow}</p>
           <h2 id="home-main">{main.title}</h2>
           <p className={styles.detail}>{main.detail}</p>
-          {main.verdict && <p className={styles.verdict} data-tone={main.verdict.tone}><Icon name={verdictIcon[main.verdict.tone]} size={16} />{main.verdict.text}</p>}
+          {main.verdict && <Verdict {...main.verdict} href={main.verdictHref} />}
           {main.then && <p className={`${styles.note} ${styles.then}`} data-words="phone">{main.then}</p>}
           {main.note && <p className={styles.note}><ShortName short={main.note} full={main.fullNote} /></p>}
         </div>

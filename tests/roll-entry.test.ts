@@ -99,3 +99,14 @@ test("after saving, only a class that runs now is called the next one; one that 
   assert.match(next(waits("old", -25), waits("older", -49))!, /^Still to take: Signals · EEE A, Mon,? 28 Dec,? (at )?10:00 am \+1$/i);
   assert.equal(next(waits("done", 0)), null);
 });
+
+test("a long name is never broken inside a word on a phone's half-wide tile", async () => {
+  const { nameRoom } = await import("../lib/roll-entry"), { readFileSync } = await import("node:fs");
+  const room = (name: string) => nameRoom({ student: "x", name, usn: "4FC26EE001" });
+  assert.deepEqual(["Asha Rao", "Chandrashekar K", "Venkateshwara M", "Asha Balasubramanian", "Venkataramanaswamy Fictional", "Mohammed Abdul Rahman Khan"].map(room), [undefined, "small", "small", "small", "row", undefined]);
+  assert.equal(room(""), undefined, "without a name the USN stands there");
+  // A phone of 360 px, a tile of two in a row: 16 px of page on each side, 6 between, borders of 2, the number and 6 px on each side of the name. A letter is about 0.55 of its size wide.
+  const css = readFileSync("app/attendance/roll-sheet.module.css", "utf8"), number = Number(/\.tile \{[^}]*grid-template-columns: ([\d.]+)rem/.exec(css)![1]) * 16, text = (360 - 32 - 6) / 2 - 4 - number - 12;
+  assert.ok(12 * 14 * .55 <= text && 15 * 12 * .55 <= text, `${text} px for a name`);
+  assert.match(css, /\.roll > li:has\(\.who\[data-room="row"\]\) \{ grid-column: 1 \/ -1; \}/);
+});
