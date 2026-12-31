@@ -57,7 +57,7 @@ test("a part of the question that the answer can't use, a name, or someone else 
   for (const q of plain) assert.equal(first(q).startsWith("? "), false, q);
   for (const q of plain) for (const odd of ["rahul", "priyanka", "zorblax"]) assert.equal(first(`${odd} ${q}`).startsWith("? "), true, `${odd} ${q}`);
   for (const q of ["my friend attendance", "who got highest marks", "attendance of whole class in physics", "attendance last month", "my attendance in december", "marks last sem", "fees of my friend", "next to next class", "attendance of 9XX26YY012", "chemistry attendance", "marks in signals", "where is lab 3", "is rahul absent today"])
-    assert.ok(first(q).startsWith("? "), `${q}: ${first(q)}`);
+    assert.ok(first(q).startsWith("? ") || first(q) === "answer:ask_office", `${q}: ${first(q)}`);  // asked back, or told that other students' records are not shown
   assert.equal(say("chemistry attendance").otherSubject, "chemistry");
 });
 

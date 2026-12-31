@@ -27,7 +27,7 @@ export const guides: readonly Guide[] = [
 ];
 
 /** "How to", in the languages people mix: never "how much", "how many" or "how is my attendance". */
-export const asksHow = /\bhow (?:to|do|can|should|shall|does|would) (?!i pass|much|many|i stand)|^how (?:submit|join|change|renew|pay)|\b(?:kaise|kaisa|hege|hegey|hege|process|procedure|steps?) \w|\b(?:kaise|hege|steps|procedure|process)$|\bway to\b/;
+export const asksHow = /\bhow (?:to|do|can|should|shall|does|would) (?!i pass|much|many|i stand)|^how (?:submit|join|change|renew|pay)|\b(?:kaise|kaisa|hege|hegey|hege|process|procedure|steps?) \w|\b(?:kaise|hege|steps|procedure|process|how to)$|\bway to\b/;
 
 /** The guide whose meanings were all said, the one with the most of them first. */
 export function guideFor(role: Role, text: string, has: (meaning: string) => boolean) {

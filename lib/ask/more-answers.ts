@@ -20,6 +20,8 @@ import { studyMaterials } from "../study-materials";
 import { feesOwed, publishedMarks, sentRequests } from "../student-facts";
 import type { Answer, Setting } from "./answers";
 import { dayWriter, pastTense, plusDays } from "./dates";
+import { givenSaid, progressSaid, wentOn } from "./slots";
+import { givenOn } from "./work-answers";
 import type { Choice, Details } from "./understand";
 import { yesNo } from "./yes-no";
 
@@ -63,6 +65,8 @@ async function changedHow(scope: Scope, ids: string[]) {
   return new Map(rows.map(r => [r.id, r.how]));
 }
 
+const part_ = (d: Details) => Boolean(d.at || d.after || d.before || d.nth);
+
 export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Promise<Answer | null> {
   const d: Details = choice.details, zone = at.timezone;
   const { day: dayText, dayOf, moment: momentText, localDay } = dayWriter(at.today, zone), moment = { format: momentText }, time = localeDateFormat({ timeZone: zone, hour: "numeric", minute: "2-digit" });
@@ -90,11 +94,15 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
     case "answer:day_marks": {
       const day = d.date ?? at.today, rows = (await classesOn(day)).filter(c => c.state !== "cancelled"), title = `Your attendance ${onDay(day)}`, words = { present: "Present", absent: "Absent", late: "Late", "bus delay excuse": "Excused, your bus was late" };
       const marked = rows.filter(c => c.attendance), absent = marked.filter(c => c.attendance === "absent"), say = (summary: string) => reply(title, "Your timetable and the attendance your teachers marked", "Open that day", daily(day), summary, rows.slice(0, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: c.attendance ? words[c.attendance] : +c.start > +at.now ? "Not started yet" : "Not marked yet" })));
-      if (/\bmiss(?:ed)?\b/i.test(at.words) && rows.length) {
+      const went = wentOn(at.words);
+      if ((/\bmiss(?:ed)?\b/i.test(at.words) || went) && rows.length) {
         // "What did I miss": the classes marked absent, and what their teachers put up that day.
-        const files = absent.length ? (await studyMaterials(scope)).filter(m => localDay(m.uploaded_at) === day && absent.some(c => c.offering_id === m.offering)) : [], left = rows.length - marked.length;
+        const mine = went ? rows : absent, [files, given] = mine.length ? await Promise.all([studyMaterials(scope).then(all => all.filter(m => localDay(m.uploaded_at) === day && mine.some(c => c.offering_id === m.offering))), givenOn(scope, day).then(all => all.filter(a => mine.some(c => c.course === a.course)))]) : [[], []], left = rows.length - marked.length;
+        const more = [...files.slice(0, 5).map(m => ({ title: m.title, detail: `${m.subject}. Notes added that day` })), ...given.slice(0, 5).map(a => ({ title: a.title, detail: `${a.course}. Work given that day, due ${momentText(a.deadline)}` }))];
+        if (went) more.push(...rows.slice(0, 8).map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: c.attendance ? words[c.attendance] : "Not marked yet" })));
+        if (went && !absent.length) return reply(`Your classes ${onDay(day)}`, "Your timetable, the attendance your teachers marked and their files", "Open that day", daily(day), `You had ${plural(rows.length, "class")} ${onDay(day)}: ${rows.map(c => c.course).join(", ")}.${given.length ? ` Work given: ${given.map(a => a.title).join(", ")}.` : ""}`, more, ["What was taught is not kept here. Ask your teacher or a classmate."]);
         return reply(`What you missed ${onDay(day)}`, "Your timetable, the attendance your teachers marked and their files", "Open that day", daily(day), absent.length ? `You were absent in ${plural(absent.length, "class")} ${onDay(day)}: ${absent.map(c => c.course).join(", ")}.`
-          : marked.length ? `You are not marked absent in any class ${onDay(day)}.` : `No class of ${onDay(day).replace(/^on /, "")} is marked yet.`, [...absent.map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: `${c.teacher}. ${c.room}` })), ...files.slice(0, 5).map(m => ({ title: m.title, detail: `${m.subject}. Added that day` }))],
+          : marked.length ? `You are not marked absent in any class ${onDay(day)}.` : `No class of ${onDay(day).replace(/^on /, "")} is marked yet.`, [...absent.map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: `${c.teacher}. ${c.room}` })), ...more],
           [...left ? [`${plural(left, "class")} ${left === 1 ? "is" : "are"} not marked yet.`] : [], ...absent.length ? ["What was taught is not kept here. Ask your teacher or a classmate."] : []]);
       }
       if (!rows.length) return say(`No class ${day < at.today ? "was" : "is"} on your timetable ${onDay(day)}.`);
@@ -112,6 +120,19 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       const said = (summary: string, list: typeof every, over = title) => reply(over, source, label, daily(day), summary, list.slice(0, 10).map(detail));
       // Free and busy are the same fact asked two ways; the question that is answered stands above the answer.
       const busy = /\bbusy\b/i.test(at.words), tellFree = (free: boolean, when: string, fact: string, list: typeof every) => { const v = yesNo(at.words, title, `${gone(day) ? "Were" : "Are"} you ${busy ? "busy" : "free"} ${when}?`, free !== busy, fact); return said(v.summary, list, v.title); };
+      // "Who took the class": the teacher of the timetable, or who covers for them.
+      if (scope.role === "student" && /\b(?:who|whos|yaru|yaaru|kaun|kon|which (?:sir|mam|madam|teacher))\b|ಯಾರು/i.test(at.words)) {
+        const some = d.at ? all.filter(c => from(c) <= d.at! && to(c) > d.at!) : d.nth ? [d.nth === "first" ? all[0] : d.nth === "last" ? all.at(-1) : all[d.nth - 1]].filter(c => c !== undefined) : all, by = (c: typeof all[number]) => c.substitute ? `${c.substitute}, in place of ${c.teacher}` : c.teacher, asked = d.at ? ` at ${clock(d.at)}` : "";
+        return reply(`Who takes your classes ${onDay(day)}`, source, label, daily(day), some.length ? `${some[0].course}, ${time.format(some[0].start)}: ${by(some[0])}.${some.length > 1 ? ` ${some.slice(1, 4).map(c => `${c.course}, ${time.format(c.start)}: ${by(c)}.`).join(" ")}` : ""}` : `No ${name}${asked} ${be} on your timetable ${onDay(day)}.`,
+          some.length ? some.slice(4, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: by(c) })) : every.slice(0, 8).map(c => ({ title: `${time.format(c.start)}, ${c.course}`, detail: c.state === "cancelled" ? "Cancelled" : by(c) })), some.length ? ["This is who the timetable names. A change the office has not entered does not show."] : []);
+      }
+      // How far today is: over, running and left, by the clock.
+      if (day === at.today && all.length && !part_(d) && progressSaid(at.words)) {
+        const over = all.filter(c => +c.finish <= +at.now), runs = all.filter(c => +c.start <= +at.now && +c.finish > +at.now), left = all.filter(c => +c.start > +at.now), one = all.length === 1, state = (c: typeof every[number]) => c.state === "cancelled" ? "Cancelled" : +c.finish <= +at.now ? "Over" : +c.start <= +at.now ? `Now, until ${time.format(c.finish)}, ${c.room}` : `Still to come, ${c.room}`;
+        const fact = !runs.length && !left.length ? `${one ? `Your ${name} today is over` : `All ${all.length} of your ${labOnly ? "labs" : "classes"} today are over`}. The last one, ${all.at(-1)!.course}, ended at ${time.format(all.at(-1)!.finish)}.`
+          : `${one ? "" : `${over.length} of ${plural(all.length, labOnly ? "lab" : "class")} today ${over.length === 1 ? "is" : "are"} over. `}${runs[0] ? `${runs[0].course} is on now, until ${time.format(runs[0].finish)}. ` : ""}${left.length ? `${left.length} left${runs[0] ? " after it" : ""}. The next is ${line(left[0])}` : runs[0] ? "It is the last one." : ""}`;
+        return reply("Your classes today", source, label, daily(day), fact.trim(), every.slice(0, 10).map(c => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: state(c) })));
+      }
       // "Any free hour": the gaps between the day's classes, not whether the whole day is free.
       if ((/\bfree (?:hours?|periods?|time|slots?|class(?:es)?|gap)\b/i.test(at.words) || /\bfree\b/i.test(at.words) && /\b(when|what time|kab|kitne baje|yavaga)\b/i.test(at.words)) && !d.at && !d.after && !d.before && !d.nth && all.length) {
         const gaps: string[] = []; let end = all[0].finish;
@@ -127,7 +148,10 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       }
       const inside = (c: typeof every[number]) => (!d.after || from(c) >= d.after || to(c) > d.after && free_) && (!d.before || from(c) < d.before), held = all.filter(inside), rows = every.filter(inside);
       const part = [d.after && `after ${clock(d.after)}`, d.before && `before ${clock(d.before)}`].filter(Boolean).join(" and ");
-      if (d.nth) { const one = d.nth === "first" ? all[0] : d.nth === "last" ? all.at(-1) : all[d.nth - 1]; return said(one ? `Your ${d.nth === "first" || d.nth === "last" ? d.nth : ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh"][d.nth]} ${name} ${onDay(day)} ${be} ${line(one)}` : all.length ? `You have only ${plural(all.length, "class")} ${onDay(day)}.` : `No ${name} ${be} on your timetable ${onDay(day)}.`, one ? [] : rows); }
+      if (d.nth) { const one = d.nth === "first" ? all[0] : d.nth === "last" ? all.at(-1) : all[d.nth - 1];
+        // "Is the last class over": yes or no by the clock, never only its time.
+        if (one && day === at.today && ends && !/\b(?:when|what time|kab|kitne baje|yavaga)\b/i.test(at.words)) { const done = +one.finish <= +at.now, v = yesNo(at.words, title, `Is ${one.course} over?`, done, done ? `${one.course} ended at ${time.format(one.finish)}.` : `${one.course} ${+one.start <= +at.now ? "is on now, until" : `starts at ${time.format(one.start)} and ends at`} ${time.format(one.finish)}.`); return said(v.summary, [], v.title); }
+        return said(one ? `Your ${d.nth === "first" || d.nth === "last" ? d.nth : ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh"][d.nth]} ${name} ${onDay(day)} ${be} ${line(one)}` : all.length ? `You have only ${plural(all.length, "class")} ${onDay(day)}.` : `No ${name} ${be} on your timetable ${onDay(day)}.`, one ? [] : rows); }
       if (all.length && !part && (ends || starts)) { const c = ends ? [...all].sort((a, b) => +a.finish - +b.finish).at(-1)! : all[0]; return said(ends ? `Your last ${name} ${onDay(day)} ends at ${time.format(c.finish)}: ${c.course}${who(c)}, ${c.room}.` : `Your first ${name} ${onDay(day)} is ${line(c)}`, rows); }
       // Everything of that name was cancelled: that is the answer, not an empty timetable.
       if (!held.length && rows.length) return said(rows.length === 1 ? `Your ${name} ${onDay(day)}, ${time.format(rows[0].start)}, ${be} cancelled.` : `All ${rows.length} of your ${at.subjects.length === 1 ? `${name}es` : "classes"} ${onDay(day)} ${gone(day) ? "were" : "are"} cancelled.`, rows);
@@ -242,12 +266,14 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       // "My highest in internals" is not the latest one: ranked by how much of the maximum it is.
       const edge = /\b(highest|best|most|lowest|least|worst|low)\b/i.exec(at.words)?.[1].toLowerCase(), scored = edge ? rows.flatMap(m => { const n = /^([\d.]+) of ([\d.]+)$/.exec(m.marks); return n ? [{ m, part: Number(n[1]) / Number(n[2]) }] : []; }).sort((a, b) => /highest|best|most/.test(edge) ? b.part - a.part : a.part - b.part) : [];
       if (scored.length) return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", `${scored.length === 1 ? "Your only published mark" : `${/highest|best|most/.test(edge!) ? "Highest" : "Lowest"} of ${scored.length} published marks`}: ${scored[0].m.course}, ${scored[0].m.name}: ${scored[0].m.marks}.`, scored.slice(1, 9).map(({ m }) => ({ title: `${m.course}, ${m.name}`, detail: m.marks })));
+      if (last && /\b(?:when|kab|yavaga|yaavaga)\b/i.test(at.words)) return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", `When a teacher puts up marks is not known here. The latest ones: ${last.course}, ${last.name}: ${last.marks}.`, rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), ["You get an alert when new marks are up."]);
       return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published${test ? ` in test ${test}` : ""} for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
         rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), last && /\bpass/i.test(at.words) ? ["Whether you pass is decided by your college and VTU. Exam eligibility shows where you stand."] : []);
     }
     case "answer:seat": {
-      const rows = about((await exams(scope)).filter(e => e.state === "published" && e.finish > at.now)).slice(0, 4), [first] = rows, source = "Published exam sittings and seating";
+      const every = about((await exams(scope)).filter(e => e.state === "published" && e.finish > at.now)), rows = every.filter(e => !d.date || localDay(e.start) === d.date).slice(0, 4), [first] = rows, source = "Published exam sittings and seating";
       const place = (room: string) => room === seeExaminations ? "Your seat is being changed. Look at Examinations again before the exam" : room;
+      if (!first && every[0]) return reply("Your exam seat", source, "Open Examinations", "/exams", `No exam${at.subjects.length ? ` of ${at.subjects.join(" or ")}` : ""} is published for you ${onDay(d.date!)}. The next one: ${every[0].course}, ${moment.format(every[0].start)}: ${place(every[0].room)}.`);
       if (!first) return reply("Your exam seat", source, "Open Examinations", "/exams", `No exam${at.subjects.length ? ` of ${at.subjects.join(" or ")}` : ""} is published for you yet, so there is no seat.`);
       return reply("Your exam seat", source, "Open Examinations", "/exams", `${first.course}, ${moment.format(first.start)}: ${place(first.room)}.`, rows.slice(1).map(e => ({ title: `${e.course}, ${moment.format(e.start)}`, detail: place(e.room) })),
         first.room === seeExaminations || /, seat \d+$/.test(first.room) ? [] : ["No seat number is published for this exam. This is its room."]);
@@ -267,6 +293,11 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       const said = d.about ?? [], bits = (title: string) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u), named = said.length ? about(work).filter(a => said.every(w => bits(a.title).some(b => b === w || w.length >= 4 && b.startsWith(w) || b.length >= 4 && w.startsWith(b)))) : [];
       if (said.length) return { ...named[0] ? { on: localDay(named[0].deadline) } : {}, ...reply("What is due", "Your published assignments", "Open Assignments", "/assignments", named.length ? `${named[0].title}, ${named[0].course}: ${named[0].submitted ? "you have sent it. It" : named[0].accepting ? "it" : "it closed. It"} ${named[0].accepting ? "is" : "was"} due ${moment.format(named[0].deadline)}.` : `No assignment with “${said.join(" ")}” in its name is published for you${where}.`,
         named.slice(1, 6).map(a => ({ title: a.title, detail: `${a.course}. Due ${moment.format(a.deadline)}` }))) };
+      // "What homework did sir give today": what was put up that day, not what is due on it.
+      if (d.date && d.date <= at.today && givenSaid(at.words)) {
+        const given = about(await givenOn(scope, d.date));
+        return reply(`Work given ${onDay(d.date)}`, "Your published assignments", "Open Assignments", "/assignments", given.length ? `${given[0].title}, ${given[0].course}, due ${moment.format(given[0].deadline)}.` : `No assignment${where} was put up here ${onDay(d.date)}. Homework that was only told in class is not kept here.`, given.slice(1, 6).map(a => ({ title: a.title, detail: `${a.course}. Due ${moment.format(a.deadline)}` })));
+      }
       // "Last date for signals lab", where the lab is no subject of its own: only the work with a lab's name on it.
       const mine = about(work).filter(a => !labSaid || /\b(?:labs?|laboratory|practicals?|experiments?|records?|observations?|journals?)\b/i.test(a.title));
       if (labSaid && !mine.some(a => !a.submitted && a.accepting)) return reply("What is due", "Your published assignments", "Open Assignments", "/assignments", `No lab work${where} is open.`, mine.slice(-4).reverse().map(a => ({ title: a.title, detail: `${a.submitted ? "Sent" : "Not sent"}. It was due ${moment.format(a.deadline)}` })));

@@ -97,10 +97,20 @@ export function senderSaid(text: string): Sender | undefined {
 export const periodSaid = (text: string) => /\b(?:week|month|(?:this|last|next|whole) year|weekly|monthly|january|february|march|april|june|july|august|september|october|november|december)\b|\b(?:last|previous|prev) (?:sem|semester|term)\b/.exec(text)?.[0].replace(/^(?:previous|prev) /, "last ");
 
 /** "How many days until", "days left", "kitne din baki": the days to a date are asked, whatever the date is of. */
-export const daysSaid = (text: string) => /\b(?:how many|kitne|eshtu) (?:more )?(?:days?|din|dina)\b(?=.*\b(?:left|remaining|until|till?|to|go|before|away|more|baki|baaki|bacha|bache|ide)\b)|\b(?:days?|din|dina) (?:left|remaining|to go|until|till|before|baki|baaki|bache|ide)\b/i.test(text);
+export const daysSaid = (text: string) => /\b(?:how many|kitne|eshtu) (?:more )?(?:days?|din|dina)\b(?=.*\b(?:left|remaining|until|till?|to|go|before|away|more|baki|baaki|bacha|bache|ide|baad|me|mein|for|after|again)\b)|\b(?:days?|din|dina) (?:left|remaining|to go|until|till|before|baad|baki|baaki|bache|ide)\b/i.test(text);
 
 /** One mark by its name: "lab 1", "quiz 2", "assignment no 3". The kind as mark names write it, and its number. */
 export function markSaid(text: string): { text: string; name: [string, string] } | undefined {
   const m = /\b(lab|quiz|assignment|asgmt|assgn|homework|hw|worksheet|experiment|exp|unit|module|seminar|viva|project|record|presentation|tutorial)s? ?(?:no|number)? ?-?(\d{1,2})\b/.exec(text);
   return m ? { text: m[0], name: [{ asgmt: "assignment", assgn: "assignment", hw: "homework", exp: "experiment" }[m[1]] ?? m[1], m[2]] } : undefined;
 }
+
+/** How far the day is: which of today's classes are over and how many are left. Never the end of the semester, and never "when does it end". */
+export const progressSaid = (text: string) => /\bhow (?:much|many) (?:is |are )?(?:over|left|remaining)\b.*\btoday\b/i.test(text) || /\b(?:over|done|finished|completed|left|remaining|bach[aei]|ba+ki|khatam|ho (?:gayi|gaya|gaye)|gone|so far|till now|still there|more)\b/i.test(text) && /\b(?:class(?:es)?|labs?|lectures?|periods?|hours?|college|day)\b/i.test(text)
+  && !/\b(?:when|what time|which time|kab|kitne baje|yavaga|yaavaga|sem|semester|term|attend|need|reach|miss\w*|bunk\w*|skip\w*|absent|assignments?|bus|exams?|leave|marks?)\b/i.test(text);
+/** What went on in the classes of a day that is over: "what all happened yesterday", "what was taught". */
+export const wentOn = (text: string) => /\bwhat(?: all| things| did)? (?:was |were |is |has been |we |they |sir |mam |madam |teachers? |all )*(?:happened|happen|taught|teach|covered|cover|done|do in class|finished)\b|\b(?:taught|what happened)\b/i.test(text);
+/** Asked whether a teacher has looked at handed-in work: "did sir check it", "is my record corrected". An order to show something ("check my assignments") is none. */
+export const checkedSaid = (text: string) => /\b(?:checked|corrected|evaluated|valued|graded|marked|given marks|got marks|returned|gave marks|put marks)\b/i.test(text) && /\b(?:did|has|have|is|are|was|were|been|yet|not|still|sir|mam|madam|maam|teacher|any|which|how many|got|kya)\b/i.test(text) || /\b(?:did|has|have|kya)\b.*\b(?:sir|mam|madam|maam|miss|teacher|they|he|she|lecturer)\b.*\b(?:check|correct|evaluate|grade|mark|value)\b/i.test(text) || /\b(?:sir|mam|madam|maam|teacher|lecturer) (?:did )?(?:check|checked|corrected|evaluated|graded)\b/i.test(text);
+/** Work that was given on a day, not work that is due on it: "what homework did sir give today". */
+export const givenSaid = (text: string) => /\b(?:gave|given|give|gives|assigned|put up|homework|hw)\b/i.test(text) && !/\b(?:due|last date|deadline|submit\w*|pending|left|when|marks?|sent|check\w*)\b/i.test(text);
