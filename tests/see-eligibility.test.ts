@@ -8,7 +8,7 @@ import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
 import { recordRegistration } from "../lib/exams";
 import { assess, condonationQueue, decideCondonation, eligibilityCourses, eligibilityRules, eligibilitySheet, freezeEligibility, menteeEligibility,
-  ownEligibility, requestCondonation, reviewCondonation, saveEligibilityRule, standing } from "../lib/see-eligibility";
+  needsList, ownEligibility, requestCondonation, reviewCondonation, saveEligibilityRule, standing } from "../lib/see-eligibility";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 
@@ -164,6 +164,24 @@ test("the read model: CIE scaled to the scheme maximum, attendance after approve
   const own = (await ownEligibility(me("student"))).find(c => c.offering_id === offering)!;
   assert.deepEqual(own.rows.map(r => r.student_id), [me("student").account], "a student sees only themself");
   assert.deepEqual(await ownEligibility(me("faculty")), []);
+});
+
+test("one list of the students who are short, by subject, for the department head and the subject's teacher", async () => {
+  const mine = async (alias: string) => needsList(await eligibilityCourses(me(alias))).courses.find(c => c.offering_id === offering);
+  for (const alias of ["hod", "faculty"]) {
+    const list = (await mine(alias))!;
+    assert.deepEqual(new Map(list.rows.map(r => [r.student_id, [r.internal, r.attendance, r.condonable]])), new Map([[me("student").account, [false, true, true]], [me("outsider").account, [true, false, false]]]), alias);
+  }
+  for (const alias of ["student", "principal", "admin", "replacement", "tenant"]) assert.equal(await mine(alias), undefined, `${alias} reads no list`);
+  assert.equal(needsList(await eligibilityCourses({ ...me("hod"), institution: f.otherInstitution })).courses.length, 0, "another college");
+  // The verdicts are the subject's own: eligible, still waiting for marks, no values set, and an earlier semester are not on it.
+  const [course] = (await eligibilityCourses(me("hod"))).filter(c => c.offering_id === offering), [one] = course.rows;
+  const list = (change: Partial<typeof course>, row: Partial<typeof one> = {}) => needsList([{ ...course, rows: [{ ...one, ...row }], ...change }]);
+  assert.equal(list({}, { status: "eligible" }).courses.length, 0);
+  assert.equal(list({}, { status: "not_eligible", cie_percent: null, present: 9, counted: 10 }).courses.length, 0, "only the marks are missing");
+  assert.equal(list({ frozen: { at: new Date(), by: "x" } }, { status: "not_eligible", cie_percent: null, present: 9, counted: 10 }).courses.length, 1, "a frozen list is final");
+  assert.deepEqual([list({ rule: null }).courses.length, list({ rule: null }).unset], [0, 1]);
+  assert.equal(list({ phase: "earlier" }).courses.length, 0);
 });
 
 test("condonation: the student or their mentor asks, the department head recommends, the principal decides", async () => {
