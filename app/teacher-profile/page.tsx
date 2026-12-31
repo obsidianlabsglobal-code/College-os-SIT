@@ -69,14 +69,16 @@ function Details({ person, current }: { person: TeacherProfile; current: Scope }
     {person.mine && <details key={d.revision} className={styles.noPrint} open={d.revision === 0}><summary>{d.revision ? "Change your details" : "Add your details"}</summary>
       <ActionForm action={teacherProfileAction} context={current} operation="details" label="Save details">
         <input type="hidden" name="seen" value={d.revision} />
+        <div className={styles.two}>
         <Field label="Designation" name="designation" maxLength={120} defaultValue={d.designation ?? (d.revision ? "" : person.joined_as ?? "")} hint="For example Assistant Professor." />
         <Field as="select" label="Department" name="department" defaultValue={d.department_id ?? ""} hint="The head of this department sees your profile too.">
           <option value="">Not chosen</option>{person.choices.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Field>
         <Field label="Specialisation" name="specialisation" maxLength={300} defaultValue={d.specialisation ?? ""} />
         <Field label="Highest qualification" name="highest_qualification" maxLength={160} defaultValue={d.highest_qualification ?? ""} hint="For example M.Tech in Power Systems." />
-        <Field as="textarea" label="Further qualifications (optional)" name="further_qualifications" maxLength={600} rows={2} defaultValue={d.further_qualifications ?? ""} />
+        <div className={styles.wide}><Field as="textarea" label="Further qualifications (optional)" name="further_qualifications" maxLength={600} rows={2} defaultValue={d.further_qualifications ?? ""} /></div>
         <Field label="Joined the college on" name="joined_on" type="date" max={person.today} defaultValue={d.joined_on ?? ""} />
         <Field label="ORCID iD (optional)" name="orcid" maxLength={100} defaultValue={d.orcid ?? ""} hint="The 16 digits from orcid.org. The last one may be an X." />
+        </div>
       </ActionForm></details>}
   </section>;
 }
@@ -99,7 +101,7 @@ async function Year({ current, teacher, year }: { current: Scope; teacher: strin
 }
 
 function WorkFields({ item, today }: { item?: WorkItem; today: string }) {
-  return <>
+  return <div className={styles.two}>
     <Field as="select" label="What is it" name="kind" required defaultValue={item?.kind ?? ""} missing="Choose what it is.">
       <option value="" disabled>Choose</option>{Object.entries(workKinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Field>
     <Field label="Title" name="title" required maxLength={300} defaultValue={item?.title} missing="Write the title." />
@@ -108,9 +110,9 @@ function WorkFields({ item, today }: { item?: WorkItem; today: string }) {
       <Field label="Year" name="year" type="number" inputMode="numeric" required min={1950} max={Number(today.slice(0, 4))} defaultValue={item?.year ?? Number(today.slice(0, 4))} missing="Write the year." />
       <Field as="select" label="Month (optional)" name="month" defaultValue={item?.month ?? ""}><option value="">Not known</option>{months().map((name, n) => <option key={name} value={n + 1}>{name}</option>)}</Field>
     </div>
-    <p className="meta">The academic year starts on 1 June. Without a month, the entry counts in the academic year that starts in that year.</p>
-    <Field label="DOI or link (optional)" name="link" maxLength={500} defaultValue={item?.link ?? ""} hint="For example 10.1000/xyz123, or a link that starts with https://. Files are not kept here." />
-  </>;
+    <p className={`meta ${styles.wide}`}>The academic year starts on 1 June. Without a month, the entry counts in the academic year that starts in that year.</p>
+    <div className={styles.wide}><Field label="DOI or link (optional)" name="link" maxLength={500} defaultValue={item?.link ?? ""} hint="For example 10.1000/xyz123, or a link that starts with https://. Files are not kept here." /></div>
+  </div>;
 }
 
 function Work({ person, current, query, open, adding }: { person: TeacherProfile; current: Scope; query: string; open?: string; adding: boolean }) {
@@ -155,7 +157,7 @@ async function Teachers({ current, query, department }: { current: Scope; query:
       <p className="meta">In order of name. Each teacher fills in their own profile.</p>
       <ul className="items only-phone">{teachers.map(t => <li key={t.teacher}><Link className={styles.open} href={open(t.teacher)}>{t.name}</Link>
         <p className="meta">{[t.designation, ...t.departments].filter(Boolean).join(", ") || "No department yet"}</p><p className="meta">Filled in: {filled(t).toLowerCase().replace("orcid id", "ORCID iD")}. Papers and other work: {entries(t.items).toLowerCase()}.</p></li>)}</ul>
-      <div className="table-scroll only-laptop"><table><thead><tr><th scope="col">Teacher</th><th scope="col">Department</th><th scope="col">Filled in</th><th scope="col">Papers and other work</th></tr></thead>
+      <div className="table-scroll only-laptop"><table className={styles.list}><thead><tr><th scope="col">Teacher</th><th scope="col">Department</th><th scope="col">Filled in</th><th scope="col">Papers and other work</th></tr></thead>
         <tbody>{teachers.map(t => <tr key={t.teacher}><th scope="row"><Link className={styles.open} href={open(t.teacher)}>{t.name}</Link>{t.designation && <span className="meta"> {t.designation}</span>}</th>
           <td>{t.departments.join(", ") || "None yet"}</td><td>{filled(t)}</td><td>{entries(t.items)}</td></tr>)}</tbody></table></div>
     </section>

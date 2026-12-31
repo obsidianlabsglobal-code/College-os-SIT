@@ -9,6 +9,10 @@
 .facts strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
 .facts p { margin: 0; }
 .facts a, .open { display: inline-flex; align-items: center; min-height: 44px; }
+.list td { vertical-align: middle; }
+/* Two answers beside each other on a laptop, so no box is a metre wide. */
+.two { display: grid; gap: 1rem; min-width: 0; }
+@media (min-width: 55rem) { .two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } .two > .wide { grid-column: 1 / -1; } }
 .printOnly { display: none; }
 
 @media print {
