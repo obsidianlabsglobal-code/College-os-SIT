@@ -31,7 +31,7 @@ test("a head asks, a student answers in one form and changes it, the teacher rea
     await db.query("INSERT INTO membership (institution_id,account_id,role) SELECT $1,a,'student' FROM unnest($2::text[]) a", [f.institution, mates]);
     await db.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4)", [f.institution, course, f.department, name]);
     await db.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [f.institution, offering, course, f.section, f.term]);
-    await db.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1,$2,a,'student' FROM unnest($3::text[]) a UNION ALL SELECT $1,$2,id,CASE WHEN email=$4 THEN 'student' ELSE 'faculty' END FROM "user" WHERE email IN ($4,$5)`,
+    await db.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1::uuid,$2::uuid,a,'student' FROM unnest($3::text[]) a UNION ALL SELECT $1,$2,id,CASE WHEN email=$4 THEN 'student' ELSE 'faculty' END FROM "user" WHERE email IN ($4,$5)`,
       [f.institution, offering, mates, demoEmail("student"), demoEmail("faculty")]);
 
     const head = await (await browser.newContext()).newPage();
