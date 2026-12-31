@@ -1,13 +1,24 @@
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; }
-.figures div { display: grid; gap: .125rem; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.figures div { display: grid; gap: .125rem; align-content: space-between; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .figures dt { color: var(--muted); font-size: var(--text-sm); }
 .figures dd { margin: 0; font-size: var(--text-xl); font-weight: 650; font-variant-numeric: tabular-nums; }
 .fail { color: var(--warning-ink, var(--warning)); font-weight: 600; }
 /* Why a subject is failed: a sentence, so it wraps although the grade above it does not. */
-.why { display: block; max-width: 22rem; font-weight: 400; white-space: normal; }
+.why { display: block; max-width: 14rem; font-weight: 400; white-space: normal; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
 .targets { display: flex; flex-wrap: wrap; gap: .375rem .875rem; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+/* A list inside a list of subjects: no line above each grade. */
+.targets > li { padding: 0; border: 0; }
 .inline { display: inline; }
+/* One subject on a phone: its name and grade, then its marks in one row with a small word above each. */
+@media (max-width: 54.99rem) {
+  table.sheet tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem .75rem; align-items: start; }
+  table.sheet tr > * { padding: 0; }
+  table.sheet tr > th, table.sheet tr > .grade { grid-column: 1 / -1; }
+  table.sheet td[data-label]::before { content: attr(data-label); display: block; }
+  table.sheet td.grade[data-label]::before { content: attr(data-label) " "; display: inline; }
+}
+@media (min-width: 55rem) { table.sheet td:global(.entry) { min-width: 10.5rem; } }
 .tries { margin: .25rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
 .cards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 55rem) { .cards { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); } }

@@ -40,7 +40,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
       {data.semesters.filter(s => !params.sem || String(s.semester) === params.sem).map(s => <section key={s.semester} className="panel stack" aria-labelledby={`sem-${s.semester}`}>
         <div className="row spread"><h2 id={`sem-${s.semester}`}>Semester {s.semester}</h2>
           <span className="tag">{s.sgpa !== null ? `SGPA ${s.sgpa.toFixed(2)} · ${s.credits} credits` : "No credits entered"}</span></div>
-        <table className={marks.sheet} aria-label={`Semester ${s.semester} results`}>
+        <table className={`${marks.sheet} ${styles.sheet}`} aria-label={`Semester ${s.semester} results`}>
           <thead><tr><th scope="col">Subject</th><th scope="col">Credits</th><th scope="col">Internal</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Grade</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>{s.courses.map(c => <tr key={c.id}>
             <th scope="row"><span className="nx-subject" data-hue={subjectHue(c.course_name ?? c.course_code)}>{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</span>
@@ -49,7 +49,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
             <td data-label="Internal" className={marks.num}>{c.internal_marks} / 50</td>
             <td data-label="Exam" className={marks.num}>{c.external_marks === null ? "Absent" : `${c.external_marks} / 50`}</td>
             <td data-label="Total" className={marks.num}>{c.total === null ? "—" : `${c.total} / 100`}</td>
-            <td data-label="Grade" className={c.passed ? marks.num : `${marks.num} ${styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className={`meta ${styles.why}`}>{c.reason}</span>}</td>
+            <td data-label="Grade" className={`${marks.num} ${styles.grade} ${c.passed ? "" : styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className={`meta ${styles.why}`}>{c.reason}</span>}</td>
             <td className="entry"><ActionForm action={resultsAction} context={current} operation="remove" label={c.tries.length > 1 ? `Remove try ${c.tries.at(-1)!.attempt}` : "Remove"} secondary>
               <input type="hidden" name="entry" value={c.tries.at(-1)!.id} /></ActionForm></td>
           </tr>)}</tbody>
@@ -72,11 +72,11 @@ function Summary({ data }: { data: NonNullable<Awaited<ReturnType<typeof myResul
     <h2 id="summary-title">Your CGPA</h2>
     <dl className={styles.figures}>
       <div><dt>CGPA</dt><dd>{o ? o.cgpa.toFixed(2) : "—"}</dd></div>
-      <div><dt>Percentage (CGPA × 10)</dt><dd>{o ? `${o.percent.toFixed(2)}%` : "—"}</dd></div>
+      <div><dt>Percentage</dt><dd>{o ? `${o.percent.toFixed(2)}%` : "—"}</dd></div>
       <div><dt>Credits counted</dt><dd>{o?.credits ?? 0}</dd></div>
       <div><dt>Subjects to clear</dt><dd>{data.backlogs.length}</dd></div>
     </dl>
-    {o && <p className="meta">At this CGPA the class would be: <strong>{o.standing}</strong>. VTU needs a CGPA of at least 5.0 for the degree.</p>}
+    {o && <p className="meta">The percentage is the CGPA × 10. At this CGPA the class would be: <strong>{o.standing}</strong>. VTU needs a CGPA of at least 5.0 for the degree.</p>}
     <ReviewDates data={data} />
   </section>;
 }
@@ -91,7 +91,7 @@ function ExamTargets({ targets, query }: { targets: Awaited<ReturnType<typeof ex
       {t.internal === null ? <span className="meta">No internal marks published yet.</span>
         : !t.eligible ? <span className={styles.fail}>Internal {t.internal} of 50 is below the {CIE_MIN} needed to sit the exam. <Link href={`/eligibility?${query}`}>Check eligibility</Link></span>
         : <><span>Internal {t.internal} of 50 · to pass you need <strong>{t.pass} of 50</strong> in the exam</span>
-          <ul className={styles.targets} aria-label={`Exam marks needed for each grade in ${t.course}`}>{t.targets.map(g =>
+          <ul className={styles.targets} aria-label={`Exam marks needed for each grade in ${t.course}`}>{t.targets.filter((g, n) => !n || g.needed === null || g.needed !== t.targets[n - 1].needed).map(g =>
             <li key={g.letter}>{g.letter}: {g.needed === null ? "out of reach" : g.needed}</li>)}</ul></>}
     </li>)}</ul>
   </section>;
