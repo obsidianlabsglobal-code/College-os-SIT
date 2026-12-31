@@ -11,7 +11,7 @@ import { changeClass, sessionDetail } from "../lib/academic-day";
 import { createRequest } from "../lib/connected";
 import { automationOverview, cancelJob, effortSummary, markNotificationRead, notifications, retryJob, runJobs, setRuleState } from "../lib/automation";
 import { db } from "../lib/db";
-import { nightForecast } from "../lib/night-forecast";
+import { nextNight, nightForecast } from "../lib/night-forecast";
 import type { Scope } from "../lib/scope";
 import { fixtures as f, demoEmail } from "../scripts/fixtures";
 
@@ -316,4 +316,33 @@ test("news about a team and a closed report count too: the office never reads le
   const { most } = await nightForecast(i), count = async () => Number((await owner.query("SELECT count(*) FROM notification WHERE recipient_id=$1", [people.student])).rows[0].count), before = await count();
   await drain();
   assert.deepEqual([most, await count() - before], [3, 3]);
+});
+
+test("a homework reminder set for a later hour counts for tonight, and the run then sends exactly that", async () => {
+  await owner.query("DELETE FROM automation_setting");
+  await owner.query("UPDATE job SET status='cancelled',finished_at=now() WHERE status IN ('queued','running')");
+  // Two are due for a reminder before the night, one of them handed in; the third falls due half an hour after it.
+  const [soon, done, later] = [await publish(), await publish(), await publish()], work = [soon, done, later];
+  const triggers = (state: "ENABLE" | "DISABLE") => owner.query(`ALTER TABLE assignment ${state} TRIGGER USER`);
+  await triggers("DISABLE");
+  try {
+    await owner.query(`UPDATE assignment SET deadline=clock_timestamp()+interval '24 hours'+(${nextNight}-clock_timestamp())/2 WHERE id=ANY($1)`, [[soon, done]]);
+    await owner.query(`UPDATE assignment SET deadline=${nextNight}+interval '24 hours 30 minutes' WHERE id=$1`, [later]);
+    await drain();
+    assert.deepEqual((await Promise.all(work.map(id => jobFor(id, "assignment-deadline-reminder")))).map(([j]) => [j.status, j.run_after > new Date()]),
+      [["queued", true], ["queued", true], ["queued", true]], "each waits for its own hour");
+    await submitAssignment(as("student", "student"), done, randomUUID(), "Done.", null);
+    await drain();
+    const forecast = await nightForecast(f.institution);
+    assert.equal(forecast.most, 1);
+    // The hours until the end of the run pass; what was published this morning was published yesterday.
+    const { rows: [{ gap }] } = await owner.query<{ gap: string }>(`SELECT (${nextNight}-clock_timestamp())::text AS gap`);
+    await owner.query("UPDATE assignment SET deadline=deadline-$2::interval WHERE id=ANY($1)", [work, gap]);
+    await owner.query("UPDATE job SET run_after=run_after-$1::interval WHERE status='queued'", [gap]);
+    await owner.query("UPDATE notification SET created_at=created_at-interval '1 day' WHERE entity_id=ANY($1)", [work]);
+    await drain();
+    const { rows } = await owner.query<{ n: number }>("SELECT count(*)::int AS n FROM notification WHERE kind='reminder' AND entity_id=ANY($1) GROUP BY recipient_id", [work]);
+    assert.deepEqual([rows.length, Math.max(...rows.map(r => r.n))], [forecast.students, forecast.most]);
+    assert.deepEqual((await Promise.all(work.map(id => inbox("student", "student", id)))).map(list => list.filter(n => n.kind === "reminder").length), [1, 0, 0]);
+  } finally { await triggers("ENABLE"); }
 });
