@@ -200,7 +200,22 @@ test("training, mentoring, funding, projects, papers and duties come from their 
     const fdp = await fact(me, "fdp_attended");
     assert.deepEqual([fdp.value, fdp.count, fdp.items.map(x => x.title)], ["12.5 hours in 1 programme", 1, ["Power course"]]);
     assert.match(fdp.basis, /1 more waits/);
-    assert.equal((await fact(principal, "fdp_attended")).href, null, "the principal has no such page, so no dead link");
+    assert.equal((await fact(hod, "fdp_attended")).items.length, 1, "the head of the department it was sent to");
+    // Training sent to another department, and funding before its own head and then the principal were given it, are not on those people's own pages.
+    const { rows: [far] } = await owner.query<{ id: string }>("INSERT INTO department (institution_id,name) VALUES ($1,'Far department') RETURNING id", [i]); made.push(["department", far.id]);
+    await add("development_record", training, [me.account, far.id, "Far course", "2020-01-05", 3, "x", "verified", hod.account, "2020-01-06", "Seen"]);
+    assert.deepEqual([(await fact(me, "fdp_attended")).items.length, (await fact(hod, "fdp_attended")).items.length, (await fact(principal, "fdp_attended")).value], [2, 1, null]);
+    assert.deepEqual([(await fact(principal, "fdp_attended")).href, (await fact(principal, "fdp_attended")).basis], [null, "No training this year that your own pages show you."], "no dead link, and no false 'none'");
+
+    const call = await add("grant_call", "funder,title,closes_on,max_paise,created_by", ["Made-up fund", "Made-up call", "2020-12-31", 100000, principal.account]);
+    const asked = await add("grant_application", "call_id,department_id,applicant_id,title,summary,state,created_at", [call, f.department, me.account, "New bench", "x", "hod_review", "2020-01-01"]);
+    const step = (seq: number, action: string, actor: string) => owner.query("INSERT INTO grant_step (institution_id,application_id,seq,action,actor_id) VALUES ($1,$2,$3,$4,$5)", [i, asked, seq, action, actor]);
+    const funding = async () => Promise.all([me, hod, principal].map(async who => (await fact(who, "grants")).items.length));
+    try {
+      await step(1, "submitted", me.account); assert.deepEqual(await funding(), [1, 1, 0], "the principal hears of it once the head has approved it");
+      await step(2, "hod_approved", hod.account); assert.deepEqual(await funding(), [1, 1, 1]);
+      await owner.query("UPDATE grant_application SET department_id=$3 WHERE institution_id=$1 AND id=$2", [i, asked, far.id]); assert.deepEqual(await funding(), [1, 0, 1], "not the head of another department");
+    } finally { await owner.query("DELETE FROM grant_step WHERE institution_id=$1 AND application_id=$2", [i, asked]); }
 
     const pair = await add("mentor_assignment", "mentor_id,student_id,assigned_by,started_at,ended_at", [me.account, id.get("student"), hod.account, "2019-08-01", "2020-01-10"]);
     assert.deepEqual([(await fact(me, "mentees")).count, (await fact(me, "mentees", 2020)).value, (await fact(me, "mentees")).items.length], [1, null, 0], "a count, never the students' names");

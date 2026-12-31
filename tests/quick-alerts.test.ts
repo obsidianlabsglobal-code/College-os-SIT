@@ -322,7 +322,7 @@ test("the hourly schedule sends what fell due while nobody used the app; two run
   assert.deepEqual([await about(), await rows("SELECT looked_at,asked FROM quick_alert_pass")], [0, waiting], "a refused call looks at nothing");
   const both = await Promise.all([call(`Bearer ${secret}`), call(`Bearer ${secret}`)]);
   assert.deepEqual(both.map(r => r.status), [200, 200]);
-  assert.deepEqual((await Promise.all(both.map(r => r.json() as Promise<{ status: string }>))).map(r => r.status).sort(), ["done", "nothing due"]);
+  assert.deepEqual((await Promise.all(both.map(r => r.json() as Promise<{ status: string }>))).map(r => r.status).sort(), ["looked", "sent"]);
   assert.deepEqual([await about(), calls.length], [1, 1], "one line in the app, one phone rung once");
   assert.deepEqual(await night(), last, "it is not the night run, and does not say that one was");
   // The database is away: an answer without a reason in it.

@@ -115,7 +115,8 @@ export async function studentRecordPage(scope: Scope, student: string): Promise<
 
   const every = now.map(s => {
     const course = eligibility.find(c => c.offering_id === s.id), row = course?.rows[0], full = own || s.teaches || s.heads;
-    const recorded = row ? row.counted + row.excused : 0, count = { present: row?.present ?? 0, recorded };
+    // As the exam counts it and My academics shows it: an absence that was excused is left out, for everybody who reads this page.
+    const recorded = row?.counted ?? 0, count = { present: row?.present ?? 0, recorded };
     const subject: RecordSubject = { id: s.id, course: s.course, section: s.section,
       attendance: own || s.class_mentor || s.teaches || s.heads ? { ...count, excused: row?.excused ?? 0, share: attendanceShare(count.present, recorded), target: s.target, college: s.college, below: isBelow(count.present, recorded, s.target) } : null,
       tests: s.active && (own || mentoring || s.teaches) ? entries.filter(e => e.offering_id === s.id).map(({ name, marks, max_marks, absent }) => ({ name, marks, max_marks, absent })) : null,

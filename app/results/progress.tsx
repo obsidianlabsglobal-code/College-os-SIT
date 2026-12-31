@@ -78,12 +78,12 @@ export function AfterResults({ data, current, chosen }: { data: Data; current: S
     </form>
     {course && <>
       <h3>{course.course_code}: {course.external_marks} of 50 in the exam, grade {course.letter}</h3>
-      {rows.length ? <table className={marks.sheet} aria-label={`What more exam marks change in ${course.course_code}`}>
+      {rows.length ? <table className={`${marks.sheet} ${styles.sheet}`} aria-label={`What more exam marks change in ${course.course_code}`}>
         <thead><tr><th scope="col">If the exam marks go up by</th><th scope="col">Exam</th><th scope="col">Grade</th><th scope="col">SGPA, semester {course.semester}</th><th scope="col">CGPA</th></tr></thead>
         <tbody>{rows.map(g => <tr key={g.more}>
-          <th scope="row">{g.more} {g.more === 1 ? "mark" : "marks"}</th><td data-label="Exam" className={marks.num}>{g.exam} / 50</td>
+          <th scope="row">+{g.more} {g.more === 1 ? "mark" : "marks"}</th><td data-label="Exam" className={marks.num}>{g.exam} / 50</td>
           <td data-label="Grade" className={marks.num}>{g.letter}{g.passed && !course.passed ? " (pass)" : ""}</td>
-          <td data-label={`SGPA, semester ${course.semester}`} className={marks.num}>{g.sgpa?.toFixed(2) ?? "—"}</td><td data-label="CGPA" className={marks.num}>{g.cgpa?.toFixed(2) ?? "—"}</td></tr>)}</tbody>
+          <td data-label="SGPA" className={marks.num}>{g.sgpa?.toFixed(2) ?? "—"}</td><td data-label="CGPA" className={marks.num}>{g.cgpa?.toFixed(2) ?? "—"}</td></tr>)}</tbody>
       </table> : <p>{course.letter === "O" ? "This is already the highest grade." : "More exam marks cannot change this grade."}{course.letter === "F" ? " Your internal marks are too low." : ""}</p>}
       <div className={styles.cards}>
         <div className={styles.card}><ActionForm action={resultsAction} context={current} operation="review-date" label="Save date">{hidden}

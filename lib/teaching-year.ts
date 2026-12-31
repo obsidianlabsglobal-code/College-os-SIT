@@ -3,8 +3,10 @@ import { courseFeedbackYear } from "./course-feedback";
 import { db } from "./db";
 import { dutyLabel, type Duty } from "./delegation";
 import { internalScore, LOW_MARKS_PERCENT } from "./internal-marks";
+import { viewerLocale } from "./locale-format";
 import { rupees, stateLabels } from "./research-grants";
 import type { Scope } from "./scope";
+import { dateFormat } from "./time-format";
 
 // What College OS already knows of one teacher's academic year (1 June to 31 May), counted from its own records and typed by nobody.
 // Every fact says what it was counted from. A number that rests on too little says that in words and gives no share, because a college that
@@ -92,10 +94,14 @@ const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) 
     ((SELECT count(*) FROM parent_teacher_meeting p WHERE p.institution_id=$1 AND p.scheduled_by=$4 AND p.cancelled_at IS NULL AND p.starts_at<@y.span AND p.starts_at<=now()
         AND EXISTS (SELECT 1 FROM parent_teacher_outcome po WHERE (po.institution_id,po.meeting_id)=(p.institution_id,p.id)))
       +(SELECT count(*) FROM guardian_meeting g WHERE g.institution_id=$1 AND g.faculty_id=$4 AND g.starts_at<@y.span AND g.attendance_recorded_at IS NOT NULL))::int AS parent_meetings,
+    -- Training and funding: only what this reader's own pages show them (lib/faculty-records.ts, lib/research-grants.ts).
     ${list("r.title,to_char(r.completed_on,'YYYY-MM-DD') AS day,r.hours::float8 AS hours,r.state",
-      "development_record r WHERE r.institution_id=$1 AND r.faculty_id=$4 AND r.state<>'returned' AND r.completed_on>=y.first AND r.completed_on<y.next", "day DESC,title")} AS fdp,
+      `development_record r WHERE r.institution_id=$1 AND r.faculty_id=$4 AND r.state<>'returned' AND r.completed_on>=y.first AND r.completed_on<y.next
+        AND ($2=$4 OR $3='hod' AND EXISTS (SELECT 1 FROM membership vh WHERE vh.institution_id=$1 AND vh.account_id=$2 AND vh.role='hod' AND vh.ended_at IS NULL AND vh.department_id=r.department_id))`, "day DESC,title")} AS fdp,
     ${list("g.title,g.state,g.awarded_paise::float8 AS awarded", `grant_application g WHERE g.institution_id=$1 AND g.applicant_id=$4 AND g.state NOT IN ('draft','withdrawn')
-      AND (g.created_at<@y.span OR EXISTS (SELECT 1 FROM grant_step gs WHERE gs.institution_id=$1 AND gs.application_id=g.id AND gs.action IN ('submitted','awarded') AND gs.at<@y.span))`, "title")} AS grants,
+      AND (g.created_at<@y.span OR EXISTS (SELECT 1 FROM grant_step gs WHERE gs.institution_id=$1 AND gs.application_id=g.id AND gs.action IN ('submitted','awarded') AND gs.at<@y.span))
+      AND ($2=$4 OR $3='hod' AND EXISTS (SELECT 1 FROM membership vh WHERE vh.institution_id=$1 AND vh.account_id=$2 AND vh.role='hod' AND vh.ended_at IS NULL AND vh.department_id=g.department_id) AND EXISTS (SELECT 1 FROM grant_step gh WHERE gh.institution_id=$1 AND gh.application_id=g.id AND gh.action='submitted')
+        OR $3='principal' AND EXISTS (SELECT 1 FROM grant_step gh WHERE gh.institution_id=$1 AND gh.application_id=g.id AND gh.action='hod_approved'))`, "title")} AS grants,
     -- A project shared only with its department stays there: a head of another department and the principal do not learn of it here either.
     ${list("p.title,p.state", `research_project p WHERE p.institution_id=$1 AND p.lead_id=$4 AND p.state IN ('approved','completed') AND p.created_at<upper(y.span)
       AND (p.state='approved' OR EXISTS (SELECT 1 FROM research_milestone rm WHERE rm.institution_id=$1 AND rm.project_id=p.id AND rm.done_at>=lower(y.span)))
@@ -168,8 +174,8 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
   const cie: YearFact = { key: "cie_pass", label: "Internal marks", href: page(mine || head, "/marks"),
     value: !results.length ? null : fewMarks ? `Published for ${results.length} of ${all}` : `${Math.round(100 * passed(results) / results.length)}% passing`,
     count: !results.length || fewMarks ? null : Math.round(100 * passed(results) / results.length),
-    basis: !results.length ? "No internal marks published this year." : fewMarks ? `Too few for a fair share: marks are published for ${results.length} of ${all} students, counted once a subject.`
-      : `Students with ${LOW_MARKS_PERCENT}% or more, from ${some(tests, "published test")} and ${some(results.length, "student")}, counted once a subject.`,
+    basis: !results.length ? "No internal marks published this year." : fewMarks ? `Too few for a fair share: marks are published for ${results.length} of ${all}, one for each student in each subject.`
+      : `Students with ${LOW_MARKS_PERCENT}% or more, from ${some(tests, "published test")} and ${some(results.length, "result")}, one for each student in each subject.`,
     items: r.courses.flatMap(c => { const rows = results.filter(x => x.offering === c.id); return rows.length ? [{ title: `${c.course} · ${c.section}`, detail: `${passed(rows)} of ${rows.length} passing` }] : []; }) };
 
   const met = r.mentee_meetings + r.parent_meetings, checked = r.fdp.filter(x => x.state === "verified"), waiting = r.fdp.length - checked.length;
@@ -182,10 +188,10 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
       basis: met ? `Written in the proctor diary, with ${r.met} of ${some(r.mentees, "student")}, and meetings with parents.` : "No meeting written in the proctor diary this year.",
       items: [...r.mentee_meetings ? [{ title: "With students", detail: some(r.mentee_meetings, "meeting") }] : [], ...r.parent_meetings ? [{ title: "With parents", detail: some(r.parent_meetings, "meeting") }] : []] },
     { key: "fdp_attended", label: "Training and development", value: checked.length ? `${some(hours, "hour")} in ${some(checked.length, "programme")}` : null, count: checked.length || null,
-      basis: `${checked.length ? "Checked by a head of department." : waiting ? "Nothing checked by a head of department yet." : "No training recorded this year."}${waits}`,
-      href: page(mine || head, "/growth", "#dev-title"), items: checked.map(x => ({ title: x.title, detail: `${some(x.hours, "hour")}, finished ${x.day}` })) },
+      basis: `${checked.length ? "Checked by a head of department." : waiting ? "Nothing checked by a head of department yet." : mine ? "No training recorded this year." : "No training this year that your own pages show you."}${waits}`,
+      href: page(mine || head, "/growth", "#dev-title"), items: checked.map(x => ({ title: x.title, detail: `${some(x.hours, "hour")}, finished ${dateFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${x.day}T00:00:00Z`))}` })) },
     { key: "grants", label: "Research funding", value: r.grants.length ? `${some(r.grants.length, "application")}${awarded.length ? `, ${rupees(money)} awarded` : ""}` : null, count: r.grants.length || null,
-      basis: r.grants.length ? "Applications sent or awarded this year." : "No funding application sent this year.", href: page(true, "/growth"),
+      basis: r.grants.length ? "Applications sent or awarded this year." : mine ? "No funding application sent this year." : "No funding application this year that your own pages show you.", href: page(true, "/growth"),
       items: r.grants.map(g => ({ title: g.title, detail: `${stateLabels[g.state]}${g.awarded ? `, ${rupees(g.awarded)}` : ""}` })) },
     { key: "projects", label: "Research projects", value: r.projects.length ? some(r.projects.length, "project") : null, count: r.projects.length || null,
       basis: r.projects.length ? `Led and approved, running this year.${mine ? "" : " Projects kept inside their department are shown only there."}` : mine ? "No approved project led this year." : "No approved project shared with you this year.",
@@ -197,6 +203,6 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
       basis: r.roles.length ? "Duties given in College OS during this year." : "No other duty given in College OS this year.",
       items: r.roles.map(x => ({ title: x.role.startsWith("duty:") ? dutyLabel[x.role.slice(5) as Duty] : x.role, detail: x.n ? some(x.n, "exam sitting") : x.what })) },
     { key: "feedback", label: "Student feedback", value: r.feedback ? `${r.feedback.favourable}% say it goes well` : null, count: r.feedback?.favourable ?? null, href: page(true, "/feedback"), items: [],
-      basis: r.feedback ? `${some(r.feedback.answers, "answer")} without names, from ${some(r.feedback.courses, "class", "classes")} whose round has closed.` : "No feedback round with enough answers this year." },
+      basis: r.feedback ? `${some(r.feedback.answers, "answer")} without names, from ${some(r.feedback.courses, "class round")} that ${r.feedback.courses === 1 ? "has" : "have"} closed.` : "No feedback round with enough answers this year." },
   ];
 }

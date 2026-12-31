@@ -18,7 +18,7 @@ import styles from "./appraisal.module.css";
 
 export const metadata = { title: "Yearly appraisal" };
 
-const done = { saved: "Saved. Only you can see it until you send it.", sent: "Sent to your head of department. You can take it back until they have read it.", sent_principal: "Sent to the principal. You can take it back until they have read it.",
+const done = { saved: "Saved. Only you can see it until you send it.", sent: "Sent to your head of department. You can take it back until they approve it.", sent_principal: "Sent to the principal. You can take it back until they accept it.",
   taken_back: "Taken back. Change what you want and send it again.", with_principal: "Approved. It is with the principal now.", accepted: "Accepted. The teacher is told.", returned: "Sent back to the teacher with your comment.",
   on: "Turned on. Teachers can now write their year.", off: "Turned off. Nobody can open an appraisal now, and nothing was deleted." };
 
@@ -40,7 +40,7 @@ export default async function AppraisalPage({ searchParams }: { searchParams: Pr
     <PageHeader title={one ? one.teacher : "Yearly appraisal"} parent={one ? { href: `/appraisal?${query}&year=${one.year}`, label: "Yearly appraisal" } : { href: `/?${query}`, label: "Today" }}
       context={!state.on ? undefined : one ? `Yearly appraisal ${yearLabel(one.year)}` : teacher ? "Your year in numbers, in your words, and what comes next." : "Where each teacher's year stands."} />
     <DoneNotice done={params.done} messages={done} />
-    {!state.on ? current.role === "principal" ? <TurnOn current={current} state={state} /> : <p className="empty-state">{OFF} Your principal can start them.</p>
+    {!state.on ? current.role === "principal" ? <TurnOn current={current} state={state} /> : <p className="empty-state">{state.changedAt ? "Appraisals are turned off in your college now. What you wrote or sent is kept, and opens again when your principal turns them on." : `${OFF} Your principal can start them.`}</p>
       : <Framed fallback={<PageFrame label="Loading appraisals" shape={teacher ? "form-list" : "table"} />}>
         {one ? <><Decide a={one} current={current} /><Sheet a={one} college={workspace.name} f={f} /></>
           : teacher ? <Mine current={current} year={year} years={years} college={workspace.name} f={f} query={query} /> : <Everyone current={current} year={year} years={years} f={f} query={query} state={state} />}
@@ -94,8 +94,7 @@ async function Mine({ current, year, years, college, f, query }: { current: Scop
 const stepWords: Record<Step, string> = { none: "Not sent yet", returned: "Sent back", sent: "With the head of department", with_principal: "With the principal", accepted: "Accepted" };
 
 function Decide({ a, current }: { a: Appraisal; current: Scope }) {
-  const mine = current.role === "hod" ? "sent" : "with_principal";
-  if (a.state !== mine) return <p className={`meta ${styles.noPrint}`}>{stepWords[a.state === "draft" ? "none" : a.state]}. There is nothing for you to do.</p>;
+  if (current.role === "hod" ? a.state !== "sent" : a.state !== "with_principal" && !(a.state === "sent" && !a.withWhom.length)) return <p className={`meta ${styles.noPrint}`}>{stepWords[a.state === "draft" ? "none" : a.state]}. There is nothing for you to do.</p>;
   const hidden = <><input type="hidden" name="appraisal" value={a.id!} /><input type="hidden" name="revision" value={a.revision} /></>;
   return <section className={`panel stack ${styles.noPrint}`} aria-labelledby="decide-title">
     <h2 id="decide-title">Your answer</h2>

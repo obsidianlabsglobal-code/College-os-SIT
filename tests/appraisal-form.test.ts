@@ -77,5 +77,5 @@ test("the sheet that is read and printed has the kept numbers, the notes, the ta
   assert.match(went(await press("hod", { institution: f.institution, role: "hod", operation: "decide", appraisal: id, revision: "2", decision: "approve" })), /done=with_principal/);
   const a = (await routed(() => openAppraisal({ institution: f.institution, account: who.principal.id, role: "principal" }, id)))!;
   const text = renderToStaticMarkup(createElement(Sheet, { a, college: "Made up college", f: days })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(text, /Made up college .*Riya Rao .*as on \d{4}-05-31.*The teacher says this is wrong: Two classes are missing.*Circuits &amp; drives.*Two papers Papers 2.*Dev Iyer Approved .*Principal Not read yet/);
+  assert.match(text, /Made up college .*Riya Rao .*as on \d{4}-05-31.*The teacher says this is wrong: Two classes are missing.*Circuits &amp; drives.*Two papers Papers 2.*Dev Iyer Approved .*Principal Not accepted yet/);
 });

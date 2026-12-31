@@ -26,7 +26,7 @@ export const keptRecords: { what: string; why: string; long: string; for?: Scope
   { what: "Requests, leave, cases, fees and library loans", why: "So the office can answer you and settle them.", long: "Kept by the college." },
   { what: "Study tools you use here: goals, plans, cards, notes and questions", why: "Only to show them to you again.", long: "Until you remove them.", for: ["student"] },
   { what: "Your bus and stop", why: "To show your bus and tell the transport office how many people ride it.", long: "While you use a bus. Bus positions are deleted after 7 days." },
-  { what: "What you answer in course feedback", why: "So a teacher learns how a course goes. It is kept without your name, so nobody can show it to you, correct it or delete it for you.", long: "Yours to change until the round closes. Then only totals and lines without names stay.", for: ["student"] },
+  { what: "What you answer in course feedback", why: "So a teacher learns how a course goes. It is kept without your name, so nobody can show it to you, correct it or delete it for you.", long: "Yours to change until the round closes, while you are in the class. Then only totals and lines without names stay.", for: ["student"] },
   { what: "What you searched for", why: "To offer it to you again.", long: "90 days, or the college's own period." },
   { what: "Devices you are signed in on, and wrong password tries on your email", why: "To keep your account safe.", long: "Sign-ins end after 30 days without use. Wrong tries are kept 30 days." },
   { what: "Who opened your records, with the time", why: "So you can see it, and misuse can be found. You see it below.", long: "1 year.", for: ["student"] },

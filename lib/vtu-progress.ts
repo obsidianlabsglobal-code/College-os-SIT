@@ -85,7 +85,7 @@ export function yearSteps(subjects: Subject[]): YearStep[] {
   if (newest <= 2) {
     const short = first.filter(b => b.failed === "internal"), absent = first.filter(b => b.failed === "absent"), counted = sum(first) - sum(absent), all = sum(first);
     const step = (answer: YearStep["answer"], why: string, clause = "22OB 6.4(1)(a)") => steps.push({ year: 2, answer, why, clause, credits: all });
-    if (counted > FIRST_YEAR_CREDIT_LIMIT) step("no", `You have ${counted} credits to clear in semesters 1 and 2. The limit is ${FIRST_YEAR_CREDIT_LIMIT}.`);
+    if (counted > FIRST_YEAR_CREDIT_LIMIT) step("no", `You have ${counted} credits to clear in semesters 1 and 2. The limit is ${FIRST_YEAR_CREDIT_LIMIT}.${absent.length ? ` ${sum(absent)} more, where you were absent, are not in this count.` : ""}`);
     // The clause counts F and DX. It does not name AB, the grade for an absence.
     else if (all > FIRST_YEAR_CREDIT_LIMIT) step("ask", `You have ${all} credits to clear, ${sum(absent)} of them because you were absent. The limit is ${FIRST_YEAR_CREDIT_LIMIT}, and the rule does not say if an absence counts.`);
     // 22OB 6.4(1)(b): "The students who fail to satisfy CIE and attendance requirement shall repeat the courses whenever offered next and become eligible for the 2nd year."
@@ -93,8 +93,9 @@ export function yearSteps(subjects: Subject[]): YearStep[] {
     else if (missing.length) step("more", `So far ${all} credits to clear. The limit is ${FIRST_YEAR_CREDIT_LIMIT} for semesters 1 and 2 together. ${add}`);
     else step("yes", all ? `You have ${all} credits to clear in semesters 1 and 2. The limit is ${FIRST_YEAR_CREDIT_LIMIT}.` : "You have no credits to clear in semesters 1 and 2.");
   }
-  if (newest <= 4) {
-    const later = newest > 2 ? open.filter(b => b.semester > 2) : [], absent = later.filter(b => b.failed === "absent"), short = later.filter(b => b.failed === "internal");
+  // The step to year 3 is asked once the 2nd year has begun. Before that the 2nd year's own answer stands, and a "yes" further on would contradict a "no" there.
+  if (newest > 2 && newest <= 4) {
+    const later = open.filter(b => b.semester > 2), absent = later.filter(b => b.failed === "absent"), short = later.filter(b => b.failed === "internal");
     // 22OB 6.4(3)(a), from the 3rd semester: a student with an F "shall be allowed to move forward to the next semester (odd /even) irrespective of several "F" grades".
     // 22OB 6.4(2): with too few internal marks the student moves forward too, and "shall mandatorily obtain the required CIE in the subsequent semester".
     steps.push({ year: 3, credits: sum(open), ...absent.length

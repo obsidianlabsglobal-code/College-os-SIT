@@ -58,6 +58,7 @@ test("to the 2nd year: more than 16 credits of F or DX in semesters 1 and 2 stop
   assert.deepEqual(second(...ok, ...failing(1, 4, short)), ["ask", 4], "a subject to repeat for its internal marks is not settled by the words");
   assert.deepEqual(second(...ok, ...failing(1, 12), ...failing(2, 8, away)), ["ask", 20], "the clause does not name an absence");
   assert.deepEqual(second(...ok, ...failing(1, 20), ...failing(2, 8, away)), ["no", 28], "enough without the absences");
+  assert.match(yearSteps([...ok, ...failing(1, 20), ...failing(2, 8, away)])[0].why, /20 credits to clear in semesters 1 and 2\. The limit is 16\. 8 more, where you were absent, are not in this count\.$/);
   assert.deepEqual(second(ok[0]), ["more", 0], "semester 2 is not typed yet");
   assert.deepEqual(second(ok[0], ...failing(1, 20)), ["no", 20], "already too many");
   assert.deepEqual(second(...ok, subject(1, "ZC", 20, exam, pass)), ["yes", 0], "cleared credits are gone");
@@ -67,7 +68,8 @@ test("to the 3rd and 4th year, the edges of the years, and lateral entry", () =>
   const years = (...subjects: Subject[]) => yearSteps(subjects).map(s => `${s.year} ${s.answer}`);
   const first = [subject(1, "ZA", 4, pass), subject(2, "ZB", 4, pass)];
   assert.deepEqual(years(), []);
-  assert.deepEqual(years(...first), ["2 yes", "3 yes", "4 yes"]);
+  assert.deepEqual(years(...first), ["2 yes", "4 yes"]);
+  assert.deepEqual(years(...first, ...failing(1, 20)), ["2 no", "4 no"], "no yes to the 3rd year beside a no to the 2nd");
   assert.deepEqual(years(...first, subject(3, "ZC", 4, pass)), ["3 yes", "4 yes"], "the 2nd year is behind");
   assert.deepEqual(years(...first, ...failing(3, 20), ...failing(4, 20)), ["3 yes", "4 yes"], "no limit from semester 3 on (22OB 6.4(3)(a))");
   assert.deepEqual(years(...first, ...failing(4, 4, short)), ["3 yes", "4 yes"], "too few internal marks: forward, and get them next semester (22OB 6.4(2))");

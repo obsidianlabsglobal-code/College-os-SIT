@@ -50,8 +50,8 @@ export function Sheet({ a, college, f }: { a: Appraisal; college: string; f: Day
       <h2 id="sheet-sign">Sent and read</h2>
       <div className={styles.sign}>
         <div>Teacher<br /><strong>{a.teacher}</strong>{a.sentAt && <><br />Sent {f.day(a.sentAt)}</>}</div>
-        <div>Head of department<br />{a.head ? <><strong>{a.head.name}</strong><br />Approved {f.day(a.head.at)}</> : a.state === "sent" ? "Not read yet" : "Went straight to the principal"}</div>
-        <div>Principal<br />{a.principal ? <><strong>{a.principal.name}</strong><br />Accepted {f.day(a.principal.at)}</> : "Not read yet"}</div>
+        <div>Head of department<br />{a.head ? <><strong>{a.head.name}</strong><br />Approved {f.day(a.head.at)}</> : a.state === "sent" ? "Not approved yet" : "Went straight to the principal"}</div>
+        <div>Principal<br />{a.principal ? <><strong>{a.principal.name}</strong><br />Accepted {f.day(a.principal.at)}</> : "Not accepted yet"}</div>
       </div>
       <p className={`meta ${styles.printOnly}`}>Printed {f.day(new Date())}.</p>
     </section>

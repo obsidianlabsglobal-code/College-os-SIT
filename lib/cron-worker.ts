@@ -46,7 +46,7 @@ export async function handleCronLook(request: Request, { env, look }: { env: Env
   if (no) return no;
   try {
     const pass = await look();
-    return Response.json({ status: pass ? "done" : "nothing due" }, { headers });
+    return Response.json({ status: pass ? "sent" : "looked" }, { headers });
   } catch (error) {
     console.error("Hosted look for due work failed", { code: (error as { code?: string })?.code ?? "unknown" });
     return Response.json({ status: "unavailable" }, { status: 503, headers });

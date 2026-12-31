@@ -218,8 +218,23 @@ test("nobody signs their own: a head's goes straight to the principal, and so do
   await assert.rejects(decideAppraisal(rulerPrincipal, { appraisal: theirs.id, revision: 2, decision: "approve" }), /Nobody signs/);
   assert.equal((await myWork(rulerPrincipal, "q")).filter(w => w.source === "Appraisals" && w.title.includes("ruler")).length, 0);
   assert.equal((await decideAppraisal(one("principal"), { appraisal: theirs.id, revision: 2, decision: "approve" })).state, "accepted");
+  // The only principal cannot send their own: a head's approval would leave it with nobody.
+  const others = "UPDATE membership SET ended_at=$3 WHERE institution_id=$1 AND role='principal' AND account_id<>$2 AND (ended_at IS NULL)=($3::timestamptz IS NOT NULL)";
+  await clean(); await on();
+  await owner.query(others, [f.institution, ruler.account, new Date()]);
+  try { await assert.rejects(send(ruler), /only principal/); } finally { await owner.query(others, [f.institution, ruler.account, null]); }
+  // The teacher leaves the department after sending: no head can read it any more, so the principal answers in their place, and not before.
+  const teacher = one("faculty"); await send(teacher); const left = await row(teacher), answer = { appraisal: left.id, revision: 1, decision: "approve" };
+  await assert.rejects(decideAppraisal(one("principal"), answer), /reads it first/);
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL", [f.institution, teacher.account]);
+  try {
+    await assert.rejects(decideAppraisal(one("hod"), answer), refused);
+    assert.deepEqual((await openAppraisal(one("principal"), left.id))!.withWhom, []);
+    assert.equal((await decideAppraisal(one("principal"), answer)).state, "accepted");
+    assert.equal((await decideAppraisal(one("principal"), answer)).state, "accepted", "pressed twice");
+  } finally { await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='faculty'", [f.institution, teacher.account]); }
   // The table refuses it too, whatever the app does.
-  await assert.rejects(owner.query("UPDATE teacher_year SET principal_by=teacher_id WHERE id=$1", [theirs.id]), /check constraint/);
+  await assert.rejects(owner.query("UPDATE teacher_year SET principal_by=teacher_id WHERE id=$1", [left.id]), /check constraint/);
 });
 
 test("what was sent does not move when the records do, and only the numbers the teacher saw can be sent", async () => {

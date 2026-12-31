@@ -207,10 +207,14 @@ export async function saveAppraisal(scope: Scope, raw: unknown, read: YearReader
     if (!v.send) { await audit(client, scope, saved.id, "appraisal.saved", saved.revision); return "saved"; }
 
     if (v.seen !== factsMark(facts)) throw new WorkflowError("Some of the numbers changed since you opened this page. Copy anything you just typed, refresh, look at them and send it again.");
-    const { rows: [to] } = await client.query<{ head: boolean; principal: boolean }>(`SELECT
+    const { rows: [to] } = await client.query<{ head: boolean; principal: boolean; only_principal: boolean }>(`SELECT
+        EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id<>$2 AND role='principal' AND ended_at IS NULL) AS only_principal,
         NOT EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)
           AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.role='hod' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${headOf("$2", "m.account_id")}) AS head,
         EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id<>$2 AND role='principal' AND ended_at IS NULL) AS principal`, [scope.institution, scope.account]);
+    // The principal who teaches cannot accept their own, so a head's approval would leave it with nobody.
+    if (to.only_principal) throw new WorkflowError("You are the only principal, so nobody could accept it. Ask the office to add another reader first.");
     if (!to.head && !to.principal) throw new WorkflowError("There is nobody else at the college who can read it yet. Ask the office to add the principal.");
     // A project may be shared with its department only, and the principal reads this too: its title stays out, the number stays.
     const kept: Kept = { facts: facts.map(f => ({ ...f, href: null, items: f.key === "projects" ? [] : f.items.slice(0, 200) })), past: withResults(due, results) };
@@ -260,8 +264,11 @@ export async function decideAppraisal(scope: Scope, raw: unknown): Promise<{ sta
     // The same press arriving twice.
     const by = v.decision === "return" ? row.returned_by : scope.role === "hod" ? row.head_by : row.principal_by;
     if (row.state === next && row.revision === v.revision + 1 && by === scope.account) return { state: next, year: row.year };
-    if (row.state === "sent" && scope.role === "principal") throw new WorkflowError("The head of department reads it first.");
-    if (row.state !== mine || row.revision !== v.revision) throw new WorkflowError("This was changed or already decided. Refresh to see where it stands.");
+    // With no head left who could read it (the teacher or the head has gone), the principal answers in the head's place.
+    const alone = row.state === "sent" && scope.role === "principal" && !(await client.query<{ ok: boolean }>(`SELECT EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.role='hod' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${headOf("$2", "m.account_id")}) AS ok`,
+      [scope.institution, row.teacher_id])).rows[0].ok;
+    if (row.state === "sent" && scope.role === "principal" && !alone) throw new WorkflowError("The head of department reads it first.");
+    if (!alone && row.state !== mine || row.revision !== v.revision) throw new WorkflowError("This was changed or already decided. Refresh to see where it stands.");
     if (next === "draft") await client.query(`UPDATE teacher_year SET ${again},returned_by=$3,returned_at=clock_timestamp(),comment=$4 WHERE institution_id=$1 AND id=$2`, [scope.institution, row.id, scope.account, v.comment]);
     else await client.query(`UPDATE teacher_year SET state=$3,revision=revision+1,updated_at=clock_timestamp(),${scope.role === "hod" ? "head_by=$4,head_at" : "principal_by=$4,principal_at"}=clock_timestamp() WHERE institution_id=$1 AND id=$2`,
       [scope.institution, row.id, next, scope.account]);

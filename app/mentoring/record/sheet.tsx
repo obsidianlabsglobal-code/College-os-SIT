@@ -4,11 +4,12 @@ import { PageHeader } from "../../page-header";
 import type { RecordSubject, StudentRecordPage } from "../../../lib/student-record-page";
 import { kindNames, type Kind } from "../../../lib/degree-records";
 import { viewerLocale } from "../../../lib/locale-format";
+import { twelveHourFormat } from "../../../lib/time-format";
 import { PrintButton } from "../print-button";
 import styles from "./record.module.css";
 
 const attendance = (s: RecordSubject) => !s.attendance ? null : !s.attendance.recorded ? "No class recorded yet"
-  : <><strong>{s.attendance.share}%</strong> <span className="meta">{s.attendance.present} of {s.attendance.recorded}, {s.attendance.college ? "minimum" : "target"} {s.attendance.target}%{s.attendance.excused ? `, ${s.attendance.excused} excused` : ""}</span>
+  : <><strong>{s.attendance.share}%</strong> <span className="meta">{s.attendance.present} of {s.attendance.recorded}, {s.attendance.college ? "minimum" : "target"} {s.attendance.target}%{s.attendance.excused ? `, ${s.attendance.excused} excused and not counted` : ""}</span>
     {s.attendance.below && <> <span className="tag tag-attention">Below</span></>}</>;
 const tests = (s: RecordSubject) => s.tests ? s.tests.length ? s.tests.map((t, n) => <span key={n} className={styles.test}>{t.name}: {t.absent ? "absent" : t.marks === null ? "not entered" : `${t.marks} of ${t.max_marks}`}{n < s.tests!.length - 1 && ", "}</span>) : "None published yet"
   : s.exam?.cie != null ? `${s.exam.cie}%` : null;
@@ -50,7 +51,7 @@ export function Sheet({ record, query }: { record: StudentRecordPage; query: str
       <h2 id="subjects-title">Subjects this semester</h2>
       {overall && overall.recorded > 0 && <p>{overall.all ? "Attendance over all subjects" : "Attendance over the subjects here"}: <strong>{overall.share}%</strong> <span className="meta">{overall.present} of {overall.recorded} classes. The college minimum is {record.minimum}%.</span></p>}
       {subjects.length ? <Subjects record={record} /> : <p className="empty-state">No subjects now. They appear once the class has its subjects for the semester.</p>}
-      {record.seat && <p>Next exam: <strong>{record.seat.course}</strong>, {new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: record.timezone }).format(record.seat.start)}, {record.seat.room}</p>}
+      {record.seat && <p>Next exam: <strong>{record.seat.course}</strong>, {twelveHourFormat(viewerLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: record.timezone }).format(record.seat.start)}, {record.seat.room}</p>}
     </section>}
     {record.as === "principal" && <p className="panel">This page shows a principal what the Activity points and Internships pages show. Attendance, marks and mentor meetings stay with the mentor and the department head.</p>}
 

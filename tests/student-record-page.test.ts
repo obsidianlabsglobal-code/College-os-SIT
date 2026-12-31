@@ -124,10 +124,10 @@ test("each role gets its parts and no other, and those who may not open the page
 });
 
 test("the figures are those of the pages they come from, for every role", async () => {
-  const own = (await page("ana"))!, count = (p: StudentRecordPage | null) => p!.subjects!.flatMap(s => s.attendance ? [[s.id, s.attendance.present, s.attendance.recorded, s.attendance.target]] : []).sort();
+  const own = (await page("ana"))!, count = (p: StudentRecordPage | null) => p!.subjects!.flatMap(s => s.attendance ? [[s.id, s.attendance.present, s.attendance.recorded + s.attendance.excused, s.attendance.target]] : []).sort();
   const like = (rows: { offering: string; present: number; recorded: number; target: number }[]) => rows.map(r => [r.offering, r.present, r.recorded, r.target]).sort();
   assert.deepEqual(count(own), like((await studentInsights(as.ana))!.subjects));
-  assert.deepEqual([subject(own, signals)!.attendance!.present, subject(own, signals)!.attendance!.recorded, subject(own, signals)!.attendance!.share], [10, 14, 71.4]);
+  assert.deepEqual([subject(own, signals)!.attendance!.present, subject(own, signals)!.attendance!.recorded, subject(own, signals)!.attendance!.share], [10, 13, 76.9], "one absence was excused, so it is not counted, as on My academics");
   assert.deepEqual(count(await page("classmentor")), like((await mentorInsights(as.classmentor)).find(m => m.student === student)!.subjects));
   assert.deepEqual(count(await page("hod")), like((await hodInsights(as.hod))!.shortage.filter(r => r.student === student)));
   // Marks: the same published tests as the marks page, never a draft.
@@ -165,8 +165,8 @@ test("the figures are those of the pages they come from, for every role", async 
 
 test("at most three lines say what needs attention, with the number; nothing private and no verdict on the person is anywhere", async () => {
   const own = (await page("ana"))!, dueIn = `Library: 1 book is past the return date`;
-  assert.deepEqual(own.attention, [`Signals ${tag}: attendance 71.4%, minimum 85%`, `Signals ${tag}: internal marks 30%, the exam needs 40%`, dueIn]);
-  assert.deepEqual((await page("classmentor"))!.attention, [`Signals ${tag}: attendance 71.4%, minimum 85%`]);
+  assert.deepEqual(own.attention, [`Signals ${tag}: attendance 76.9%, minimum 85%`, `Signals ${tag}: internal marks 30%, the exam needs 40%`, dueIn]);
+  assert.deepEqual((await page("classmentor"))!.attention, [`Signals ${tag}: attendance 76.9%, minimum 85%`]);
   assert.match((await page("mentor"))!.attention[0], /attendance [\d.]+%, the exam needs 85%$/, "a mentor who is not class mentor hears it from the exam list");
   for (const who of ["ana", "mentor", "classmentor", "hod", "mathshead", "principal"]) {
     const p = (await page(who))!, text = JSON.stringify(p);
@@ -246,12 +246,12 @@ test("an opening is one line in the log; a class of sixty one by one is no alert
 test("the printed page holds everything the screen holds", async () => {
   const { Sheet } = await import("../app/mentoring/record/sheet");
   const html = renderToStaticMarkup(createElement(Sheet, { record: (await page("ana"))!, query: "institution=x&role=y" })), css = readFileSync("app/mentoring/record/record.module.css", "utf8"), print = css.slice(css.indexOf("@media print {") + 14);
-  for (const words of ["What needs attention", "Subjects this semester", "10 of 14, minimum 85%", "IA-1: 9 of 30", "Next exam", "30 of 100", "New internship", "Circuit course", "Circuits", "Absences agreed", "Goal of mentor", "Printed "]) assert.ok(html.includes(words), words);
+  for (const words of ["What needs attention", "Subjects this semester", "10 of 13, minimum 85%", "IA-1: 9 of 30", "Next exam", "30 of 100", "New internship", "Circuit course", "Circuits", "Absences agreed", "Goal of mentor", "Printed "]) assert.ok(html.includes(words), words);
   // Hidden on paper: the menu, the buttons, the cards (the table says the same) and the two lines about the screen. Nothing else.
   assert.deepEqual([...print.matchAll(/([^{}]+)\{[^}]*display: none/g)].map(m => m[1].trim().replace(/\s+/g, " ")), [":global(body):has(.sheet) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.nx-hero-actions))", ".screen, .sheet :global(.only-phone)"]);
   assert.match(print, /:global\(\.only-laptop\) \{ display: block !important; overflow: visible !important; \}/);
   assert.match(css, /@page record \{ size: A4; margin: 12mm; \}/);
   const phone = html.slice(html.indexOf("only-phone"), html.indexOf("only-laptop")), table = html.slice(html.indexOf("only-laptop"));
-  for (const words of [`Signals ${tag}`, `Maths ${tag}`, "71.4%", "24 of 30", "Eligible"]) assert.ok(phone.includes(words) && table.includes(words), words);
+  for (const words of [`Signals ${tag}`, `Maths ${tag}`, "76.9%", "24 of 30", "Eligible"]) assert.ok(phone.includes(words) && table.includes(words), words);
   assert.equal([...html.matchAll(/<h1/g)].length, 1);
 });

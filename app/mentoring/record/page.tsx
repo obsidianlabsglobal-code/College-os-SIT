@@ -22,7 +22,7 @@ export default async function RecordList({ searchParams }: { searchParams: Promi
       {(rows.length > 8 || q) && <form method="get" className="row"><input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
         <label>{current.role === "principal" ? "Name" : "Name or USN"}<input type="search" name="q" maxLength={80} defaultValue={q} /></label><button className="button">Find</button></form>}
       {rows.length ? <ul className="items" aria-label="Students">{rows.map(s => <li key={s.id}>
-        <Link className="table-action" href={`/mentoring/record/${encodeURIComponent(s.id)}?${query}`}>{s.name}</Link><span className="meta">{[s.usn, s.classes].filter(Boolean).map(t => ` · ${t}`).join("")}</span></li>)}</ul>
+        <Link className="table-action" href={`/mentoring/record/${encodeURIComponent(s.id)}?${query}`}>{s.name}</Link><p className="meta">{[s.usn, s.classes].filter(Boolean).join(" · ")}</p></li>)}</ul>
         : q ? <p className="empty-state">No student matches “{q}”.</p>
         : <p className="empty-state">{current.role === "faculty" ? "You mentor nobody yet. The college office gives you mentees or makes you a class mentor, and they appear here." : "No students yet. They appear here once they are approved into a class."}</p>}
       {more && <p className="meta">These are the first {rows.length}. Type a name to find another.</p>}
