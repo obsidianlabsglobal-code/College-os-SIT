@@ -105,7 +105,7 @@ test("the details that were said are carried, and nothing that was not", () => {
   assert.deepEqual(details("report broken fan in room 217"), { room: "217", title: "Broken fan in room 217" });
   assert.deepEqual(details("reserve seminar hall 10 jan 2pm for 120 students", "faculty"), { date: "2027-01-10", time: "14:00", people: 120 });
   assert.equal(details("who is absent today", "faculty").section, undefined);
-  assert.equal(say("who was absent yesterday", "faculty").choices.some(c => c.key === "answer:absent_today" && say("who was absent yesterday", "faculty").sure), false, "yesterday is not answered with today");
+  assert.deepEqual([say("who was absent yesterday", "faculty").choices[0].key, details("who was absent yesterday", "faculty").date], ["answer:absent_today", "2026-12-27"], "yesterday is answered with yesterday"); assert.equal(say("who was absent tomorrow", "faculty").sure, false);
   assert.deepEqual(details("sick leave tomorrow because of fever", "faculty"), { from: "2026-12-29", to: "2026-12-29" }, "an illness is never carried into an address");
 });
 

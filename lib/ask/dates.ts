@@ -10,12 +10,12 @@ export type Said = { from: string | null; to: string | null; half: boolean; time
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const monthOf = (word: string | undefined) => word && /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/.test(word) ? months.indexOf(word.slice(0, 3)) : -1;
 const weekdays = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ek: 1, teen: 3, char: 4 };
+const numbers: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ek: 1, teen: 3, char: 4, ondu: 1, eradu: 2, yeradu: 2, mooru: 3, muru: 3, nalku: 4, naalku: 4, aidu: 5 };
 export const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const real = (y: number, m: number, d: number) => { const at = new Date(Date.UTC(y, m, d)); return at.getUTCMonth() === m && at.getUTCDate() === d ? at.toISOString().slice(0, 10) : null; };
 
 /** Words that put the sentence in the past, so "friday" and "kal" are behind us. */
-export const pastTense = /\b(?:was|were|did|didnt|had|got|missed|happened|tha|thi|thay|hua|hui|hue|gaya|gayi|gaye|aaya|aayi|ittu|itta|aytu|aytha|aaytu|aaytha|hodru|bandilla)\b/;
+export const pastTense = /\b(?:was|were|did|didnt|had|got(?! (?:a |an |to |high |bad |severe )*(?:fever|cold|cough|sick|ill|headache|hurt|injured|jaundice|dengue|typhoid|marriage|function|work|go)\b)|missed|happened|taught|gave|took|came|tha|thi|thay|hua|hui|hue|gaya|gayi|gaye|aaya|aayi|ittu|itta|aytu|aytha|aaytu|aaytha|hodru|bandilla)\b/;
 /** How long after a date without a year it is still that date and not the next one: "28 dec" on 29 December, "20 nov" in January. */
 const justGone = { month: 60, day: 7 };
 

@@ -14,15 +14,15 @@ export function Row({ item, onChoose, children, tag }: { item: AskItem; onChoose
 }
 
 export function Results({ result, onChoose }: { result: AskResult; onChoose?: (item: AskItem) => void }) {
-  const kinds = [...new Set(result.records.map(r => r.kind))], { answer } = result;
+  const kinds = [...new Set(result.records.map(r => r.kind))], answers = [result.answer, result.also].filter(a => a !== null);
   const group = (name: string, items: AskItem[]) => items.length > 0 && <section aria-label={name} className={styles.group}><h3>{name}</h3>
     <ul>{items.map(item => <li key={item.key + item.href}><Row item={item} onChoose={onChoose} /></li>)}</ul></section>;
   return <div className={styles.results}>
     {result.lead && <p className={styles.lead}>{result.lead}</p>}
-    {answer && <section aria-label={answer.title} className={styles.answer}><h3>{answer.title}</h3><p className={styles.summary}>{answer.summary}</p>
+    {answers.map(answer => <section key={answer.title} aria-label={answer.title} className={styles.answer}><h3>{answer.title}</h3><p className={styles.summary}>{answer.summary}</p>
       {answer.items.length > 0 && <dl>{answer.items.map((x, i) => <div key={i}><dt>{x.title}</dt><dd>{x.detail}</dd></div>)}</dl>}
       <p className="meta">From: {answer.source}.{answer.notes.length > 0 && ` ${answer.notes.join(" ")}`}</p>
-      <Link className="button secondary" data-ask-result href={answer.link.href} prefetch={false} onClick={onChoose && (() => onChoose({ key: "answer", title: answer.title, detail: answer.link.label, href: answer.link.href, known: [] }))}>{answer.link.label}</Link></section>}
+      <Link className="button secondary" data-ask-result href={answer.link.href} prefetch={false} onClick={onChoose && (() => onChoose({ key: "answer", title: answer.title, detail: answer.link.label, href: answer.link.href, known: [] }))}>{answer.link.label}</Link></section>)}
     {group("Do", result.do)}{group("Pages", result.pages)}
     {kinds.length > 0 && <section aria-label="Records" className={styles.group}><h3>Records</h3>{kinds.map(kind => <div key={kind} role="group" aria-label={kind}>
       <ul>{result.records.filter(r => r.kind === kind).map(r => <li key={r.key}><Row item={r} tag={kind} onChoose={onChoose} /></li>)}</ul></div>)}</section>}

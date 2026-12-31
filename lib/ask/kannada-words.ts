@@ -89,9 +89,9 @@ export const kannadaAttendance = { and: "mattu", dayAfter: ["nadiddu", "naadiddu
 /** Verbs and everyday turns, and the English words that are read in their place (lib/ask/words.ts). Patterns, because the ending of a verb says who did
  * it and when, and everybody spells it in another way: "madidra", "maadidaara". */
 export const kannadaTurns: [string, string][] = [
-  ["teaches", "kalis(?:u|o)t+(?:h)?a+re|kalisodu|heliko(?:d|du)t+(?:h)?a+re"], ["taught", "kalisid(?:r|d)u|heliko(?:t|tt)r?u|helikottidd?(?:u|are)"], ["fever", "jwara|jvara|jwar"], ["sick", "hush?a+r ?il+a|a+ram il+a"],
+  ["cancelled", "cancel (?:a+gid[a-z]*|a+yi?t[a-z]*)"], ["postponed", "postpone (?:a+gid[a-z]*|a+yi?t[a-z]*)"], ["teaches", "kalis(?:u|o)t+(?:h)?a+re|kalisodu|heliko(?:d|du)t+(?:h)?a+re"], ["taught", "kalisid(?:r|d)u|heliko(?:t|tt)r?u|helikottidd?(?:u|are)"], ["fever", "jwara|jvara|jwar"], ["sick", "hush?a+r ?il+a|a+ram il+a"],
   ["cannot come", "bar(?:a|o|ok|akk|alikk|okk)(?:e|ke)? ?a+g(?:al+a|ol+a|ta ?il+a|tha ?il+a)|baralla|barolla|bar(?:okke|akke) sadhya ?il+a"], ["what to do", "e+nu? ma+d(?:li|odu|beku|bekku|ona|ali)|yenu? ma+d(?:li|odu|beku|ona|ali)"], ["what happened", "e+nu? ?a+yi?th?u|yenu? a+yi?th?u"],
   ["lost", "kal(?:e|a)du ?(?:ho(?:yt|yit|ayt|gid|gidh)[a-z]*|kond[a-z]*)|kaledo?h?ytu?|kaledu?kond[a-z]*"], ["over", "mugid(?:id|idh|u ?ho)[a-z]*|mugi(?:t|th|tt)[aou]*"], ["left", "ulid(?:id|idh|iv|ir)[a-z]*|ba+ki ide"],
-  ["change", "badal(?:isi|isu|isbeku|isabeku|ayis[a-z]*)"], ["changed", "badal ?(?:ide|agide)"], ["late", "tada a+g[a-z]*"], ["gave", "ko(?:tt|t)(?:id|idh|idd)[a-z]*|ko(?:tt|t)r?u"], ["come", "ban(?:d|dh)(?:id|idh|idd)?(?:a+r[ae]?|r[ua])|bar(?:t|tt|th|tth)a+r[ae]+"], ["not come", "bandil+a|barl?il+a"],
+  ["change", "badal(?:isi|isu|isbeku|isabeku|ayis[a-z]*)"], ["changed", "badal ?(?:ide|agide)"], ["late", "tada a+g[a-z]*"], ["gave", "ko(?:tt|t)(?:id|idh|idd)[a-z]*|ko(?:tt|t)r?u"], ["come", "ban(?:t|th|tt)[au]|ban(?:d|dh)(?:id|idh|idd)?(?:a+r[ae]?|r[ua])|bar(?:t|tt|th|tth)a+r[ae]+"], ["not come", "bandil+a|barl?il+a"],
   ["checked", "check (?:ma+d(?:id|idh|idd)[a-z]*|a+yi?tha|a+gid[a-z]*)|nodid(?:r|d|a)[a-z]*"], ["friend", "sneh?itha?|geleya|gelathi"], ["who", "ya+rige|ya+rannu"], ["which", "yavd(?:u|a)|ya+vdu"], ["how to", "hege ma+d(?:odu|beku|ona)"], ["days", "divasa"], ["until", "vara?g(?:u|e|oo)"],
 ];

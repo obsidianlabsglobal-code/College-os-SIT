@@ -9,9 +9,11 @@ import { mentorships } from "../mentoring";
 import { officeDirectory } from "../office-directory";
 import type { Scope } from "../scope";
 import { ownEligibility } from "../see-eligibility";
+import { myLeave } from "../staff-leave";
 import { semesterJoin, semesterNotes } from "../semester-dates";
 import type { Answer, Setting } from "./answers";
 import { dayWriter, plusDays } from "./dates";
+import { notHeld } from "./not-held";
 import type { Choice } from "./understand";
 
 // Where a person stands: whether attendance and marks are enough for the exam, who teaches them, when the semester ends, what became of a
@@ -133,14 +135,13 @@ export async function standingAnswers(scope: Scope, choice: Choice, at: Setting)
       const seen = late[0] ? ` You are marked late in ${late[0].course}, ${write.moment(late[0].start)}.` : ` No late mark of yours is recorded ${day ? "that day" : "in the last 7 days"}.${missed[0] ? ` But you are marked absent in ${missed[0].course}, ${write.moment(missed[0].start)}, and that you can ask to correct.` : ""}`;
       return reply("Marked late", "The attendance your teachers marked", "Open Attendance corrections", "/timetable#corrections", `Late counts as present, so it takes nothing off your attendance.${seen}`, late.slice(1, 5).map(c => ({ title: c.course, detail: `Late, ${write.moment(c.start)}` })), ["Only a class marked absent can be corrected from here. For a wrong late mark, ask the teacher of that class."]);
     }
-    // What College OS has no form for. It says so and names the office from the college's own list, when there is one that fits.
+    // What College OS does not hold (./not-held.ts). It says so and names the office from the college's own list, when there is one that fits.
     case "answer:ask_office": {
-      const topic = choice.details.topic ?? "lost", student = scope.role === "student";
-      if (topic === "rank") return reply("Class rank", "College OS", "Open Internal marks", "/marks", "College OS keeps no rank or topper list, and it does not show you other students' marks.");
-      const fits = topic === "fees" ? /\b(?:fees?|accounts?|finance|scholarships?)\b/i : /\b(?:lost|security|general|college office|main office|reception)\b/i, desk = (await officeDirectory(scope)).find(o => fits.test(o.name)), whom = desk ? `Ask ${desk.name}: ${desk.location}. Open: ${desk.hours}.` : "Ask the college office.";
-      const link: [string, string] = student ? ["Write to the office", `/requests?fill=request&f_title=${topic === "fees" ? "fees" : "other"}#ask-title`] : ["See the college offices", "/policies#offices-title"];
-      return topic === "fees" ? reply("Fee concession, refund or instalments", desk ? "The list of offices the college has entered" : "College OS", ...link, `College OS has no form for this. The college office decides it. ${whom}`, [], ["Scholarships the college has entered are on the Scholarships page."])
-        : reply("Lost something on campus", desk ? "The list of offices the college has entered" : "College OS", ...link, `College OS has a lost and found only for the college buses. ${whom}`, [], ["Lost it on a bus? Report it to the transport office with the form below."]);
+      const topic = choice.details.topic ?? "lost", student = scope.role === "student", held = notHeld.find(n => n.id === topic), offices: [string, string] = ["See the college offices", "/policies#offices-title"];
+      const fits = held ? held.office : /\b(?:lost|security|general|college office|main office|reception)\b/i, desk = fits === "none" ? undefined : (await officeDirectory(scope)).find(o => fits.test(o.name)), whom = fits === "none" ? "" : desk ? ` Ask ${desk.name}: ${desk.location}. Open: ${desk.hours}.` : " Ask the college office.", from = desk ? "The list of offices the college has entered" : "College OS";
+      if (topic === "leavebalance") { const year = plusDays(at.today, -365), rows = (await myLeave(scope)).filter(r => r.state === "approved" && r.starts_on >= year); return reply(held!.title, "The leave you asked for here", held!.link.label, held!.link.path, `College OS does not keep how many days of leave you have left. ${rows.length ? `${rows.length} ${rows.length === 1 ? "request of yours was" : "requests of yours were"} approved here in the last 12 months.` : "No leave of yours was approved here in the last 12 months."} The college office keeps the balance.`); }
+      if (held) return reply(held.title, from, ...(held.link.path.startsWith("/requests") && !student ? offices : [held.link.label, held.link.path] as [string, string]), `${held.summary}${whom}`, [], held.notes ?? []);
+      return reply("Lost something on campus", from, ...(student ? ["Write to the office", "/requests?fill=request&f_title=other#ask-title"] as [string, string] : offices), `College OS has a lost and found only for the college buses.${whom}`, [], ["Lost it on a bus? Report it to the transport office with the form below."]);
     }
     case "answer:term": {
       const [rows, { notes }] = await Promise.all([ownTerms(scope), semesterNotes(scope)]), [term] = rows, start = /\b(start|starts|starting|begin|begins|reopen|next)\b/i.test(at.words) && !/\b(end|ends|ending|finish|over|close)\b/i.test(at.words);

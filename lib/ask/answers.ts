@@ -1,3 +1,4 @@
+import { offerings } from "../assignments";
 import { exams } from "../exams";
 import { nextClass, timetable } from "../academic-day";
 import { studentAttendancePlans, teacherInsights } from "../attendance-insights";
@@ -11,10 +12,11 @@ import type { Scope } from "../scope";
 import { myBus } from "../transport/bus-list";
 import { riderStop } from "../home-bus";
 import { mergeLive, type RailStop } from "../transport/bus-list-sheet";
-import { pickupLine, updatedLine } from "../transport/bus-view";
+import { minutesLate, pickupLine, updatedLine } from "../transport/bus-view";
 import { howToAnswer } from "./how-to";
 import { isSection, moreAnswers } from "./more-answers";
 import { standingAnswers } from "./standing-answers";
+import { workAnswers } from "./work-answers";
 import type { Choice } from "./understand";
 import { daysSaid } from "./slots";
 import { yesNo } from "./yes-no";
@@ -25,6 +27,7 @@ export type Answer = { title: string; summary: string; items: { title: string; d
   /** The college's own day (YYYY-MM-DD) of the first thing in the summary, so that "how many days" can be counted from it. */ on?: string };
 export type Setting = { timezone: string; today: string; now: Date; words: string; subjects: string[] };
 
+const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), spokenMinutes = (m: number) => spoken.format(new Date(m * 60_000)), timeOf = (at: string, timeZone: string) => localeDateFormat({ timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 
 /** The answer, with the days to go in front when that was asked. They are counted from the same date the summary names. */
@@ -39,6 +42,10 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
   const about = <T extends { course: string }>(rows: T[]) => at.subjects.length ? rows.filter(r => at.subjects.includes(r.course)) : rows;
   const none = { items: [], notes: [] as string[] };
   switch (choice.key) {
+    case "answer:my_class": {
+      const rows = (await offerings(scope)).filter(o => !o.retired && o.phase === "current"), sections = [...new Set(rows.map(o => o.section))], terms = [...new Set(rows.map(o => o.term))];
+      return { title: "Your section and semester", source: "The class lists of the college", link: { label: "Open My academics", path: "/academics" }, items: [], notes: ["If this is wrong, ask the college office to correct your details."], summary: rows.length ? `You are in ${sections.slice(0, 4).join(", ")}, ${terms.slice(0, 3).join(", ")}.` : "You are not on any subject here yet." };
+    }
     case "answer:howto": return howToAnswer(choice.details.topic ?? "", scope.role);
     case "answer:miss": {
       const a = await attendanceAnswer(scope, "", choice.details.ask ? `${choice.details.ask}${at.subjects.length === 1 ? ` in ${at.subjects[0]}` : ""}` : at.words, at.now);
@@ -74,7 +81,7 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
           .map(r => ({ title: r.course, detail: r.counted ? `${r.present} of ${r.counted}, ${attendancePercentage(r.present, r.counted)}%${r.minimum === null ? "" : `. ${r.minimum}% needed`}` : "No classes counted yet" })) : [] };
     }
     case "answer:next_exam": {
-      const link = { label: "Open Examinations", path: "/exams" }, source = "Published exam sittings", { date: day, test } = choice.details, every = about(await exams(scope)).filter(e => !test || e.title.match(/\d+/g)?.includes(test)), coming = every.filter(e => e.state === "published" && e.finish > at.now);
+      const link = { label: "Open Examinations", path: "/exams" }, source = "Published exam sittings", { date: day, test } = choice.details, duty = scope.role === "faculty" && /\binvigilat\w*|\bduty\b/i.test(at.words), every = about(await exams(scope)).filter(e => !duty || e.invigilator_id === scope.account).filter(e => !test || e.title.match(/\d+/g)?.includes(test)), coming = every.filter(e => e.state === "published" && e.finish > at.now);
       const rows = coming.slice(0, 3), [first] = rows, named = at.subjects.length ? ` of ${at.subjects.join(" or ")}` : "";
       // "Was it cancelled" and "was it moved" are two questions: a yes to one is never given for the other.
       const about_ = /\b(cancell?ed|called off)\b/i.test(at.words) ? "cancelled" : /\b(postponed|preponed|moved|rescheduled|changed|shifted)\b/i.test(at.words) ? "changed" : null;
@@ -86,7 +93,7 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
           items: hit.slice(1, 5).map(e => ({ title: e.course, detail: long.format(e.start) })), notes: first && (hit.length || !near.length) ? [`Your next exam is ${first.course}, ${long.format(first.start)}.`] : [] };
       }
       // "Is there an exam today": yes with the sitting, or no, and the next one beside it. A test in class and a semester exam are not the same.
-      if (day) {
+      if (day && !duty) {
         const when = day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : day === plusDays(at.today, -1) ? "yesterday" : `on ${dayText(day)}`, all = every.filter(e => e.state === "published" && localDay(e.start) === day);
         const kind = /\b(ia|cie|internals?)\b/i.test(at.words) ? "internal" : /\b(see|semester exams?|sem exams?|final exams?|external)\b/i.test(at.words) ? "external" : null, held = kind ? all.filter(e => e.kind === kind) : all, name = { internal: "internal test", external: "semester exam" }, line = (e: typeof all[number]) => `${e.course}, ${long.format(e.start)}, ${e.room}.`;
         return { title: `Exams ${when}`, source, link, ...held.length ? yesNo(at.words, `Exams ${when}`, `${day < at.today ? "Was" : "Is"} there ${kind ? `${kind === "internal" ? "an" : "a"} ${name[kind]}` : "an exam"}${named} ${when}?`, true, line(held[0])) : { summary: `No ${kind ? name[kind] : "exam"}${named} ${day < at.today ? "was" : "is"} published for you ${when}.${all.length ? ` But there is ${all[0].kind === "internal" ? "an internal test" : "a semester exam"}: ${line(all[0])}` : ""}` },
@@ -97,6 +104,7 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
         return { title: `Exams ${when}`, source, link, summary: then.length ? `${plural(then.length, "exam")} ${when}. The first: ${then[0].course}, ${long.format(then[0].start)}, ${then[0].room}.` : `No exam${named} is published for you ${when}.`, items: then.slice(1, 8).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })), notes: !then.length && first ? [`Your next exam is ${first.course}, ${long.format(first.start)}.`] : [] };
       }
       if (/\bthis week\b|\bweek\b/i.test(at.words)) { const end = plusDays(at.today, 7), soon = coming.filter(e => localDay(e.start) <= end); if (!soon.length) return { title: "Exams in the next 7 days", summary: "No exam is published for you in the next 7 days.", source, link, items: [], notes: first ? [`Your next exam is ${first.course}, ${long.format(first.start)}.`] : [] }; }
+      if (duty) { const those = coming.filter(e => !day || localDay(e.start) === day), [one] = those, when = day ? ` ${day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`}` : ""; return { title: "Your invigilation duty", source, link, notes: !one && first ? [`Your next one is ${first.course}, ${long.format(first.start)}, ${first.room}.`] : [], summary: one ? `${one.course}, ${long.format(one.start)}, ${one.room}.` : `No invigilation duty is published for you${when}${when ? "" : " yet"}.`, ...one && !day ? { on: localDay(one.start) } : {}, items: those.slice(1, 6).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })) }; }
       if (!first && test) return { title: "Your next exam", summary: `No date is published for test ${test}${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`, source, link, ...none };
       if (!first) return { title: "Your next exam", summary: at.subjects.length ? `No exam of ${at.subjects.join(" or ")} is published yet.` : "No exam is published for you yet.", source, link, ...none };
       return { title: "Your next exam", on: localDay(first.start), summary: `${first.course}, ${long.format(first.start)}, ${first.room}.`, source, link, notes: first.change_reason ? [`Changed: ${first.change_reason}`] : [],
@@ -111,17 +119,27 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
       if (!row && (lab || at.subjects.length)) return { title: "Your next class", summary: `No ${lab ? "lab" : at.subjects.join(" or ")} class is on your timetable in the next 7 days.`, source, link, ...none };
       if (!row) return { title: "Your next class", summary: "No class is published for you yet.", source, link, ...none };
       const now = /\b(now|abhi|iga|eega)\b/i.test(at.words) && row.start > at.now;
-      return { title: row.start <= at.now ? "Your class now" : "Your next class", summary: `${now ? `No ${lab ? "lab" : at.subjects.length ? `${at.subjects.join(" or ")} class` : "class"} now. The next one: ` : ""}${row.course}, ${long.format(row.start)}, ${row.room}.`, source, link: { label: "Open this class", path: `/timetable?session=${row.id}#class-details` }, ...none };
+      return { title: row.start <= at.now ? "Your class now" : "Your next class", summary: `${now ? `No ${lab ? "lab" : at.subjects.length ? `${at.subjects.join(" or ")} class` : "class"} now. The next one: ` : ""}${row.course}, ${long.format(row.start)}, ${row.room}.${scope.role === "student" && /\b(who|whos|whose|yaru|kaun|sir|mam|madam|teacher)\b/i.test(at.words) ? ` ${row.substitute ?? row.teacher} takes it, by the timetable.` : ""}`, source, link: { label: "Open this class", path: `/timetable?session=${row.id}#class-details` }, ...none };
     }
     case "answer:bus": {
       const mine = await myBus(scope), link = { label: "Open your bus", path: "/transport" }, source = "The college bus list";
       const picked = mine ? null : await riderStop(scope);
+      // Late or not, and where it is now, are only known from a running trip. The planned time is never given as the reply to that.
+      const now = !(choice.details.date && choice.details.date !== at.today), asks = !now ? null : /\b(?:late|delay\w*|on time|early)\b/i.test(at.words) ? "late" : /\b(?:gone|left|leave|passed|crossed|where|wheres|kahan|kaha|elli|yelli|track\w*|started|reached|come|came|coming|now|not yet|abhi|eega|iga)\b/i.test(at.words) && (/\b(?:gone|left|leave|passed|crossed|reached)\b/i.test(at.words) || !/\b(?:my stop|stop is)\b/i.test(at.words)) && !/\b(?:what time|when|timings?)\b/i.test(at.words) ? "where" : null;
+      const unseen = asks === "late" ? "College OS can't say whether it is late" : "College OS can't say where it is";
+      if (picked && asks) return { title: "Your bus now", summary: `Your stop is ${picked.stop}, on ${picked.bus}. ${asks === "late" ? "Whether it is late is" : "Where it is now is"} not known here. ${picked.next ? `The next bus ${picked.next.home ? "home leaves college" : "comes"} ${long.format(picked.next.at)}, the planned time.` : "The office has set no time yet."}`, source: "The stop you chose on the Transport page", link, items: [], notes: ["The Transport page shows the bus on its way when it is being tracked."] };
       if (picked) return { title: "Your bus", summary: `Your stop is ${picked.stop}, on ${picked.bus}. ${picked.next ? `The next bus ${picked.next.home ? "home leaves college" : "comes"} ${long.format(picked.next.at)}, the planned time.` : "The office has set no time yet."}`, source: "The stop you chose on the Transport page", link, ...none };
       if (!mine) return { title: "Your bus", summary: "You are not on a bus yet. Choose your bus and stop on the Transport page.", source, link, ...none };
       // The same rail the Transport page shows: the running trip's times where there is one, else the planned ones.
       const planned: RailStop[] = mine.bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, routeStop: s.routeStop }));
       const later = choice.details.date !== undefined && choice.details.date !== at.today, live = !later && mine.live?.stops.length ? mine.live : null, stops = live ? mergeLive(planned, live.stops) : planned;
       const isLive = Boolean(live), line = mine.removed ? "Your stop is no longer on the bus list. Choose another on the Transport page." : pickupLine(stops, mine.stop, isLive, "Your", Boolean(mine.evening));
+      if (asks && !mine.removed && stops.some(s => s.id === mine.stop)) {
+        const own = stops.find(s => s.id === mine.stop)!, by = minutesLate(own.planned, own.expected), word = by === null ? null : by >= 2 ? `about ${plural(by, "minute")} later than planned` : by <= -2 ? `about ${plural(-by, "minute")} earlier than planned` : "on time";
+        const known = isLive && (own.passed || own.expected !== null), seen = isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : [], bus = { source: isLive ? "The running trip of your bus" : source, link, items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }] };
+        if (!known) return { title: `Your bus now, ${mine.bus.code}`, summary: `The bus is not being tracked now, so ${unseen}. ${own.planned === null ? `No time is listed for ${own.label}.` : `Planned at ${own.label}: ${spokenMinutes(own.planned)}.`}`, ...bus, notes: ["Ask the driver or the transport office if it does not come."] };
+        return { title: `Your bus now, ${mine.bus.code}`, summary: own.passed ? line! : `It is ${word ? `${word}: ` : ""}expected at ${own.label} ${timeOf(own.expected!, at.timezone)}.${own.planned === null ? "" : ` Planned: ${spokenMinutes(own.planned)}.`}`, ...bus, notes: seen };
+      }
       return { title: `Your bus, ${mine.bus.code}`, summary: line ?? "Choose your stop to see its time.", source, link, notes: isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : [later ? "This is the planned time." : "This is the planned time. The bus is not being tracked now."],
         items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }] };
     }
@@ -136,12 +154,25 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
       const named = section ? classes.filter(c => isSection(c.label.split(" · ").at(-1) ?? "", section)) : classes;
       const title = "Absent today";
       if (section && !named.length) return { title, summary: `No attendance is recorded in a class you teach in ${section.toUpperCase()}.`, source, link, ...none };
-      const held = named.flatMap(c => c.sessions.filter(s => localDay(s.held_at) === at.today).map(s => ({ label: c.label, at: s.held_at, absent: c.students.filter(x => c.marks[x.student]?.[s.id] === "absent").map(x => x.name) })));
+      const wall = new Intl.DateTimeFormat("en-GB", { timeZone: at.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), { nth, at: clock } = choice.details, taught = at.subjects.length ? named.filter(c => at.subjects.some(s => c.label.startsWith(`${s} · `))) : named;
+      const one = nth === "last" || /\b(?:last|previous|latest) (?:class|period|hour|lecture|lab)\b/i.test(at.words);
+      // "My last class" is the newest one that is marked, also when that was not today; a time names one of today's.
+      if (one || clock) {
+        const every = taught.flatMap(c => c.sessions.map(s => ({ label: c.label, at: s.held_at, absent: c.students.filter(x => c.marks[x.student]?.[s.id] === "absent").map(x => x.name) }))).sort((a, b) => +b.at - +a.at), hit = clock ? every.find(h => localDay(h.at) === at.today && wall.format(h.at).slice(0, 2) === clock.slice(0, 2)) : every[0];
+        if (!hit) return { title: "Absent in one class", summary: clock ? `You have no marked class at ${spoken.format(new Date(`1970-01-01T${clock}:00Z`))} today.` : "You have not marked attendance in a class yet.", source, link: { label: "Take attendance", path: "/attendance" }, ...none };
+        return { title: clock ? "Absent in that class" : "Absent in your last marked class", summary: hit.absent.length ? `${plural(hit.absent.length, "student")} absent in ${hit.label}, ${long.format(hit.at)}: ${hit.absent.slice(0, 40).join(", ")}${hit.absent.length > 40 ? ` and ${hit.absent.length - 40} more` : ""}.` : `Nobody was absent in ${hit.label}, ${long.format(hit.at)}.`, source, link, items: [], notes: ["Only classes you have marked are counted."] };
+      }
+      const on = choice.details.date;
+      if (on && on < at.today) {
+        const then = taught.flatMap(c => c.sessions.filter(s => localDay(s.held_at) === on).map(s => ({ label: c.label, at: s.held_at, absent: c.students.filter(x => c.marks[x.student]?.[s.id] === "absent").map(x => x.name) }))), all = then.reduce((n, h) => n + h.absent.length, 0);
+        return { title: `Absent on ${dayText(on)}`, source, link, notes: ["Only the latest ten marked classes of each subject are looked through."], summary: !then.length ? `No marked class of yours on ${dayText(on)} is among the latest ones.` : all ? `${plural(all, "absence")} in ${plural(then.length, "class")} on ${dayText(on)}.` : `Nobody was absent in the ${plural(then.length, "class")} you marked on ${dayText(on)}.`, items: then.slice(0, 8).map(h => ({ title: `${h.label}, ${long.format(h.at)}`, detail: h.absent.length ? h.absent.slice(0, 40).join(", ") : "Nobody absent" })) };
+      }
+      const held = taught.flatMap(c => c.sessions.filter(s => localDay(s.held_at) === at.today).map(s => ({ label: c.label, at: s.held_at, absent: c.students.filter(x => c.marks[x.student]?.[s.id] === "absent").map(x => x.name) })));
       if (!held.length) return { title, summary: "You have not marked attendance today, so nobody is listed yet.", source, link: { label: "Take attendance", path: "/attendance" }, ...none };
       const time = localeDateFormat({ timeZone: at.timezone, hour: "numeric", minute: "2-digit" }), total = held.reduce((n, h) => n + h.absent.length, 0);
       return { title, source, link, notes: ["Only classes you have marked today are counted."], summary: total ? `${plural(total, "absence")} in ${plural(held.length, "class")} today.` : `Nobody was absent in the ${plural(held.length, "class")} you marked today.`,
         items: held.slice(0, 8).map(h => ({ title: `${h.label}, ${time.format(h.at)}`, detail: h.absent.length ? h.absent.slice(0, 40).join(", ") + (h.absent.length > 40 ? ` and ${h.absent.length - 40} more` : "") : "Nobody absent" })) };
     }
   }
-  return await standingAnswers(scope, choice, at) ?? moreAnswers(scope, choice, at);
+  return await workAnswers(scope, choice, at) ?? await standingAnswers(scope, choice, at) ?? moreAnswers(scope, choice, at);
 }
