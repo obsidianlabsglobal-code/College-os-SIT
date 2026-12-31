@@ -77,6 +77,7 @@ const pages: [person: string, role: string, name: string, path: string][] = [
 // One page of every part of the college, on a phone in dark and in light, so its colours are seen side by side in both.
 const areas: typeof pages = [
   ["student", "student", "help", "/help"], ["student", "student", "exams", "/exams"], ["student", "student", "fees", "/finance"], ["student", "student", "results", "/results"],
+  ["student", "student", "feedback", "/feedback"], ["hod", "hod", "feedback", "/feedback"],
   ["student", "student", "clubs", "/clubverse"], ["student", "student", "settings", "/settings"],
   ["hod", "hod", "class", `/subjects?section=${f.section}`], ["admin", "admin", "people", "/admin?view=people"],
   ["replacement", "driver", "home", "/"], ["replacement", "driver", "bus", "/driver"],

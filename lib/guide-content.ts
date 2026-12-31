@@ -109,6 +109,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Send an assignment", steps: ["On Today, tap the assignment under What needs you, or open My assignments in the menu.", "Read the instructions and the deadline.", "Write your answer and choose Submit assignment before the deadline."] },
     { title: "Check your attendance", steps: ["Today tells you when you can't miss a class, or how many classes bring you back.", "Open Timetable, then My attendance, to see each subject.", "It tells you how many classes you need to reach the target.", "My academics in the menu shows attendance, marks, work and exams for every subject together."] },
     { title: "See marks and feedback", steps: ["Marks and feedback show after your teacher publishes them.", "Open the assignment from Today when it is new, or open Assessment history in the menu."] },
+    { title: "Say how a course is going", steps: ["Open Course feedback in the menu when you get the alert.", "Tap one answer for each question, then choose Save my answers.", "You can change it until the round closes. Your name is not kept with it."] },
     { title: "Ask the office for a letter", steps: ["Open Service requests in the menu.", "Fill in Make a request and choose Submit request.", "Come back to the same page to see if it is ready."] },
     { title: "Notices, clubs and settings", steps: ["Open Notices for college news.", "Open CLUBVERSE to find clubs and events.", "Open Settings for bigger text and phone alerts."] },
   ],
@@ -127,6 +128,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Approve course plans", steps: ["Open Full overview in the menu, then Course plans.", "Open a plan waiting for you and record your decision.", "The table shows how much of each plan is taught."] },
     { title: "Choose who teaches what", steps: ["Open Class subjects in the menu and pick a class.", "Tick the teachers on each subject and choose Save teachers.", "Teachers from other classes are listed after the class's own."] },
     { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
+    { title: "Ask students how courses are going", steps: ["Open Course feedback in the menu.", "Tick a class or its courses, choose the last day, then Open the round.", "Read the answers there after the last day, if at least 8 students answered."] },
     { title: "Watch sections", steps: ["Open Full overview in the menu, then Classes and class lists.", "Sections below their target have a tag."] },
   ],
   admin: [

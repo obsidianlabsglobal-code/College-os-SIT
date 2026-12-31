@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { subjectHue } from "../../lib/areas";
-import { feedbackOverview, MIN_ANSWERS, myFeedback, roundChoices, type ClosedCourse, type OpenCourse, type RoundChoice } from "../../lib/course-feedback";
+import { feedbackOverview, MIN_ANSWERS, myFeedback, notNow, roundChoices, type ClosedCourse, type OpenCourse, type RoundChoice } from "../../lib/course-feedback";
 import { localeDateFormat } from "../../lib/locale-format";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import { feedbackAction } from "../actions/course-feedback";
@@ -33,20 +33,23 @@ export default async function CourseFeedback({ searchParams }: { searchParams: P
   return <Chrome user={user} current={current} section="/feedback">
     <PageHeader title="Course feedback" context={about[current.role]} />
     <DoneNotice done={params.done} messages={done} />
-    <Framed fallback={<PageFrame label="Loading course feedback" shape="list" />}>{current.role === "student" ? <Student current={current} /> : <Staff current={current} />}</Framed>
+    {/* A student can answer without the page's scripts, so their list is part of the first answer. */}
+    {current.role === "student" ? <Student current={current} /> : <Framed fallback={<PageFrame label="Loading course feedback" shape="list" />}><Staff current={current} /></Framed>}
   </Chrome>;
 }
 
 async function Student({ current }: { current: Scope }) {
   const { courses, changes } = await myFeedback(current), query = workspaceQuery(current), day = shortDay();
   const waiting = courses.filter(c => !c.answered), answered = courses.filter(c => c.answered);
+  // An alert about a round opens the page at the first course of it.
+  const anchor = (c: { id: string; round: string }) => [...waiting, ...answered].find(x => x.round === c.round)?.id === c.id ? `round-${c.round}` : undefined;
   const until = (c: { closes: string; left: number }) => c.left === 0 ? "closes today" : c.left === 1 ? "closes tomorrow" : `open until ${day(c.closes)}`;
   return <>
     <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">{waiting.length ? `${waiting.length} ${waiting.length === 1 ? "course waits" : "courses wait"} for your answer` : "Your courses"}</h2>
-      {waiting.length > 0 && <ul className="items">{waiting.map(c => <li key={c.id} className="row spread" data-hue={subjectHue(c.course)}>
+      {waiting.length > 0 && <ul className="items">{waiting.map(c => <li key={c.id} id={anchor(c)} className="row spread" data-hue={subjectHue(c.course)}>
         <span><strong>{c.course}</strong><br /><span className="meta">{c.teachers} · {until(c)}</span></span><Link className="button" href={`/feedback/${c.id}?${query}`} aria-label={`Answer about ${c.course}`}>Answer</Link></li>)}</ul>}
-      {answered.length > 0 && <ul className="items">{answered.map(c => <li key={c.id} className="row spread" data-hue={subjectHue(c.course)}>
+      {answered.length > 0 && <ul className="items">{answered.map(c => <li key={c.id} id={anchor(c)} className="row spread" data-hue={subjectHue(c.course)}>
         <span><strong>{c.course}</strong> <span className="tag" data-tone="success">Answered</span><br /><span className="meta">{c.teachers} · {until(c)}</span></span><Link className="button secondary" href={`/feedback/${c.id}?${query}`} aria-label={`Change your answer about ${c.course}`}>Change</Link></li>)}</ul>}
       {!courses.length && <p className="empty-state">Nothing to answer now. When your head of department asks how your courses are going, they show here and you get an alert.</p>}
     </section>
@@ -94,16 +97,16 @@ function Round({ list, current, day }: { list: OpenCourse[]; current: Scope; day
 
 function Ask({ today, choices, current }: { today: string; choices: RoundChoice[]; current: Scope }) {
   const later = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-  const why = (c: RoundChoice) => c.busy ? "a round is open" : !c.teachers ? "no teacher yet" : c.students < MIN_ANSWERS ? `${c.students} students, too few to stay unnamed` : null, day = shortDay();
-  const sections = [...new Set(choices.map(c => c.section))], can = choices.some(c => !why(c));
+  const day = shortDay(), sections = [...new Map(choices.map(c => [c.section_id, c.section]))], can = choices.some(c => !notNow(c));
   return <section className="panel stack" aria-labelledby="open-title">
     <h2 id="open-title">Ask for feedback</h2>
     {!choices.length ? <p className="empty-state">No courses this semester yet. They show here once your department has class subjects.</p>
       : !can ? <p className="empty-state">Every course has a round open now, or cannot be asked: it needs a teacher and at least {MIN_ANSWERS} students.</p>
       : <ActionForm action={feedbackAction} context={current} operation="open" label="Open the round">
         <p>Each student answers five questions about each course you tick.</p>
-        {sections.map(section => <fieldset key={section} className={styles.pick}><legend>{section}</legend>
-          {choices.filter(c => c.section === section).map(c => { const no = why(c); return <label key={c.id}><input type="checkbox" name="course" value={c.id} disabled={!!no} />
+        {sections.map(([id, section]) => <fieldset key={id} className={styles.pick}><legend>{section}</legend>
+          {choices.filter(c => c.section_id === id && !notNow(c)).length > 1 && <label><input type="checkbox" name="class" value={id} /><strong>Every course of {section}</strong></label>}
+          {choices.filter(c => c.section_id === id).map(c => { const no = notNow(c); return <label key={c.id}><input type="checkbox" name="course" value={c.id} disabled={!!no} />
             <span>{c.course} <span className="meta">{no ? `(${no})` : `${c.teachers}, ${c.students} students${c.last ? `, last asked until ${day(c.last)}` : ""}`}</span></span></label>; })}
         </fieldset>)}
         <DayField label="First day" name="opens" required start={today} days={[{ iso: today, label: "Today" }, { iso: later(1), label: "Tomorrow" }]} />

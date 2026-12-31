@@ -37,6 +37,7 @@ export const PRIVACY_POINTS = [
   "The lines are shown word for word, in a mixed order. The way you write, or something only you know, can still tell people it was you.",
   "If everyone in the class gives the same answer, everyone knows what each person said.",
   "The head of department sees how many have answered, never who. The reminder goes only to students who have not answered.",
+  "The database alone does not say whose answer is whose. Someone who watches it at the very moment you save could still guess.",
   "Copies of the database made while the round is open keep the coded answers until those copies are deleted.",
 ];
 
@@ -71,14 +72,14 @@ async function countClosed(institution: string) {
 }
 
 // ---- Students ----
-export type OwnCourse = { id: string; course: string; section: string; teachers: string; opens: string; closes: string; left: number; answered: boolean };
+export type OwnCourse = { id: string; round: string; course: string; section: string; teachers: string; opens: string; closes: string; left: number; answered: boolean };
 export type Change = { id: string; course: string; teacher: string; words: string };
 
 /** The student's own courses that ask for feedback now, and what their teachers said they will change. */
 export async function myFeedback(scope: Scope): Promise<{ courses: OwnCourse[]; changes: Change[] }> {
   if (scope.role !== "student") return { courses: [], changes: [] };
   const [{ rows }, { rows: changes }] = await Promise.all([
-    db.query<Omit<OwnCourse, "answered">>(`SELECT k.id,${names},r.closes_on-${today} AS left ${from} WHERE k.institution_id=$1 AND ${isOpen} AND ${inClass} ORDER BY c.name,k.id`, [scope.institution, scope.account]),
+    db.query<Omit<OwnCourse, "answered">>(`SELECT k.id,r.id AS round,${names},r.closes_on-${today} AS left ${from} WHERE k.institution_id=$1 AND ${isOpen} AND ${inClass} ORDER BY c.name,k.id`, [scope.institution, scope.account]),
     db.query<Change>(`SELECT k.id,c.name AS course,u.name AS teacher,k.change_words AS words ${from} JOIN "user" u ON u.id=k.change_by
       WHERE k.institution_id=$1 AND k.change_words IS NOT NULL AND r.closes_on>${today}-200 AND EXISTS (SELECT 1 FROM roster x WHERE x.institution_id=o.institution_id AND x.offering_id=o.id AND x.account_id=$2 AND x.role='student')
         AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
@@ -134,12 +135,14 @@ export async function answerFeedback(scope: Scope, raw: unknown) {
 export async function takeBackFeedback(scope: Scope, course: unknown) { await store(scope, z.uuid().parse(course), null, ""); }
 
 // ---- Heads of department ----
-export type RoundChoice = { id: string; course: string; section: string; teachers: string; students: number; busy: boolean; last: string | null };
+export type RoundChoice = { id: string; course: string; section: string; section_id: string; teachers: string; students: number; busy: boolean; last: string | null };
+/** Why a course cannot be asked about now, or null. */
+export const notNow = (c: Pick<RoundChoice, "busy" | "teachers" | "students">) => c.busy ? "a round is open" : !c.teachers.length ? "no teacher yet" : c.students < MIN_ANSWERS ? `${c.students} ${c.students === 1 ? "student" : "students"}, too few to stay unnamed` : null;
 /** This semester's courses of the head's own department, and whether each can be asked about. */
 export async function roundChoices(scope: Scope): Promise<{ today: string; choices: RoundChoice[] }> {
   if (scope.role !== "hod") return { today: "", choices: [] };
   await countClosed(scope.institution);
-  const [{ rows }, { rows: [now] }] = await Promise.all([db.query<RoundChoice>(`SELECT o.id,c.name AS course,s.name AS section,a.students,a.teachers,
+  const [{ rows }, { rows: [now] }] = await Promise.all([db.query<RoundChoice>(`SELECT o.id,c.name AS course,s.name AS section,s.id AS section_id,a.students,a.teachers,
       EXISTS (SELECT 1 FROM course_feedback_course k WHERE k.institution_id=o.institution_id AND k.offering_id=o.id AND k.answers IS NULL AND NOT k.cancelled) AS busy,
       (SELECT to_char(max(r.closes_on),'YYYY-MM-DD') FROM course_feedback_course k JOIN course_feedback_round r ON (r.institution_id,r.id)=(k.institution_id,k.round_id) WHERE k.institution_id=o.institution_id AND k.offering_id=o.id AND k.answers IS NOT NULL) AS last
     FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
@@ -153,13 +156,16 @@ export async function roundChoices(scope: Scope): Promise<{ today: string; choic
 }
 
 const day = z.iso.date("Choose the first and the last day.");
-const openInput = z.object({ courses: z.array(z.uuid()).min(1, "Choose at least one course.").max(80, "Choose at most 80 courses."), opens: day, closes: day });
-/** Opens a round for courses of the head's own department, tells the students when it starts today, and says how many courses it has. */
+const openInput = z.object({ courses: z.array(z.uuid()).max(80), classes: z.array(z.uuid()).max(40).default([]), opens: day, closes: day });
+/** Opens a round for courses of the head's own department (`classes`: every course of a class that can be asked about now), tells the students when it starts today, and says how many courses it has. */
 export async function openRound(scope: Scope, raw: unknown): Promise<number> {
-  const x = openInput.parse(raw), wanted = [...new Set(x.courses)];
+  const x = openInput.parse(raw);
   if (scope.role !== "hod") throw onlyFor("hod");
   const key = serverKey();
   if (!key) throw new WorkflowError("This server has no secret key, so answers could not be kept without names. Nothing was opened.");
+  const whole = x.classes.length ? (await roundChoices(scope)).choices.filter(c => x.classes.includes(c.section_id) && !notNow(c)).map(c => c.id) : [], wanted = [...new Set([...x.courses, ...whole])];
+  if (!wanted.length) throw new WorkflowError("Choose at least one course.");
+  if (wanted.length > 80) throw new WorkflowError("Choose at most 80 courses at a time.");
   await countClosed(scope.institution);
   return transaction(async client => {
     const { rows: mine } = await client.query<{ department_id: string }>("SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);

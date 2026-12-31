@@ -83,6 +83,8 @@ test("the days, the size of the class and one round at a time are checked", asyn
   await assert.rejects(() => open([circuits], hod, day(0), day(1)), /at least three days/);
   await assert.rejects(() => open([circuits], hod, day(0), day(31)), /within 30 days/);
   await assert.rejects(async () => open([], hod), /Choose at least one course/);
+  await assert.rejects(() => openRound(hod2, { courses: [], classes: [section], opens: day(0), closes: day(1) }), /at least three days/, "a class stands for its courses of the head's own department only");
+  await assert.rejects(() => openRound(rival, { courses: [], classes: [section], opens: day(0), closes: day(4) }), /Choose at least one course/);
   await q("UPDATE roster SET ended_at=now() WHERE offering_id=$1 AND account_id=ANY($2)", [circuits, students.slice(7).map(s => s.account)]);
   await assert.rejects(() => open([circuits]), /has 7 students\. With fewer than 8/);
   await q("UPDATE roster SET ended_at=NULL WHERE offering_id=$1 AND role='student'", [circuits]);
@@ -247,7 +249,9 @@ test("the teacher's one line reaches the class, and nobody else can write it", a
 });
 
 test("fewer than 8 answers are deleted unread, and only the number stays", async () => {
-  await open([maths]);
+  // The whole class: the circuits course had its round and can be asked again, so both.
+  assert.equal(await openRound(hod, { courses: [], classes: [section], opens: day(0), closes: day(4) }), 2);
+  const extra = await running(circuits); await q("DELETE FROM course_feedback_teacher WHERE course_id=$1", [extra.id]); await q("DELETE FROM course_feedback_course WHERE id=$1", [extra.id]);
   const { id, round_id } = await running(maths);
   for (const s of students.slice(0, MIN_ANSWERS - 1)) await give(s, id, good, "Only a few of us");
   await pass(round_id);

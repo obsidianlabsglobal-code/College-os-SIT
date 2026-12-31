@@ -41,7 +41,7 @@ export async function feedbackAction(_state: ActionState, form: FormData): Promi
   try {
     switch (form.get("operation")) {
       case "open": {
-        const n = await openRound(current, { courses: form.getAll("course"), opens: form.get("opens") ?? "", closes: form.get("closes") ?? "" });
+        const n = await openRound(current, { courses: form.getAll("course"), classes: form.getAll("class"), opens: form.get("opens") ?? "", closes: form.get("closes") ?? "" });
         message = `Opened for ${n} ${n === 1 ? "course" : "courses"}. Students get one alert on the first day and one the day before it closes.`;
         break;
       }

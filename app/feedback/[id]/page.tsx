@@ -12,7 +12,7 @@ import { PageHeader } from "../../page-header";
 import styles from "../feedback.module.css";
 import { Privacy } from "../privacy";
 
-export const metadata = { title: "Course feedback" };
+export const metadata = { title: "Feedback on one course" };
 
 export default async function OneCourse({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const [{ id }, query, user] = await Promise.all([params, searchParams, account()]);
@@ -53,7 +53,7 @@ function Answer({ form, current }: { form: OwnForm; current: Scope }) {
 function Result({ result, current, day }: { result: CourseResult; current: Scope; day: (iso: string) => string }) {
   if (!result.shown) return <section className="panel stack" aria-labelledby="few-title"><h2 id="few-title">Too few answers to show</h2>
     <p className="empty-state">Fewer than {MIN_ANSWERS} students answered, so the answers were deleted without anyone reading them.</p></section>;
-  const hue = subjectHue(result.course), reply = <p>{result.change}</p>;
+  const hue = subjectHue(result.course);
   return <>
     <section className="panel stack" aria-labelledby="said-title">
       <h2 id="said-title">What students said</h2>
@@ -70,13 +70,13 @@ function Result({ result, current, day }: { result: CourseResult; current: Scope
         : <p className="empty-state">Nobody wrote a line this time.</p>}
     </section>
     <section className="panel stack" aria-labelledby="change-title">
-      <h2 id="change-title">What I will change</h2>
+      <h2 id="change-title">{result.mayReply ? "What I will change" : "What the teacher will change"}</h2>
       {result.mayReply ? <>
         <p>One line back to your class, with your name. Students answer again when they see that it helped.</p>
         <ActionForm action={feedbackAction} context={current} operation="reply" label={result.change ? "Save the change" : "Tell the class"} secondary={!!result.change}>
           <input type="hidden" name="course" value={result.id} />
           <label>What I will change<textarea key={result.change} name="words" required maxLength={CHANGE_MAX} rows={3} defaultValue={result.change ?? ""} placeholder="For example: I will solve two old exam questions at the end of each unit." /></label>
-        </ActionForm></> : result.change ? reply : <p className="empty-state">The teacher has not written a line to the class yet.</p>}
+        </ActionForm></> : result.change ? <p>{result.change}</p> : <p className="empty-state">The teacher has not written a line to the class yet.</p>}
     </section>
   </>;
 }
