@@ -8,7 +8,7 @@ export const TOUCH_WAIT_MS = 50;
 const notPages = /^\/(api|login|join|files|downloads|resources|degree-records|college-logo|search\/ask|calendar\/feed)(\/|$)|\/(export|exports|download|files|file|evidence|document|copy|template)(\/|$)|\.[a-z0-9]+$/i;
 /** Opening one of these is written down: whose private record was opened (lib/record-access.ts), or that the notices were read. A page that was
  * only loaded ahead, because a scroll began on its link, would be written down too, so these wait until the press ends. */
-const writtenDown = /^\/(admin\/students|attendance-exceptions|cases|certificates|finance|guardian|mentoring\/diary|notices|scholarships)(\/|$)/;
+const writtenDown = /^\/(admin\/students|appraisal|attendance-exceptions|cases|certificates|finance|guardian|mentoring\/(diary|record)|notices|scholarships)(\/|$)/;
 
 /** Milliseconds from the press until its page is asked for, or null: not ahead of the press's end. A phone that saves data, or a very slow line,
  * is never asked for a page that the person may not open after all. */

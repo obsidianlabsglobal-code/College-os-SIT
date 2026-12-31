@@ -30,6 +30,7 @@ test("what is written down when it opens, and every file, is asked for only when
   const pages = globSync("app/**/*.tsx").filter(file => /\b(recordOpened|markNoticesRead|studentRecord)\(/.test(readFileSync(file, "utf8"))).map(address);
   // /profile shows a student their own record, which is no opening.
   assert.ok(pages.length > 8);
+  pages.push("/appraisal"); // written down in lib/appraisal.ts, together with the read
   assert.deepEqual(pages.filter(to => to !== "/profile" && press(to) !== null), [], "opening these is written down");
   assert.deepEqual(globSync("app/**/route.ts").map(address).filter(to => press(to) !== null), [], "these are files and answers, not pages");
 });

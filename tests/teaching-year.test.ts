@@ -107,7 +107,7 @@ test("classes: held against planned, too few said in words, covers counted for w
     await lesson("2019-07-13 09:00", "cancelled", { reason: "Power cut" });
     await lesson("2019-07-14 09:00", "cancelled", { reason: "Replaced by an uploaded timetable" });
     share = await fact(me, "attendance");
-    assert.deepEqual([share.value, share.count], ["60%", 60], "6 present of 10 marks");
+    assert.deepEqual([share.value, share.count], ["60.0%", 60], "6 present of 10 marks");
     const held = await fact(me, "classes_held");
     assert.deepEqual([held.value, held.count, held.items.map(x => `${x.title}: ${x.detail}`)], ["5 of 6 held", 5, ["Attendance taken: 5 classes", "Cancelled: 1 class"]]);
 

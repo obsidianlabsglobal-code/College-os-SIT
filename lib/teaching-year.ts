@@ -1,3 +1,4 @@
+import { attendancePercentage, attendanceShare } from "./attendance-math";
 import { courseFeedbackYear } from "./course-feedback";
 import { db } from "./db";
 import { dutyLabel, type Duty } from "./delegation";
@@ -11,7 +12,7 @@ import type { Scope } from "./scope";
 
 export type YearFact = { key: "attendance" | "classes_held" | "courses" | "cie_pass" | "mentees" | "mentor_meetings" | "fdp_attended" | "grants" | "projects" | "papers" | "roles" | "feedback";
   label: string; /** Ready to read, for example "78%" or "4 of 5 held"; null: nothing recorded. */ value: string | null;
-  /** The number itself (a share is a whole percent); null where nothing, or too little for a fair share, is recorded. */ count: number | null;
+  /** The number itself (a share is its percent); null where nothing, or too little for a fair share, is recorded. */ count: number | null;
   /** One short sentence: what it is counted from. */ basis: string;
   /** The page behind it, when this reader may open it. */ href: string | null; items: { title: string; detail: string }[] };
 
@@ -148,9 +149,9 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
       : "Classes on the timetable so far this year. Held means attendance was taken.",
     items: planned ? [{ title: "Attendance taken", detail: some(held, "class", "classes") }, ...unmarked ? [{ title: "No attendance taken in College OS", detail: some(unmarked, "class", "classes") }] : [],
       ...cancelled ? [{ title: "Cancelled", detail: some(cancelled, "class", "classes") }] : [], ...covered ? [{ title: "Taken for a colleague", detail: some(covered, "class", "classes") }] : []] : [] };
-  const share = marked ? Math.round(100 * present / marked) : null;
+  const share = attendanceShare(present, marked);
   const attendance: YearFact = { key: "attendance", label: "Student attendance", href: classes.href, items: [],
-    value: share === null ? null : fewClasses ? `Marked for ${held} of ${some(took, "class", "classes")}` : `${share}%`, count: fewClasses ? null : share,
+    value: share === null ? null : fewClasses ? `Marked for ${held} of ${some(took, "class", "classes")}` : `${attendancePercentage(present, marked)}%`, count: fewClasses ? null : share,
     basis: share === null ? "No attendance taken in College OS this year." : fewClasses ? `Too few for a fair share: attendance is marked for ${held} of ${some(took, "class", "classes")}.`
       : `Students present, out of all marks in ${some(held, "class", "classes")}${unmarked ? `. ${unmarked} more ${unmarked === 1 ? "has" : "have"} no attendance here` : ""}.` };
 
