@@ -31,7 +31,7 @@ async function sheet(rows: Row[]) {
   const text = ["route\tarea\tdriver\tdriver_phone\tincharge\tincharge_phone\tno\tname\tpickup\tyear\ttime",
     ...rows.map(([who, stop, time], n) => `${code}\tFictional line\t\t\t\t\t${n + 1}\t${who}\t${stop}\t1st year\t${time}`)].join("\n");
   const { importBusListAction } = await lists(), { preview } = await send(importBusListAction, office, "transport", { sheet: text, intent: "preview" });
-  assert.ok(preview?.token, preview?.problems?.join(" "));
+  assert.ok(preview?.token, preview?.problems?.join(" ") ?? "no preview");
   return send(importBusListAction, office, "transport", { sheet: text, intent: "confirm", token: preview.token });
 }
 const bus = async () => (await stage.owner<{ id: string; morning: string; evening: string }>("SELECT id,route_id AS morning,return_route_id AS evening FROM transport_bus WHERE institution_id=$1 AND code=$2", [i, code]))[0]!;
