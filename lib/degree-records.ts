@@ -23,7 +23,7 @@ export const internshipCategories = ["Industry internship", "Research internship
   "Mini project", "Final-year project"] as const;
 
 // Students this person may check, as a SQL condition on a student account column. $1 institution, $2 account, $3 role.
-const checks = (student: string) => `(
+export const checks = (student: string) => `(
   ($3='faculty' AND EXISTS (SELECT 1 FROM membership fm WHERE fm.institution_id=$1 AND fm.account_id=$2 AND fm.role='faculty' AND fm.ended_at IS NULL)
     AND (EXISTS (SELECT 1 FROM roster s JOIN roster f ON (f.institution_id,f.offering_id)=(s.institution_id,s.offering_id)
         AND f.role='faculty' AND f.account_id=$2 AND f.ended_at IS NULL

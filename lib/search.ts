@@ -10,6 +10,7 @@ import { publishedPolicies } from "./policies";
 import { supportServices } from "./support-services";
 import { distance, knownWord } from "./ask/words";
 import type { Scope } from "./scope";
+import { opensRecord } from "./student-record-page";
 import { studentName } from "./student-name";
 import { stale } from "./workflow-error";
 
@@ -153,7 +154,7 @@ async function visiblePeople(scope: Scope) {
   return (await db.query<{ name: string; detail: string; path: string }>(`SELECT DISTINCT ON (u.id) ${personName} AS name,
       CASE WHEN $3='admin' THEN m.role ELSE c.name || ' · ' || s.name END AS detail,
       CASE WHEN $3='admin' AND m.role='student' THEN '/admin/students?q=' || ${personName} || '&student=' || u.id
-        WHEN $3='admin' THEN '/admin' ELSE '/courses/' || o.id END AS path
+        WHEN $3='admin' THEN '/admin' WHEN m.role='student' AND ${opensRecord("u.id")} THEN '/mentoring/record/' || u.id ELSE '/courses/' || o.id END AS path
     FROM membership me
     JOIN membership m ON m.institution_id=me.institution_id AND m.ended_at IS NULL
     JOIN "user" u ON u.id=m.account_id

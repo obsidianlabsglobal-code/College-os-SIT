@@ -41,10 +41,10 @@ const select = `SELECT a.id,a.student_id,${studentName("a.institution_id", "a.st
   LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(a.institution_id,a.student_id)
   WHERE a.institution_id=$1 AND ${visible}`;
 
-/** Mentor: their current mentees' diaries. HOD: every pairing (current or ended) of students in their department. */
-export async function proctorRecords(scope: Scope): Promise<ProctorRecord[]> {
+/** Mentor: their current mentees' diaries. HOD: every pairing (current or ended) of students in their department. `student`: only this one's. */
+export async function proctorRecords(scope: Scope, student: string | null = null): Promise<ProctorRecord[]> {
   if (scope.role !== "faculty" && scope.role !== "hod") return [];
-  return (await db.query<ProctorRecord>(`${select} ORDER BY student,a.started_at DESC LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
+  return (await db.query<ProctorRecord>(`${select} AND ($4::text IS NULL OR a.student_id=$4) ORDER BY student,a.started_at DESC LIMIT 500`, [scope.institution, scope.account, scope.role, student])).rows;
 }
 
 /** One pairing's record for printing, when the viewer may read it. */

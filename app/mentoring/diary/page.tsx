@@ -40,12 +40,12 @@ export default async function ProctorDiary({ searchParams }: { searchParams: Pro
           <div className="row spread"><strong>{r.student}</strong>{!r.current && <span className="tag">Earlier mentor</span>}</div>
           <p className="meta">Mentor {r.mentor} · {r.meetings.length} {r.meetings.length === 1 ? "meeting" : "meetings"}{r.meetings[0] ? ` · last ${date(r.meetings[0].met_on)}` : ""}</p>
           {r.summaries[0] ? <p className={styles.wrap}><strong>Semester {r.summaries[0].semester}:</strong> {r.summaries[0].summary}</p> : <p className="meta">No semester summary yet.</p>}
-          <Link className="table-action" href={`/mentoring/diary/${r.id}?${query}`}>Open record for {r.student}</Link>
+          <Link className="table-action" href={`/mentoring/diary/${r.id}?${query}`}>Open record for {r.student}</Link> <Link className="table-action" href={`/mentoring/record/${r.student_id}?${query}`}>One page about {r.student}</Link>
         </li>)}</ul>
         <div className="table-scroll only-laptop"><table>
           <thead><tr><th scope="col">Student</th><th scope="col">Mentor</th><th scope="col">Meetings</th><th scope="col">Last meeting</th><th scope="col">Latest summary</th><th scope="col"><span className="sr-only">Record</span></th></tr></thead>
           <tbody>{records.map(r => <tr key={r.id}>
-            <th scope="row">{r.student}{r.usn ? <span className="meta"> · {r.usn}</span> : null}</th>
+            <th scope="row"><Link className="table-action" href={`/mentoring/record/${r.student_id}?${query}`}>{r.student}</Link>{r.usn ? <span className="meta"> · {r.usn}</span> : null}</th>
             <td>{r.mentor}{!r.current && <span className="meta"> (earlier)</span>}</td>
             <td>{r.meetings.length}</td>
             <td>{r.meetings[0] ? date(r.meetings[0].met_on) : "None"}</td>
@@ -57,7 +57,8 @@ export default async function ProctorDiary({ searchParams }: { searchParams: Pro
     </section>
     : records.length ? records.map(r => <section key={r.id} className="panel stack" aria-labelledby={`mentee-${r.id}`}>
       <div className="row spread"><h2 id={`mentee-${r.id}`}>{r.student}</h2>
-        <Link className="table-action" href={`/mentoring/diary/${r.id}?${query}`}>Printable record</Link></div>
+        <span className="row"><Link className="table-action" href={`/mentoring/record/${r.student_id}?${query}`}>One page</Link>
+        <Link className="table-action" href={`/mentoring/diary/${r.id}?${query}`}>Printable record</Link></span></div>
       {r.usn && <p className="meta">USN {r.usn}{r.semester ? ` · Semester ${r.semester}` : ""}</p>}
       <details className="stack"><summary className="touch">Record a meeting</summary>
         <ActionForm action={studentCareAction} context={current} operation="diary-meeting" label="Save meeting">

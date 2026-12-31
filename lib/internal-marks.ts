@@ -302,6 +302,9 @@ const publishedRows = async (institution: string, students: string[], offerings:
    LEFT JOIN LATERAL (SELECT m.* FROM internal_mark m WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND m.student_id=q.student_id
      ORDER BY m.revision DESC LIMIT 1) l ON true
    WHERE a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`, [institution, students, offerings, own])).rows;
+/** One student's published entries on the subjects they are on now. It checks nobody: the caller decides which subjects the reader may see (lib/student-record-page.ts). */
+export const publishedEntries = async (institution: string, student: string) => (await publishedRows(institution, [], [], student))
+  .map(r => ({ offering_id: r.offering_id, name: r.name, max_marks: r.max_marks, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent }));
 const withItems = (offerings: TeacherCourse[], rows: PublishedRow[]): PublishedCourse[] => offerings.map(o => ({ ...o, items: rows.filter(r => r.offering_id === o.offering_id).map(r => ({ id: r.id, name: r.name, max_marks: r.max_marks, weight: r.weight,
   held_on: r.held_on, published_at: r.published_at, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent, entered: r.revision !== null,
   corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) }));

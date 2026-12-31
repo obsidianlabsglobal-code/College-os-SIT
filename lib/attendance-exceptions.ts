@@ -20,7 +20,7 @@ const request = z.object({ from: z.iso.date(), to: z.iso.date(), kind: z.enum(["
 const decision = z.object({ exception: z.uuid(), decision: z.enum(["approve", "decline"]), reason });
 
 // The student is on an active roster of a course in one of this HOD's departments.
-const hodFor = `EXISTS (SELECT 1 FROM roster r JOIN membership sm USING (institution_id,account_id,role)
+export const hodFor = `EXISTS (SELECT 1 FROM roster r JOIN membership sm USING (institution_id,account_id,role)
     JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN membership h ON h.institution_id=c.institution_id AND h.department_id=c.department_id AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL
   WHERE r.institution_id=e.institution_id AND r.account_id=e.student_id AND r.role='student' AND r.ended_at IS NULL AND sm.ended_at IS NULL)`;
