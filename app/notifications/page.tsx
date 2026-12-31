@@ -16,7 +16,7 @@ const kindLabel: Record<string, string> = { attendance_shortage: "Attendance bel
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
   bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",
   fee: "Fee due reminders (status only, never a payment link)", library_hold: "A library book you asked for is ready to collect",
-  loan_due: "Library books and borrowed equipment: due soon, due today and overdue", notice: "College notices", cover: "Classes you cover for a colleague", record_watch: "Many private records opened", safety: "Safety report with no owner (always sent to the office and principal)" };
+  feedback: "Course feedback that waits for your answer", loan_due: "Library books and borrowed equipment: due soon, due today and overdue", notice: "College notices", cover: "Classes you cover for a colleague", record_watch: "Many private records opened", safety: "Safety report with no owner (always sent to the office and principal)" };
 
 type Entry = { key: string; title: string; href: string; channel: string; at: Date; status: string; attention: boolean };
 

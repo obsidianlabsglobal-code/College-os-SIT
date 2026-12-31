@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { feedbackRounds } from "./course-feedback";
 import { db } from "./db";
 import { runRetention } from "./retention";
 import { runScheduledEnds, runSuspensionLifts } from "./lifecycle";
@@ -66,11 +67,13 @@ export const scheduleHandlers: Record<string, Handler> = {
   // Old bus positions, and driver documents that expire in 7 or 30 days (db/460, db/069): nothing else runs them on free hosting.
   "transport-upkeep": inOrder(drained(scan("transport_position_purge"), 5_000), scan("transport_driver_enqueue_reminders")),
   "transport-trips": weekTrips,
+  // Course feedback (db/231): counts rounds that closed, tells students that one opened, and reminds those who have not answered.
+  "course-feedback": feedbackRounds,
 };
 
 /** The schedules that tell people something in time. A page view may start these during the day (lib/quick-alerts.ts); the rest is tidying up by date,
  * which the night does. */
-export const reminderSchedules = ["library-reminders", "fee-due-reminders", "attendance-shortage"] as const;
+export const reminderSchedules = ["library-reminders", "fee-due-reminders", "attendance-shortage", "course-feedback"] as const;
 
 /** AI-013: run each due recurring schedule once, longest waiting first. The claim moves next_run_at forward in the same
  * statement, so a second worker, a restart or a crash mid-run cannot repeat it inside the interval. Schedules are claimed one

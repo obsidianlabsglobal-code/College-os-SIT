@@ -1,0 +1,21 @@
+/* Course feedback: one question, five large choices. The radio fills its chip, so the whole chip is the touch target (as in marks-kit.module.css). */
+.question { display: grid; gap: .625rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.question legend { float: left; width: 100%; padding: 0; color: var(--ink); font: 650 var(--text-md)/1.35 var(--font-body); }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; clear: both; min-width: 0; }
+.choice { position: relative; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0; min-height: 48px; padding: .25rem .875rem; border: 1px solid var(--control-border);
+  border-radius: var(--radius-card); background: var(--control-rest); color: var(--ink); font: 600 var(--text-sm)/1.2 var(--font-body); text-align: center; cursor: pointer; }
+.choice > input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: inherit; opacity: 0; cursor: pointer; }
+.choice:hover { border-color: var(--ink); }
+.choice:has(> input:checked) { border-color: var(--ink); background: var(--ink); color: var(--canvas); }
+.choice:has(> input:focus-visible) { outline: var(--focus-width) solid var(--ink); outline-offset: 2px; }
+@media (min-width: 48rem) { .choice { flex: 1 1 0; } }
+/* Windows high contrast draws no fill, so the chosen one gets a thick edge. */
+@media (forced-colors: active) { .choice:has(> input:checked) { outline: 3px solid Highlight; } }
+
+/* A result: one line for each choice, its share as a bar. */
+.shares { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.shares li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; align-items: center; gap: .625rem; font-size: var(--text-sm); }
+.shares b { text-align: end; font-variant-numeric: tabular-nums; }
+.lines { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.lines li { padding: .75rem .875rem; border-radius: var(--radius-card); background: var(--control-rest); overflow-wrap: anywhere; }
+.pick { display: grid; gap: .25rem; margin: 0; padding: 0; border: 0; min-width: 0; }

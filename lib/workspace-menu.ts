@@ -68,6 +68,7 @@ const main = {
   "/budgets": { label: "Budgets and spending", icon: "pie", hint: "Money planned and spent" },
   "/volunteering": { label: "Volunteering", icon: "heart", hint: "Ways to help and hours served" },
   "/help": { label: "Help", icon: "help", hint: "How to use NEXUS, step by step" },
+  "/feedback": { label: "Course feedback", icon: "trend", hint: "How each course is going, without names" },
   "/leave": { label: "Leave", icon: "clock", hint: "Ask for leave and see replies" },
 } satisfies Record<string, Page>;
 
@@ -104,7 +105,7 @@ export const menuPages: Record<PagePath, Page> = { ...main, ...more };
 type Menu = { dock: PagePath[]; groups: [name: string, pages: PagePath[]][] };
 export const menus: Record<Role, Menu> = {
   student: { dock: ["/", "/timetable", "/materials", "/notices"], groups: [
-    ["Classes and work", ["/assignments", "/exams", "/calendar", "/learning", "/groups", "/aura", "/catalog"]],
+    ["Classes and work", ["/assignments", "/exams", "/calendar", "/learning", "/feedback", "/groups", "/aura", "/catalog"]],
     ["Attendance and marks", ["/academics", "/marks", "/results", "/history", "/activity-points", "/internships", "/certificates", "/outcomes"]],
     ["Bus, fees and library", ["/transport", "/facilities", "/fees", "/finance", "/scholarships"]],
     ["Clubs, sports and jobs", ["/clubverse", "/sports", "/opportunities", "/careers", "/volunteering"]],
@@ -112,7 +113,7 @@ export const menus: Record<Role, Menu> = {
     ["You and settings", ["/profile", "/overview", "/notifications", "/guardians", "/policies", "/search", "/settings", "/help"]],
   ] },
   faculty: { dock: ["/", "/timetable", "/notices", "/marks"], groups: [
-    ["Teaching", ["/grading", "/materials", "/exams", "/questions", "/calendar", "/catalog", "/outcomes"]],
+    ["Teaching", ["/grading", "/materials", "/feedback", "/exams", "/questions", "/calendar", "/catalog", "/outcomes"]],
     ["Your students", ["/approvals/students", "/mentoring", "/activity-points", "/internships", "/eligibility", "/guardians"]],
     ["Your work and leave", ["/work", "/leave", "/meetings", "/cases", "/letters", "/procurement", "/improvement"]],
     ["Research and growth", ["/growth", "/publications", "/partnerships", "/aura", "/aura/agents"]],
@@ -121,7 +122,7 @@ export const menus: Record<Role, Menu> = {
   ] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], groups: [
     ["People", ["/work", "/leave", "/meetings", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
-    ["Classes and teaching", ["/subjects", "/admin/semester", "/timetable/grid", "/materials", "/catalog", "/outcomes", "/growth"]],
+    ["Classes and teaching", ["/subjects", "/admin/semester", "/timetable/grid", "/materials", "/feedback", "/catalog", "/outcomes", "/growth"]],
     ["Attendance and marks", ["/marks", "/eligibility", "/attendance-exceptions", "/exams", "/activity-points", "/internships"]],
     ["Requests and buying", ["/cases", "/cases/anti-ragging", "/department/dependencies", "/procurement", "/budgets", "/letters"]],
     ["Reports and plans", ["/overview", "/accreditation", "/improvement", "/partnerships", "/decisions", "/innovation", "/policies"]],
@@ -138,7 +139,7 @@ export const menus: Record<Role, Menu> = {
   ] },
   principal: { dock: ["/", "/notices", "/work"], groups: [
     ["People and requests", ["/leave", "/meetings", "/cases", "/cases/anti-ragging", "/approvals/delegated", "/letters"]],
-    ["Classes and results", ["/timetable", "/exams", "/eligibility", "/materials", "/catalog", "/outcomes", "/activity-points", "/internships"]],
+    ["Classes and results", ["/timetable", "/exams", "/eligibility", "/materials", "/feedback", "/catalog", "/outcomes", "/activity-points", "/internships"]],
     ["Reports", ["/overview", "/indicators", "/accreditation", "/improvement", "/sustainability", "/automation", "/aura/agents"]],
     ["Money", ["/finance", "/budgets", "/procurement", "/scholarships"]],
     ["Rules and plans", ["/policies", "/decisions", "/innovation", "/partnerships", "/growth", "/publications"]],

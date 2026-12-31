@@ -441,7 +441,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60,
 // OP-003 / OP-004: anyone may borrow, so every role hears about a book kept for them and a loan coming due.
 const borrowing = ["library_hold", "loan_due"];
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee", "request", ...borrowing],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee", "request", "feedback", ...borrowing],
   faculty: ["attendance", "correction", "case", "meeting", "attendance_digest", ...borrowing],
   admin: ["request", "followup", "case", "partnership", "meeting", ...borrowing], principal: ["escalation", "case", "partnership", "meeting", ...borrowing],
   hod: ["case", "meeting", ...borrowing], transport: ["case", ...borrowing], driver: ["case", ...borrowing],
@@ -519,6 +519,9 @@ async function newestRows(current: Scope, includeMuted: boolean, limit: number) 
          -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
          WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id
            AND f.student_id=n.recipient_id AND f.state='approved')
+         -- A round of course feedback (db/231) while it is open.
+         WHEN n.kind='feedback' THEN EXISTS (SELECT 1 FROM course_feedback_round fr JOIN institution fi ON fi.id=fr.institution_id WHERE fr.institution_id=n.institution_id AND fr.id=n.entity_id
+           AND fr.cancelled_by IS NULL AND fr.closes_on>=(clock_timestamp() AT TIME ZONE fi.timezone)::date)
          -- OP-004: a copy kept for the member, until they collect it or leave the queue.
          WHEN n.kind='library_hold' THEN EXISTS (SELECT 1 FROM library_hold h WHERE h.institution_id=n.institution_id AND h.id=n.entity_id
            AND h.member_id=n.recipient_id AND (h.ended_at IS NULL AND h.ready_at IS NOT NULL
