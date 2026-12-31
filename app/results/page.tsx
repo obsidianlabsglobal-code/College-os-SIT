@@ -49,7 +49,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
             <td data-label="Internal" className={marks.num}>{c.internal_marks} / 50</td>
             <td data-label="Exam" className={marks.num}>{c.external_marks === null ? "Absent" : `${c.external_marks} / 50`}</td>
             <td data-label="Total" className={marks.num}>{c.total === null ? "—" : `${c.total} / 100`}</td>
-            <td data-label="Grade" className={c.passed ? marks.num : `${marks.num} ${styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className="meta"> · {c.reason}</span>}</td>
+            <td data-label="Grade" className={c.passed ? marks.num : `${marks.num} ${styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className={`meta ${styles.why}`}>{c.reason}</span>}</td>
             <td className="entry"><ActionForm action={resultsAction} context={current} operation="remove" label={c.tries.length > 1 ? `Remove try ${c.tries.at(-1)!.attempt}` : "Remove"} secondary>
               <input type="hidden" name="entry" value={c.tries.at(-1)!.id} /></ActionForm></td>
           </tr>)}</tbody>

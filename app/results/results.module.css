@@ -3,6 +3,8 @@
 .figures dt { color: var(--muted); font-size: var(--text-sm); }
 .figures dd { margin: 0; font-size: var(--text-xl); font-weight: 650; font-variant-numeric: tabular-nums; }
 .fail { color: var(--warning-ink, var(--warning)); font-weight: 600; }
+/* Why a subject is failed: a sentence, so it wraps although the grade above it does not. */
+.why { display: block; max-width: 22rem; font-weight: 400; white-space: normal; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
 .targets { display: flex; flex-wrap: wrap; gap: .375rem .875rem; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .inline { display: inline; }

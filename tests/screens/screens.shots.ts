@@ -7,11 +7,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../../scripts/fixtures";
 import { fillForm, formOf, scriptsRun } from "../support/core-jobs";
-import { fullDay } from "../support/full-day";
+import { db as app } from "../../lib/db";
+import { fullDay, type FullDay } from "../support/full-day";
+import { fullYear } from "../support/full-year";
 
 test.describe.configure({ mode: "serial" });
 const tag = randomUUID().slice(0, 8);
-let session = "";
+let session = "", day: FullDay;
+test.afterAll(() => app.end());
 
 async function signIn(page: Page, person: string) {
   await page.context().clearCookies();
@@ -24,10 +27,10 @@ async function signIn(page: Page, person: string) {
 }
 const at = (path: string, role: string) => { const u = new URL(path, "http://x"); u.searchParams.set("institution", f.institution); u.searchParams.set("role", role); return u.pathname + u.search + u.hash; };
 
-async function shot(page: Page, name: string) {
+async function shot(page: Page, name: string, fullPage = false) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.waitForTimeout(500);
-  const data = (await page.screenshot({ type: "jpeg", quality: page.viewportSize()!.width < 600 ? 60 : 50 })).toString("base64");
+  const data = (await page.screenshot({ type: "jpeg", fullPage, quality: page.viewportSize()!.width < 600 ? 60 : 50 })).toString("base64");
   const size = 7000, parts = Math.ceil(data.length / size);
   for (let i = 0; i < parts; i++) console.log(`SHOT ${name} ${i + 1}/${parts} ${data.slice(i * size, (i + 1) * size)}`);
 }
@@ -133,7 +136,8 @@ for (const scheme of ["dark", "light"] as const) for (const [width, height] of [
 // their device for high contrast. (Every picture here is taken with less motion asked for.)
 test("pictures of a full day", async ({ page }) => {
   test.setTimeout(10 * 60_000);
-  const day = await fullDay(), there = (path: string, role: string) => at(path, role).replace(f.institution, day.institution), roll = `/attendance/take?session=${day.session}`;
+  day = await fullDay();
+  const there = (path: string, role: string) => at(path, role).replace(f.institution, day.institution), roll = `/attendance/take?session=${day.session}`;
   const student: [string, string][] = [["home", "/"], ["timetable", "/timetable"], ["week", "/timetable?view=week"], ["academics", "/academics"], ["exams", "/exams"], ["fees", "/finance"], ["notices", "/notices"]], teacher: [string, string][] = [["home", "/"], ["roll", roll]];
   for (const [person, role, list] of [[day.student, "student", student], [day.teacher, "faculty", teacher]] as const) {
     await signIn(page, person);
@@ -143,6 +147,32 @@ test("pictures of a full day", async ({ page }) => {
         await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce", forcedColors: contrast });
         await page.goto(there(path, role), { waitUntil: "load" });
         await shot(page, `full-${role}-${name}-${width}-${contrast === "none" ? "dark" : "contrast"}`);
+      }
+    }
+  }
+});
+
+// The same college with a year of work in it: every page of a teacher's year and of a student's record as it looks when it is used, from top to bottom.
+test("pictures of a full year", async ({ page }) => {
+  test.setTimeout(12 * 60_000);
+  const year = await fullYear(day), there = (path: string, role: string) => at(path, role).replace(f.institution, day.institution), mentee = encodeURIComponent(day.student), teacher = encodeURIComponent(day.teacher);
+  const last = year.year - 1;
+  const lists: [person: string, role: string, list: [string, string][]][] = [
+    [day.student, "student", [["record", "/mentoring/record/me"], ["results", "/results"], ["results-review", `/results?subject=${year.failed}`], ["feedback", "/feedback"], ["feedback-form", `/feedback/${year.form}`]]],
+    [day.teacher, "faculty", [["record", `/mentoring/record/${mentee}`], ["records", "/mentoring/record"], ["profile", "/teacher-profile"], ["appraisal", "/appraisal"], ["appraisal-closed", `/appraisal?year=${last}`], ["feedback", "/feedback"], ["feedback-result", `/feedback/${year.result}`]]],
+    [year.head, "hod", [["home", "/"], ["record", `/mentoring/record/${mentee}`], ["profiles", "/teacher-profile"], ["profile", `/teacher-profile?teacher=${teacher}`], ["appraisal", "/appraisal"], ["appraisal-open", `/appraisal?open=${year.appraisal}`], ["feedback", "/feedback"], ["short", "/eligibility?view=short"]]],
+    [year.principal, "principal", [["home", "/"], ["appraisal", "/appraisal"], ["record", `/mentoring/record/${mentee}`]]],
+  ];
+  for (const [person, role, list] of lists) {
+    await signIn(page, person);
+    for (const [width, height] of [[390, 844], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      for (const scheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        for (const [name, path] of list) try {
+          await page.goto(there(path, role), { waitUntil: "load" });
+          await shot(page, `year-${role}-${name}-${width}-${scheme}`, true);
+        } catch (error) { console.log(`SHOT-FAILED year-${role}-${name}-${width} ${String(error).slice(0, 200)}`); }
       }
     }
   }

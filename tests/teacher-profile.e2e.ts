@@ -40,7 +40,7 @@ test("a teacher fills in their profile on a phone; their head reads it on a lapt
     await work.getByLabel("Year", { exact: true }).fill("2025");
     await work.getByRole("button", { name: "Add to my profile" }).click();
     await expect(page.getByText("Added to your profile.")).toBeVisible();
-    await expect(work.getByText(title, { exact: true })).toBeVisible();
+    await expect(work.getByRole("listitem").filter({ hasText: title })).toBeVisible();
     await expect(work.getByLabel("Title")).toHaveValue("");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: info.outputPath("teacher-profile-390.png"), fullPage: true });
