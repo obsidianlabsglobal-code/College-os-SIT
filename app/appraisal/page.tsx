@@ -123,7 +123,7 @@ async function Everyone({ current, year, years, f, query, state }: { current: Sc
         : <p className="empty-state">{current.role === "hod" ? "Teachers with a subject in your department appear here. Add them under Class subjects." : "Teachers appear here once the office has added them."}</p>}
     </section>
     <section className="panel stack" aria-labelledby="targets-title">
-      <h2 id="targets-title">{`Targets for ${yearLabel(year)}, and what was done`}</h2>
+      <h2 id="targets-title">{`Targets for ${yearLabel(year).replace("-", "\u2011")}, and what was done`}</h2>
       {targets.length ? <table className={`${styles.table} ${styles.rows}`} aria-label="Targets and what was done">
         <thead><tr><th scope="col">Teacher</th><th scope="col">Target</th><th scope="col">Kind</th><th scope="col">Done</th><th scope="col">What happened</th></tr></thead>
         <tbody>{targets.map(t => <tr key={`${t.teacher}-${t.id}`}><th scope="row">{t.teacher}</th><td>{t.title}</td><td data-label="Kind">{targetKinds[t.kind]}</td><td data-label="Done">{t.done === null ? `Not said yet, of ${t.number}` : `${t.done} of ${t.number}`}</td><td>{t.note}</td></tr>)}</tbody></table>
