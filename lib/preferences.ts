@@ -7,7 +7,7 @@ import type { Scope } from "./scope";
 import { stale } from "./workflow-error";
 
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
-export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee", "library_hold", "loan_due"] as const;
+export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee", "library_hold", "loan_due", "feedback"] as const;
 /** Kinds NEXUS sends to phones (push_message.kind). */
 export const phoneKinds = ["bus", "transport", "class", "reminder", "fee", "library_hold", "loan_due", "notice"] as const;
 export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[]; locale: FormatLocale; muted_push_kinds: string[] };

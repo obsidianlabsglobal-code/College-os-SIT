@@ -55,6 +55,7 @@ const allowed: [string, Record<string, string>][] = [
     "lib/automation.ts#deliverDigests": "institution",
     "lib/automation.ts#runJobs": "audit_event job",
     "lib/channel-delivery.ts#deliverChannels": "channel_delivery",
+    "lib/course-feedback.ts#feedbackRounds": "course_feedback_round institution",
     "lib/lifecycle.ts#runScheduledEnds": "account_expiry",
     "lib/lifecycle.ts#runSuspensionLifts": "account_suspension",
     "lib/push.ts#deliverPush": "push_message",

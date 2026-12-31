@@ -58,6 +58,12 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 1. Marks and feedback show after your teacher publishes them.
 2. Open the assignment from Today when it is new, or open Assessment history in the menu.
 
+### Say how a course is going
+
+1. Open Course feedback in the menu when you get the alert.
+2. Tap one answer for each question, then choose Save my answers.
+3. You can change it until the round closes. Your name is not kept with it.
+
 ### Ask the office for a letter
 
 1. Open Service requests in the menu.
@@ -147,6 +153,12 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 1. Open Class subjects in the menu and choose Move to the next semester.
 2. Fill in the dates, the new subjects and the students who do not go on.
 3. Read what will change, then confirm. The old term's marks and exams stay open.
+
+### Ask students how courses are going
+
+1. Open Course feedback in the menu.
+2. Tick a class or its courses, choose the last day, then Open the round.
+3. Read the answers there after the last day, if at least 8 students answered.
 
 ### Watch sections
 

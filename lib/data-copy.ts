@@ -74,7 +74,7 @@ export const parts: Part[] = [
 ];
 
 export type DataCopy = { college: string; made: string; parts: { title: string; rows: Record<string, unknown>[] }[] };
-export const NOT_IN_THE_COPY = "This file holds your records at this college that you can open yourself. It leaves out files you uploaded (open them where you uploaded them), marks that are not published, other people's names, and notes staff keep about their own work. To ask about those, use the contact on the Your data page.";
+export const NOT_IN_THE_COPY = "This file holds your records at this college that you can open yourself. It leaves out files you uploaded (open them where you uploaded them), marks that are not published, other people's names, course feedback (it is kept without your name), and notes staff keep about their own work. To ask about those, use the contact on the Your data page.";
 
 /** The signed-in person's own copy. Every part reads by their account at this college. */
 export async function dataCopy(scope: Scope): Promise<DataCopy> {

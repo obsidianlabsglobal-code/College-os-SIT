@@ -6,7 +6,7 @@ export type Area = "today" | "classes" | "attendance" | "marks" | "exams" | "bus
 
 const pages: Record<Exclude<Area, "college">, readonly string[]> = {
   today: ["/", "/overview"],
-  classes: ["/timetable", "/materials", "/assignments", "/calendar", "/learning", "/groups", "/catalog", "/subjects", "/courses", "/outcomes", "/questions", "/aura", "/admin/semester"],
+  classes: ["/timetable", "/materials", "/assignments", "/calendar", "/learning", "/groups", "/catalog", "/subjects", "/courses", "/feedback", "/outcomes", "/questions", "/aura", "/admin/semester"],
   attendance: ["/academics", "/attendance", "/attendance-exceptions", "/leave"],
   marks: ["/marks", "/results", "/history", "/grading", "/activity-points", "/indicators", "/certificates"],
   exams: ["/exams", "/eligibility"],

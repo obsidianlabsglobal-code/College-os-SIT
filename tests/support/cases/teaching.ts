@@ -6,7 +6,7 @@ import { at, day, newest, on, type Case, type World } from "../action-cases";
 const tutor = on("actions/course-tutor.ts#tutorAction"), course = on("actions/courses.ts#courseAction"), lab = on("actions/lab-records.ts#labRecordAction"), outcome = on("actions/outcomes.ts#outcomesAction"),
   concept = on("actions/learning-tools.ts#conceptAction"), hub = on("actions/learning-tools.ts#hubAction"), suggestion = on("actions/learning-tools.ts#suggestionAction"), recovery = on("actions/learning-tools.ts#recoveryAction"),
   learn = on("actions/learning.ts#learningAction"), work = on("actions/workflow.ts#workflow"), quiz = on("actions/quizzes.ts#quizAction"), marks = on("actions/internal-marks.ts#internalMarksAction"),
-  talk = on("actions/discussions.ts#discussionAction"), degree = on("actions/degree-records.ts#degreeRecordAction");
+  talk = on("actions/discussions.ts#discussionAction"), degree = on("actions/degree-records.ts#degreeRecordAction"), round = on("actions/course-feedback.ts#feedbackAction");
 const stay = async () => undefined, mine = { others: ["student2"] }, theirs = { others: ["faculty2"] };
 const pdf = () => new File([Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")], "proof.pdf", { type: "application/pdf" });
 const student = (world: World, file: string, fields: Record<string, string>) => world.send(file, "student", "student", fields);
@@ -113,6 +113,19 @@ export const teachingCases: Case[] = [
   learn("reflection-share", "student", ({ id }) => ({ reflection: id.reflection, shared: "true" }), mine),
   learn("save", "student", ({ id }) => ({ resource: id.reading2 }), { ...mine, keep: stay }),
   learn("unsave", "student", ({ id }) => ({ resource: id.reading2 }), mine),
+  // Course feedback: a round for a class of nine, a student's answer, the round's end, the teacher's line
+  round("open", "hod", { course: f.offering, opens: day(0), closes: day(6) }, { others: ["hod2"], first: async ({ q }) => {
+    await q(`WITH u AS (INSERT INTO "user" (id,name,email,"emailVerified") SELECT 'refusals-fb-'||n,'Made Up',('refusals-fb-'||n)||'@nexus.example.invalid',true FROM generate_series(1,8) n RETURNING id), m AS (INSERT INTO membership (institution_id,account_id,role) SELECT $1,id,'student' FROM u)
+      INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1,$2,id,'student' FROM u`, [f.institution, f.offering]);
+  }, keep: async world => { await newest("course_feedback_course", "feedbackCourse")(world); await newest("course_feedback_round", "feedbackRound")(world); } }),
+  { action: "actions/course-feedback.ts#answerFeedbackAction", name: "answer", as: "student", ...mine, redirects: true, form: ({ id }) => ({ operation: "answer", course: id.feedbackCourse, clear: "1", pace: "3", doubts: "2", returned: "4", time: "1", words: "Keep the examples" }), keep: stay },
+  { action: "actions/course-feedback.ts#answerFeedbackAction", name: "take back", as: "student", ...mine, redirects: true, form: ({ id }) => ({ operation: "take-back", course: id.feedbackCourse }) },
+  round("stop", "hod", ({ id }) => ({ round: id.feedbackRound }), { others: ["hod2"] }),
+  round("reply", "faculty", ({ id }) => ({ course: id.feedbackCourse, words: "More worked examples" }), { ...theirs, first: async ({ q, id }) => {
+    await q("INSERT INTO course_feedback_answer (institution_id,course_id,code,a1,a2,a3,a4,a5) SELECT $1,$2,md5(n::text)||md5(n::text),1,3,1,1,1 FROM generate_series(1,8) n", [f.institution, id.feedbackCourse]);
+    await q("UPDATE course_feedback_round SET opens_on=opens_on-9,closes_on=closes_on-9 WHERE id=$1", [id.feedbackRound]); await q("SELECT course_feedback_close()");
+  }, // The eight leave again: the cases after this one count the class.
+    keep: async ({ q }) => { await q("DELETE FROM roster WHERE account_id LIKE 'refusals-fb-%'"); } }),
   // Activity points
   degree("withdraw", "student", ({ id }) => ({ id: id.activityPoint }), { ...mine, first: async world => {
     await world.send("actions/degree-records.ts#degreeRecordAction", "student", "student", { operation: "add", kind: "activity", title: "Tree planting", organisation: "NSS", started_on: day(-20), points: "5", category: "nss", proof: pdf() });
