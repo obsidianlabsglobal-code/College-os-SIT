@@ -5,13 +5,19 @@ import { day, newest, on, people, type Case, type World } from "../action-cases"
 
 const call = on("actions/research-calls.ts#researchCallAction"), feed = on("actions/research-feeds.ts#researchFeedAction"), grant = on("actions/research-grants.ts#grantAction"), opening = on("actions/research-openings.ts#researchOpeningAction"),
   team = on("actions/research-teams.ts#researchTeamAction"), record = on("actions/research-records.ts#researchRecordAction"), reference = on("actions/research-references.ts#researchReferenceAction"),
-  publication = on("actions/publications.ts#publicationAction"), idea = on("actions/ventures.ts#ideaAction"), incubation = on("actions/ventures.ts#incubationAction"), invention = on("actions/ventures.ts#disclosureAction");
+  publication = on("actions/publications.ts#publicationAction"), idea = on("actions/ventures.ts#ideaAction"), incubation = on("actions/ventures.ts#incubationAction"), invention = on("actions/ventures.ts#disclosureAction"),
+  profile = on("actions/teacher-profile.ts#teacherProfileAction");
 const stay = async () => undefined;
 const revision = (table: string, key: string, column = "revision") => async ({ q, id }: World) => String((await q<{ n: number }>(`SELECT ${column} AS n FROM ${table} WHERE id=$1`, [id[key]]))[0]?.n);
 const grants = async (world: World) => ({ application: world.id.grant, expected: await revision("grant_application", "grant")(world) });
 const body = { method: "Measure", materials: "Meter", observations: "Steady", evidence: "Notebook page 2" };
 
 export const researchCases: Case[] = [
+  // A teacher's own profile: only they write it. A second teacher writes their own, so only a named entry can be refused to them.
+  profile("details", "faculty", { seen: "0", designation: "Assistant Professor", department: f.department }, { makes: true, keep: stay }),
+  profile("add", "faculty", { kind: "journal", title: "Refusal paper", year: "2024" }, { makes: true, keep: newest("faculty_work_item", "workItem") }),
+  profile("change", "faculty", ({ id }) => ({ item: id.workItem, seen: "1", kind: "journal", title: "Refusal paper two", year: "2024" }), { others: ["faculty2"] }),
+  profile("remove", "faculty", async world => ({ item: world.id.workItem, seen: await revision("faculty_work_item", "workItem")(world) }), { others: ["faculty2"] }),
   call("withdraw", "hod", ({ id }) => ({ call: id.call }), { others: ["hod2"] }),
   call("uninterest", "faculty", ({ id }) => ({ call: id.call }), { others: ["faculty2"], first: async world => { await world.send("actions/research-calls.ts#researchCallAction", "faculty", "faculty", { operation: "interest", call: world.id.call }); } }),
   feed("feed-remove", "hod", ({ id }) => ({ feed: id.feed }), { also: ["admin"], others: ["hod2"], first: async ({ q, id, who }) => {

@@ -71,6 +71,7 @@ const pages: [person: string, role: string, name: string, path: string][] = [
   ["student", "student", "home", "/"], ["student", "student", "academics", "/academics"], ["student", "student", "timetable", "/timetable"], ["student", "student", "notices", "/notices"],
   ["student", "student", "bus", "/transport"], ["student", "student", "request", "/requests"],
   ["faculty", "faculty", "home", "/"], ["faculty", "faculty", "marks", "/marks"], ["faculty", "faculty", "leave", "/leave"], ["faculty", "faculty", "overview", "/overview"],
+  ["faculty", "faculty", "teacher-profile", "/teacher-profile"], ["hod", "hod", "teacher-profiles", "/teacher-profile"],
   ["hod", "hod", "home", "/"], ["hod", "hod", "semester", "/admin/semester"], ["principal", "principal", "home", "/"],
   ["admin", "admin", "home", "/"], ["admin", "admin", "approvals", "/approvals/students"], ["admin", "admin", "setup", "/admin"], ["admin", "admin", "automation", "/automation"],
 ];

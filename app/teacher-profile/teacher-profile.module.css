@@ -1,0 +1,28 @@
+/* A teacher's profile: short facts on screen, one or two clean pages on paper. */
+.details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3) var(--space-5); margin: 0; }
+.details:empty { display: none; }
+.details dt { color: var(--muted); font-size: var(--text-sm); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--space-3); list-style: none; margin: 0; padding: 0; }
+.facts > li { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas); }
+.facts h3 { margin: 0; color: var(--muted); font-size: var(--text-sm); font-weight: 500; }
+.facts strong { font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.facts p { margin: 0; }
+.facts a, .open { display: inline-flex; align-items: center; min-height: 44px; }
+.printOnly { display: none; }
+
+@media print {
+  :global(body):has(.page) :is(:global(.nx-rail), :global(.app-top), :global(nav)) { display: none !important; }
+  :global(body):has(.page) :global(.app-shell) { display: block; }
+  .page { color: #000; background: #fff; font-size: var(--text-xs); }
+  .page :global(.panel) { box-shadow: none; border: 0; border-top: 1px solid #999; border-radius: 0; padding: 8px 0; background: none; }
+  .page :is(h2, h3, strong, dd, dt, p, a, li) { color: #000; }
+  .page h2 { font-size: var(--text-md); }
+  .page :global(.items) li { padding-block: 3px; break-inside: avoid; }
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .facts > li { break-inside: avoid; padding: 6px 8px; border: 1px solid #999; background: none; }
+  .facts strong { font-size: var(--text-base); }
+  .facts :global(.meta), .facts .printOnly { font-size: var(--text-xs); }
+  .noPrint { display: none !important; }
+  .printOnly { display: block; }
+}
