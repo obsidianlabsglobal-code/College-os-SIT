@@ -30,6 +30,8 @@
 
 .table :global(.tag), .whole, .table td:has(> a:only-child) { white-space: nowrap; }
 .table td:has(> a:only-child) { width: 1%; text-align: end; }
+/* .button has a wrap rule of its own, which the cell's cannot reach. */
+.table td > a:only-child { white-space: nowrap; text-wrap: nowrap; overflow-wrap: normal; }
 
 /* The sheet: on a phone each row is a small block, on a laptop and on paper a table. */
 .sheet { display: grid; gap: var(--space-4); }

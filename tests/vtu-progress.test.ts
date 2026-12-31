@@ -11,7 +11,7 @@ import { parts } from "../lib/data-copy";
 import { db } from "../lib/db";
 import type { Scope } from "../lib/scope";
 import { collegeDay } from "../lib/time-format";
-import { countingTry, failedPart, FIRST_YEAR_CREDIT_LIMIT, gains, openBacklogs, yearSteps, type Subject } from "../lib/vtu-progress";
+import { countedOnce, countingTry, failedPart, FIRST_YEAR_CREDIT_LIMIT, gains, openBacklogs, yearSteps, type Subject } from "../lib/vtu-progress";
 import { myResults, removeResultEntry, saveChangedMarks, saveResultEntry, saveResultTry, saveReviewDate } from "../lib/vtu-results";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 
@@ -85,7 +85,12 @@ test("to the 3rd and 4th year, the edges of the years, and lateral entry", () =>
 });
 
 test("what more exam marks change", () => {
-  const all = [{ id: "a", semester: 1, credits: 4, internal_marks: 30, points: 0 }, { id: "b", semester: 1, credits: 4, internal_marks: 40, points: 8 }, { id: "c", semester: 2, credits: 8, internal_marks: 40, points: 6 }];
+  const all = [{ id: "a", course_code: "ZA", passed: false, semester: 1, credits: 4, internal_marks: 30, points: 0 }, { id: "b", course_code: "ZB", passed: true, semester: 1, credits: 4, internal_marks: 40, points: 8 }, { id: "c", course_code: "ZC", passed: true, semester: 2, credits: 8, internal_marks: 40, points: 6 }];
+  // The same subject typed again under a later semester and passed there: a CGPA counts it once, with the pass.
+  const again = { id: "d", course_code: "ZA", passed: true, semester: 2, credits: 4, internal_marks: 40, points: 9 };
+  assert.deepEqual(countedOnce([...all, again]).map(r => r.id), ["b", "c", "d"]);
+  assert.deepEqual(countedOnce([{ ...again, semester: 1 }, { ...again, id: "e", semester: 3, passed: false }]).map(r => r.id), ["d"], "a pass is never undone by a later row");
+  assert.deepEqual(countedOnce([{ ...all[0] }, { ...all[0], id: "f", semester: 3 }]).map(r => r.id), ["f"], "none passed: the newest");
   assert.deepEqual(gains(all, "a", 15).slice(0, 2), [{ more: 3, exam: 18, total: 48, letter: "P", passed: true, sgpa: 6, cgpa: 6 }, { more: 5, exam: 20, total: 50, letter: "C", passed: true, sgpa: 6.5, cgpa: 6.25 }]);
   assert.deepEqual(gains(all, "a", 15).map(g => g.letter), ["P", "C", "B", "B+", "A", "A+"], "O needs 60 of 50");
   assert.deepEqual([gains(all, "a", null), gains(all, "a", 50), gains(all, "x", 10), gains([{ ...all[0], internal_marks: 19 }], "a", 30)], [[], [], [], []], "absent, full marks, unknown, too few internal marks");
@@ -139,6 +144,15 @@ test("a second try is kept beside the first, once, and clears the subject", asyn
   assert.deepEqual((await myResults(me))!.semesters[0].courses[0].tries.map(t => t.external_marks), [11, 12, 30]);
   const copy = await db.query<{ Code: string; Try: number }>(parts.find(p => p.title === "University results you entered")!.sql, [me.institution, me.account]);
   assert.deepEqual(copy.rows.map(r => [r.Code, r.Try]), [["ZZ101", 1], ["ZZ101", 2], ["ZZ101", 3], ["ZZ102", 1]], "every try is in the person's own data copy");
+
+  // The form without tries, used under a later semester: the CGPA counts the subject once, with the pass.
+  const failed = await saveResultEntry(me, { semester: "1", course_code: "ZZ105", credits: "4", internal_marks: "30", external_marks: "5" });
+  const before = (await myResults(me))!.overall!;
+  const later = await saveResultEntry(me, { semester: "2", course_code: "ZZ105", credits: "4", internal_marks: "40", external_marks: "50" });
+  const now = (await myResults(me))!.overall!;
+  assert.deepEqual([before.credits, before.cgpa, now.credits, now.cgpa], [12, 5.33, 12, 8.67]);
+  for (const one of [later, failed]) await removeResultEntry(me, { entry: one });
+  await assert.rejects(saveResultEntry(me, { semester: "2", course_code: "ZZ106", credits: "4", internal_marks: "30", external_marks: "30", absent: "yes" }), /ticked that you were absent/);
 
   // Nobody else: another student, other roles, another college, and a student of another college.
   const other = as("outsider");

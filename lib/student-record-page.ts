@@ -117,8 +117,10 @@ export async function studentRecordPage(scope: Scope, student: string): Promise<
     const course = eligibility.find(c => c.offering_id === s.id), row = course?.rows[0], full = own || s.teaches || s.heads;
     // As the exam counts it and My academics shows it: an absence that was excused is left out, for everybody who reads this page.
     const recorded = row?.counted ?? 0, count = { present: row?.present ?? 0, recorded };
+    // The minimum is the one the exam page, My academics and home use: the scheme's exam rule, and without one the college's own.
+    const target = course?.rule?.attendance_min_percent ?? s.target, college = !!course?.rule || s.college;
     const subject: RecordSubject = { id: s.id, course: s.course, section: s.section,
-      attendance: own || s.class_mentor || s.teaches || s.heads ? { ...count, excused: row?.excused ?? 0, share: attendanceShare(count.present, recorded), target: s.target, college: s.college, below: isBelow(count.present, recorded, s.target) } : null,
+      attendance: own || s.class_mentor || s.teaches || s.heads ? { ...count, excused: row?.excused ?? 0, share: attendanceShare(count.present, recorded), target, college, below: isBelow(count.present, recorded, target) } : null,
       tests: s.active && (own || mentoring || s.teaches) ? entries.filter(e => e.offering_id === s.id).map(({ name, marks, max_marks, absent }) => ({ name, marks, max_marks, absent })) : null,
       exam: row && course && (full || mentoring && row.status && row.status !== "eligible") ? { status: row.status, words: standing(row, course.rule, !!course.frozen), cie: row.cie_percent, cieMin: course.rule?.cie_min_percent ?? null, counted: row.attendance_percent, countedMin: course.rule?.attendance_min_percent ?? null } : null };
     return { subject, count };

@@ -95,6 +95,19 @@ test("the value stands, not a menu: seat, days, one mark, checked work, how far 
   for (const [words, right] of [["who was absent in my last class", /^Nobody was absent in Mathematics/], ["who was absent yesterday", /^1 absence in 2 classes on /], ["how many students below 75", /^1 student below 75%\. The lowest is Fictional Person, 57\.1%/], ["any student asked for attendance correction", /^1 request waits for you\. The oldest: Fictional Person, Applied Physics/], ["how many assignments left to check", /^1 piece of work waits to be checked\.$/], ["which hall am i invigilating", /^Applied Physics, .*, AURA room/], ["is my leave approved", /^You have not asked for leave here yet\.$/]] as [string, RegExp][]) assert.match((await text(t, words))!, right, words);
 });
 
+test("a test is found by the number in its own name, and leave by what the department head decided", async () => {
+  const me = room.student;
+  await q("UPDATE internal_assessment SET name='First test' WHERE id=$1", [ids.ia]);
+  try {
+    assert.match((await text(me, "maths internal 1 marks"))!, /^Latest: Mathematics I for Electrical Stream, First test: 22 of 30\.$/); assert.match((await text(me, "maths first test marks"))!, /First test: /);
+    assert.match((await text(me, "maths second test marks"))!, /No internal marks|No mark|not published/i);
+  } finally { await q("UPDATE internal_assessment SET name='IA-1' WHERE id=$1", [ids.ia]); }
+  assert.equal(await text(me, "was my leave approved"), "You have not sent the office a request for a leave letter yet.");
+  const { rows: [x] } = await q("INSERT INTO attendance_exception (institution_id,student_id,starts_on,ends_on,kind,reason,state,decided_by,decided_at) VALUES ($1,$2,'2026-11-02','2026-11-03','medical','Made up','approved',$3,now()) RETURNING id", [i, me.account, room.teacher.account]);
+  try { assert.match((await text(me, "was my leave approved"))!, /^Approved: .*2.*Nov.* to .*3.*Nov/); assert.equal(await text(other.student, "was my leave approved"), "You have not sent the office a request for a leave letter yet.", "nobody else's"); }
+  finally { await q("DELETE FROM attendance_exception WHERE id=$1", [x.id]); }
+});
+
 test("the bus: late or not is said only from a running trip", async () => {
   for (const words of ["is my bus late", "bus kitni late hai", "where is my bus now"]) assert.match((await text(room.student, words))!, /^The bus is not being tracked now, so College OS can't say (?:whether it is late|where it is)\. Planned at Amber Circle: 8:10/, words);
   assert.match((await text(room.student, "what time does my bus come"))!, /^Your pickup at Amber Circle: 8:10/, "the planned time is still the reply to when it comes"); assert.match((await text(room.student, "evening bus time"))!, /^No time of the trip home is known here now\./);

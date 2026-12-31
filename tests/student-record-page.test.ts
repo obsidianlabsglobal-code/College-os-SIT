@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Pool } from "pg";
 import { attendanceExceptions } from "../lib/attendance-exceptions";
-import { hodInsights, mentorInsights, studentInsights, teacherInsights } from "../lib/attendance-insights";
+import { hodInsights, mentorInsights, studentAttendancePlans, studentInsights, teacherInsights } from "../lib/attendance-insights";
 import { notifications } from "../lib/automation";
 import { db } from "../lib/db";
 import { pointsOverview, reviewQueue } from "../lib/degree-records";
@@ -130,6 +130,15 @@ test("the figures are those of the pages they come from, for every role", async 
   assert.deepEqual([subject(own, signals)!.attendance!.present, subject(own, signals)!.attendance!.recorded, subject(own, signals)!.attendance!.share], [10, 13, 76.9], "one absence was excused, so it is not counted, as on My academics");
   assert.deepEqual(count(await page("classmentor")), like((await mentorInsights(as.classmentor)).find(m => m.student === student)!.subjects));
   assert.deepEqual(count(await page("hod")), like((await hodInsights(as.hod))!.shortage.filter(r => r.student === student)));
+  // An exam rule of its own (here 75%) is the minimum on every page of the student, this one too: 76.9% is then no shortage.
+  const rule = (percent: number) => q(`INSERT INTO see_eligibility_rule (institution_id,scheme_id,revision,cie_max_marks,cie_min_percent,attendance_min_percent,condonation_floor_percent,confirmed,set_by)
+    SELECT institution_id,scheme_id,revision+1,cie_max_marks,cie_min_percent,$2,65,confirmed,set_by FROM see_eligibility_rule WHERE institution_id=$1 AND scheme_id=$3 ORDER BY revision DESC LIMIT 1`, [i, percent, f.scheme]);
+  await rule(75);
+  try {
+    const shown = subject((await page("ana"))!, signals)!.attendance!, plan = (await studentAttendancePlans(as.ana)).find(p => p.offering_id === signals)!;
+    assert.deepEqual([shown.target, shown.college, shown.below, shown.present, shown.recorded], [75, true, false, plan.present, plan.counted]); assert.equal(plan.minimum, 75);
+    assert.ok(!(await page("classmentor"))!.attention.some(text => /attendance/.test(text)));
+  } finally { await q("DELETE FROM see_eligibility_rule WHERE institution_id=$1 AND scheme_id=$2 AND attendance_min_percent=75", [i, f.scheme]); }
   // Marks: the same published tests as the marks page, never a draft.
   const tests = (list: { offering_id: string; items: { name: string; marks: number | null }[] }[]) => list.map(c => [c.offering_id, c.items.map(t => [t.name, t.marks])]).sort();
   const mine = (p: StudentRecordPage | null) => p!.subjects!.map(s => [s.id, s.tests!.map(t => [t.name, t.marks])]).sort();

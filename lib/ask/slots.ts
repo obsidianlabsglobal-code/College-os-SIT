@@ -78,6 +78,8 @@ export function timeSaid(text: string): TimeSaid {
   return out;
 }
 
+/** The numbers in a test's own name, as its teacher wrote it: "IA-1" and "First test" are both test 1. */
+export const testNumbers = (name: string) => (name.toLowerCase().match(/\d+(?:st|nd|rd|th)?|\p{L}+/gu) ?? []).flatMap(w => /^\d+/.exec(w)?.[0].replace(/^0+(?=\d)/, "") ?? ordinals[w]?.toString() ?? []);
 /** "Second IA", "ia 2", "2nd internal", "test 1": the number of the test. */
 export function testSaid(text: string) {
   const all = [...text.matchAll(/\b(?:ia|cie|internals?|tests?) ?-? ?(\d)\b/g), ...text.matchAll(/\b(first|second|third|1 ?st|2 ?nd|3 ?rd) (?:ia|cie|internals?|tests?)\b/g)].map(m => String(ordinals[m[1].replace(" ", "")] ?? m[1]));

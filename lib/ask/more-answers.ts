@@ -1,6 +1,7 @@
 import { calendar, type CalendarItem } from "../calendar";
 import { changedClasses, facultyAttendanceWork, notReplaced, timetable } from "../academic-day";
 import { studentAssignmentSummaries } from "../assignments";
+import { attendanceExceptions } from "../attendance-exceptions";
 import { notices, requestNames, requests } from "../connected";
 import { myRecords } from "../degree-records";
 import { seeExaminations } from "../exam-room";
@@ -20,7 +21,7 @@ import { studyMaterials } from "../study-materials";
 import { feesOwed, publishedMarks, sentRequests } from "../student-facts";
 import type { Answer, Setting } from "./answers";
 import { dayWriter, pastTense, plusDays } from "./dates";
-import { givenSaid, progressSaid, wentOn } from "./slots";
+import { givenSaid, progressSaid, testNumbers, wentOn } from "./slots";
 import { givenOn } from "./work-answers";
 import type { Choice, Details } from "./understand";
 import { yesNo } from "./yes-no";
@@ -262,7 +263,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         const lines = [...sums].map(([course, [got, most]]) => ({ title: course, detail: `${Math.round(got * 100) / 100} of ${Math.round(most * 100) / 100}` }));
         return reply("Your internal marks so far", "Marks your teachers have published", "Open Internal marks", "/marks", lines.length ? `Published so far: ${lines.slice(0, 2).map(l => `${l.title}, ${l.detail}`).join("; ")}.` : `No internal marks are published for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`, lines.slice(2), lines.length ? ["This only adds the tests that are published. It is not the final internal mark."] : []);
       }
-      const rows = (onlyInternal ? all.filter(m => m.internal) : all).filter(m => !test || m.name.match(/\d+/g)?.includes(test)), [last] = rows;
+      const rows = (onlyInternal ? all.filter(m => m.internal) : all).filter(m => !test || testNumbers(m.name).includes(test)), [last] = rows;
       // "My highest in internals" is not the latest one: ranked by how much of the maximum it is.
       const edge = /\b(highest|best|most|lowest|least|worst|low)\b/i.exec(at.words)?.[1].toLowerCase(), scored = edge ? rows.flatMap(m => { const n = /^([\d.]+) of ([\d.]+)$/.exec(m.marks); return n ? [{ m, part: Number(n[1]) / Number(n[2]) }] : []; }).sort((a, b) => /highest|best|most/.test(edge) ? b.part - a.part : a.part - b.part) : [];
       if (scored.length) return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", `${scored.length === 1 ? "Your only published mark" : `${/highest|best|most/.test(edge!) ? "Highest" : "Lowest"} of ${scored.length} published marks`}: ${scored[0].m.course}, ${scored[0].m.name}: ${scored[0].m.marks}.`, scored.slice(1, 9).map(({ m }) => ({ title: `${m.course}, ${m.name}`, detail: m.marks })));
@@ -325,6 +326,15 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         LEAVE: ["leave letter", r => /^leave\b/i.test(r.title)], PERMISSION: ["permission letter", r => /^permission\b/i.test(r.title)], LETTER: ["letter", r => r.href !== "/requests" || r.title === requestNames.enrollment_letter] };
       const word = { BONAFIDE: /bonafide|enrol/i, CERTIFICATE: /certificate|bonafide|enrol/i, LEAVE: /leave/i, PERMISSION: /permission/i, LETTER: /letter/i } as Record<string, RegExp>;
       const rows = kind ? every.filter(r => names[kind][1](r) || r.said !== undefined && word[kind].test(r.said)) : every, [last] = rows, tell = (r: typeof every[number]) => `${r.title === "Request" && r.said ? `“${r.said.slice(0, 60)}”` : r.title}, sent ${dayOf(r.at)}: ${r.state[0].toLowerCase()}${r.state.slice(1)}.`;
+      // "Was my leave approved" may mean days the department head was asked to excuse: the newest of the two answers it.
+      if (kind === "LEAVE") {
+        const [asked] = (await attendanceExceptions(scope)).sort((a, b) => b.created_at.getTime() - a.created_at.getTime());
+        if (asked && !(last && new Date(last.at).getTime() > asked.created_at.getTime())) {
+          const days = asked.starts_on === asked.ends_on ? dayText(asked.starts_on) : `${dayText(asked.starts_on)} to ${dayText(asked.ends_on)}`;
+          return reply("Your absence request", "What you asked your department head to excuse", "Open Attendance exceptions", "/attendance-exceptions",
+            `${{ requested: "Not answered yet", approved: "Approved", declined: "Not approved" }[asked.state as string] ?? "Taken back"}: ${days}.${asked.state !== "approved" && asked.decision_reason ? ` ${asked.decision_reason.slice(0, 140)}` : ""}`, last ? [{ title: last.title, detail: last.state }] : []);
+        }
+      }
       return reply("Your requests", "What you sent to the office", "Open Service requests", "/requests", last ? `${tell(last)}${last.note ? ` ${last.note.slice(0, 140)}` : ""}` : `You have not sent the office a request${kind ? ` for a ${names[kind][0]}` : ""} yet.`, rows.slice(1, 6).map(r => ({ title: r.title, detail: r.state })), !last && every[0] ? [`Your last request: ${tell(every[0])}`] : []);
     }
     case "answer:marks_missing": {

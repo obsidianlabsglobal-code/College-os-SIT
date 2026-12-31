@@ -113,7 +113,11 @@ export function yearSteps(subjects: Subject[]): YearStep[] {
 }
 
 export type Gain = { more: number; exam: number; total: number; letter: Letter; passed: boolean; sgpa: number | null; cgpa: number | null };
-type Counted = { id: string; semester: number; credits: number; internal_marks: number; points: number };
+type Counted = { id: string; semester: number; course_code: string; passed: boolean; credits: number; internal_marks: number; points: number };
+
+/** The rows a CGPA counts: a subject typed under two semesters counts once, with the row that passed, else the newest. Each semester's own SGPA keeps the rows typed there. */
+export const countedOnce = <T extends { semester: number; course_code: string; passed: boolean }>(rows: T[]): T[] =>
+  rows.filter(r => !rows.some(o => o !== r && o.course_code === r.course_code && (o.passed === r.passed ? o.semester > r.semester : o.passed)));
 
 /** What more exam marks would change: one line for each number of marks that brings a new grade, the smallest first. Empty when no more marks can change the grade:
  * an absence has no answer script, and too few internal marks stay too few. */
@@ -126,10 +130,10 @@ export function gains(courses: Counted[], id: string, external: number | null): 
     const g = grade(course.internal_marks, exam);
     if (g.letter === letter) continue;
     letter = g.letter;
-    const next = courses.map(c => c.id === id ? { ...c, points: g.points } : c);
+    const next = courses.map(c => c.id === id ? { ...c, points: g.points, passed: g.passed } : c), once = countedOnce(next);
     const each = [...new Set(next.map(c => c.semester))].map(s => ({ semester: s, of: sgpa(next.filter(c => c.semester === s)) }));
     out.push({ more: exam - external, exam, total: g.total!, letter, passed: g.passed, sgpa: each.find(e => e.semester === course.semester)!.of?.sgpa ?? null,
-      cgpa: cgpa(each.flatMap(e => e.of ?? []))?.cgpa ?? null });
+      cgpa: cgpa(each.flatMap(e => sgpa(once.filter(c => c.semester === e.semester)) ?? []))?.cgpa ?? null });
   }
   return out;
 }

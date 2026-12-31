@@ -49,7 +49,7 @@ export function Sheet({ record, query }: { record: StudentRecordPage; query: str
 
     {subjects && <section className="panel stack" aria-labelledby="subjects-title">
       <h2 id="subjects-title">Subjects this semester</h2>
-      {overall && overall.recorded > 0 && <p>{overall.all ? "Attendance over all subjects" : "Attendance over the subjects here"}: <strong>{overall.share}%</strong> <span className="meta">{overall.present} of {overall.recorded} classes. The college minimum is {record.minimum}%.</span></p>}
+      {overall && overall.recorded > 0 && <p>{overall.all ? "Attendance over all subjects" : "Attendance over the subjects here"}: <strong>{overall.share}%</strong> <span className="meta">{overall.present} of {overall.recorded} classes.{subjects.some(s => s.attendance && s.attendance.target !== record.minimum) ? "." : `. The college minimum is ${record.minimum}%.`}</span></p>}
       {subjects.length ? <Subjects record={record} /> : <p className="empty-state">No subjects now. They appear once the class has its subjects for the semester.</p>}
       {record.seat && <p>Next exam: <strong>{record.seat.course}</strong>, {twelveHourFormat(viewerLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: record.timezone }).format(record.seat.start)}, {record.seat.room}</p>}
     </section>}

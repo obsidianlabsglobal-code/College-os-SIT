@@ -5,7 +5,7 @@ import { db, transaction } from "./db";
 import { internalScore, ownMarks } from "./internal-marks";
 import type { Scope } from "./scope";
 import { cgpa, CIE_MAX, examNeeded, grade, sgpa, type Graded } from "./vtu-grades";
-import { countingTry, openBacklogs, yearSteps, type Attempt, type Subject } from "./vtu-progress";
+import { countedOnce, countingTry, openBacklogs, yearSteps, type Attempt, type Subject } from "./vtu-progress";
 
 // A student's semester results under the VTU 2022 scheme. The student copies each course's marks from the VTU results page;
 // NEXUS grades them (lib/vtu-grades.ts) and works out SGPA, CGPA, percentage and class, what is still to clear and what the
@@ -40,7 +40,7 @@ export async function myResults(scope: Scope) {
     const s = sgpa(courses);
     return { semester, courses, sgpa: s?.sgpa ?? null, credits: s?.credits ?? 0, failed: courses.filter(c => !c.passed).length };
   });
-  const overall = cgpa(semesters.filter(s => s.sgpa !== null).map(s => ({ sgpa: s.sgpa!, credits: s.credits })));
+  const once = countedOnce(entries), overall = cgpa(semesters.flatMap(({ semester }) => sgpa(once.filter(e => e.semester === semester)) ?? []));
   return { semesters, overall, backlogs: openBacklogs(subjects), years: yearSteps(subjects) };
 }
 
@@ -64,7 +64,8 @@ const entryInput = z.object({
   internal_marks: marks,
   external_marks: marks.optional(),
   absent: z.literal("yes").optional(),
-}).refine(v => v.absent || v.external_marks !== undefined, { message: "Type your exam marks, or tick Absent." });
+}).refine(v => v.absent || v.external_marks !== undefined, { message: "Type your exam marks, or tick Absent." })
+  .refine(v => !v.absent || v.external_marks === undefined, { message: "You typed exam marks and ticked that you were absent. Keep only one of them.", path: ["absent"] });
 
 async function lockStudent(client: PoolClient, scope: Scope) {
   if (scope.role !== "student" || !(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
@@ -89,7 +90,8 @@ export async function saveResultEntry(scope: Scope, raw: unknown) {
 }
 
 const tryInput = z.object({ entry: z.uuid("Choose the subject."), attempt: z.coerce.number().int().min(2).max(12), internal_marks: marks, external_marks: marks.optional(), absent: z.literal("yes").optional() })
-  .refine(v => v.absent || v.external_marks !== undefined, { message: "Type your exam marks, or tick Absent." });
+  .refine(v => v.absent || v.external_marks !== undefined, { message: "Type your exam marks, or tick Absent." })
+  .refine(v => !v.absent || v.external_marks === undefined, { message: "You typed exam marks and ticked that you were absent. Keep only one of them.", path: ["absent"] });
 
 /** Adds the next try at a subject that is not passed yet, and keeps the earlier ones. `attempt` is the number the page showed: the same press twice stores one try. */
 export async function saveResultTry(scope: Scope, raw: unknown) {
