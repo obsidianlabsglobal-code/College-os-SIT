@@ -21,7 +21,7 @@
   {"role":"student","words":"in which room is my physics internal","accept":["answer:seat","answer:next_exam"],"slots":{"subject":"Applied Physics"}},
   {"role":"student","words":"what all submissions are left this week","accept":["answer:due_work"]},
   {"role":"admin","words":"how many bonafide requests are pending","accept":["answer:requests_waiting"]},
-  {"role":"student","words":"hall ticket yavaga siguthe","accept":["page:/exams","answer:next_exam","answer:seat"]},
+  {"role":"student","words":"hall ticket yavaga siguthe","accept":["answer:office","page:/exams","answer:next_exam","answer:seat"]},
   {"role":"faculty","words":"students below 75 in my class","accept":["answer:below","page:/#class-attendance","answer:shortage"]},
   {"role":"admin","words":"issue study certificate","accept":["page:/certificates"]},
   {"role":"student","words":"which subject has highest attendance","accept":["answer:attendance"]},

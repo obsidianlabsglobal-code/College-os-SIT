@@ -12,7 +12,8 @@ import type { Scope } from "../scope";
 import { myBus } from "../transport/bus-list";
 import { riderStop } from "../home-bus";
 import { mergeLive, type RailStop } from "../transport/bus-list-sheet";
-import { minutesLate, pickupLine, updatedLine } from "../transport/bus-view";
+import { pickupLine, updatedLine } from "../transport/bus-view";
+import { busNow } from "./bus-now";
 import { howToAnswer } from "./how-to";
 import { isSection, moreAnswers } from "./more-answers";
 import { standingAnswers } from "./standing-answers";
@@ -27,7 +28,7 @@ export type Answer = { title: string; summary: string; items: { title: string; d
   /** The college's own day (YYYY-MM-DD) of the first thing in the summary, so that "how many days" can be counted from it. */ on?: string };
 export type Setting = { timezone: string; today: string; now: Date; words: string; subjects: string[] };
 
-const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), spokenMinutes = (m: number) => spoken.format(new Date(m * 60_000)), timeOf = (at: string, timeZone: string) => localeDateFormat({ timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(at));
+const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), timeOf = (at: string, timeZone: string) => localeDateFormat({ timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 
 /** The answer, with the days to go in front when that was asked. They are counted from the same date the summary names. */
@@ -72,7 +73,7 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
             : hit.length ? `${plural(hit.length, "subject")} ${side} ${line}%: ${hit.map(r => `${r.course} ${attendancePercentage(r.present, r.counted)}%`).join(", ")}.` : `No subject of yours is ${side} ${line}%.`, ...one,
           items: ranked.slice(0, 10).map(r => ({ title: r.course, detail: `${r.present} of ${r.counted}, ${attendancePercentage(r.present, r.counted)}%` })) };
       }
-      if (/\b(absent|missed|skipped|bunked|(?:miss|bunk|skip) (?:kiya|kiye|madid\w+|ho gaya|hua))\b/i.test(at.words) && counted) return { title: "Classes you missed", source: "Your recorded attendance", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
+      if (/\b(absent|missed|did i miss|skipped|bunked|(?:miss|bunk|skip) (?:kiya|kiye|madid\w+|ho gaya|hua))\b/i.test(at.words) && counted) return { title: "Classes you missed", source: "Your recorded attendance", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
         summary: `You missed ${counted - present} of ${plural(counted, "class")}${rows.length === 1 ? ` in ${rows[0].course}` : ""}.`, items: rows.length === 1 ? [] : rows.filter(r => r.counted).sort((a, b) => b.counted - b.present - a.counted + a.present).slice(0, 10).map(r => ({ title: r.course, detail: `${r.counted - r.present} of ${r.counted} missed` })) };
       return { title: "Your attendance", source: "Your recorded attendance and the exam attendance rule", link: { label: "Open My academics", path: "/academics" }, notes: counted ? ["Classes your teacher hasn't marked yet are not in these numbers."] : [],
         summary: !rows.length ? "You are not on any subject yet, so there is no attendance to show." : !counted ? "No attendance has been recorded yet."
@@ -107,7 +108,9 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
       if (duty) { const those = coming.filter(e => !day || localDay(e.start) === day), [one] = those, when = day ? ` ${day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`}` : ""; return { title: "Your invigilation duty", source, link, notes: !one && first ? [`Your next one is ${first.course}, ${long.format(first.start)}, ${first.room}.`] : [], summary: one ? `${one.course}, ${long.format(one.start)}, ${one.room}.` : `No invigilation duty is published for you${when}${when ? "" : " yet"}.`, ...one && !day ? { on: localDay(one.start) } : {}, items: those.slice(1, 6).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })) }; }
       if (!first && test) return { title: "Your next exam", summary: `No date is published for test ${test}${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`, source, link, ...none };
       if (!first) return { title: "Your next exam", summary: at.subjects.length ? `No exam of ${at.subjects.join(" or ")} is published yet.` : "No exam is published for you yet.", source, link, ...none };
-      return { title: "Your next exam", on: localDay(first.start), summary: `${first.course}, ${long.format(first.start)}, ${first.room}.`, source, link, notes: first.change_reason ? [`Changed: ${first.change_reason}`] : [],
+      if (/\b(?:how many|kitn\w+|eshtu) (?:more |total )?(?:exams?|tests?|ias?|internals?|papers?)\b/i.test(at.words)) return { title: "Your exams", summary: `${plural(coming.length, "exam")} ${coming.length === 1 ? "is" : "are"} published for you${named}. The first: ${first.course}, ${long.format(first.start)}, ${first.room}.`, source, link, items: coming.slice(1, 8).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })), notes: [] };
+      const lasts = /\b(?:how long|duration|end|ends|finish|finishes|over|until)\b/i.test(at.words) ? ` It ends at ${timeOf(first.finish.toISOString(), at.timezone)}, after ${plural(Math.round((+first.finish - +first.start) / 60_000), "minute")}.` : "";
+      return { title: "Your next exam", on: localDay(first.start), summary: `${first.course}, ${long.format(first.start)}, ${first.room}.${lasts}`, source, link, notes: first.change_reason ? [`Changed: ${first.change_reason}`] : [],
         items: rows.slice(1).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })) };
     }
     case "answer:next_class": {
@@ -126,8 +129,10 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
       const picked = mine ? null : await riderStop(scope);
       // Late or not, and where it is now, are only known from a running trip. The planned time is never given as the reply to that.
       const now = !(choice.details.date && choice.details.date !== at.today), asks = !now ? null : /\b(?:late|delay\w*|on time|early)\b/i.test(at.words) ? "late" : /\b(?:gone|left|leave|passed|crossed|where|wheres|kahan|kaha|elli|yelli|track\w*|started|reached|come|came|coming|now|not yet|abhi|eega|iga)\b/i.test(at.words) && (/\b(?:gone|left|leave|passed|crossed|reached)\b/i.test(at.words) || !/\b(?:my stop|stop is)\b/i.test(at.words)) && !/\b(?:what time|when|timings?)\b/i.test(at.words) ? "where" : null;
-      const unseen = asks === "late" ? "College OS can't say whether it is late" : "College OS can't say where it is";
       if (picked && asks) return { title: "Your bus now", summary: `Your stop is ${picked.stop}, on ${picked.bus}. ${asks === "late" ? "Whether it is late is" : "Where it is now is"} not known here. ${picked.next ? `The next bus ${picked.next.home ? "home leaves college" : "comes"} ${long.format(picked.next.at)}, the planned time.` : "The office has set no time yet."}`, source: "The stop you chose on the Transport page", link, items: [], notes: ["The Transport page shows the bus on its way when it is being tracked."] };
+      // The trip home has its own time; the morning pickup is never given as the reply to it.
+      const home = !mine?.evening && /\b(?:evening|return|back|home|leaves? (?:from )?college|after college|sham|shaam|sanje)\b/i.test(at.words) ? picked ?? await riderStop(scope) : null;
+      if (home) return { title: "Your bus home", source: "The times the transport office has set", link, items: [], notes: ["The Transport page shows the trip home from noon, when the office has set one."], summary: home.next?.home ? `The next bus home leaves college ${long.format(home.next.at)}, the planned time.` : `No time of the trip home is known here now.${home.next ? ` Your next bus comes to ${home.stop} ${long.format(home.next.at)}, the planned time.` : ""}` };
       if (picked) return { title: "Your bus", summary: `Your stop is ${picked.stop}, on ${picked.bus}. ${picked.next ? `The next bus ${picked.next.home ? "home leaves college" : "comes"} ${long.format(picked.next.at)}, the planned time.` : "The office has set no time yet."}`, source: "The stop you chose on the Transport page", link, ...none };
       if (!mine) return { title: "Your bus", summary: "You are not on a bus yet. Choose your bus and stop on the Transport page.", source, link, ...none };
       // The same rail the Transport page shows: the running trip's times where there is one, else the planned ones.
@@ -135,10 +140,8 @@ async function answer(scope: Scope, choice: Choice, at: Setting): Promise<Answer
       const later = choice.details.date !== undefined && choice.details.date !== at.today, live = !later && mine.live?.stops.length ? mine.live : null, stops = live ? mergeLive(planned, live.stops) : planned;
       const isLive = Boolean(live), line = mine.removed ? "Your stop is no longer on the bus list. Choose another on the Transport page." : pickupLine(stops, mine.stop, isLive, "Your", Boolean(mine.evening));
       if (asks && !mine.removed && stops.some(s => s.id === mine.stop)) {
-        const own = stops.find(s => s.id === mine.stop)!, by = minutesLate(own.planned, own.expected), word = by === null ? null : by >= 2 ? `about ${plural(by, "minute")} later than planned` : by <= -2 ? `about ${plural(-by, "minute")} earlier than planned` : "on time";
-        const known = isLive && (own.passed || own.expected !== null), seen = isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : [], bus = { source: isLive ? "The running trip of your bus" : source, link, items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }] };
-        if (!known) return { title: `Your bus now, ${mine.bus.code}`, summary: `The bus is not being tracked now, so ${unseen}. ${own.planned === null ? `No time is listed for ${own.label}.` : `Planned at ${own.label}: ${spokenMinutes(own.planned)}.`}`, ...bus, notes: ["Ask the driver or the transport office if it does not come."] };
-        return { title: `Your bus now, ${mine.bus.code}`, summary: own.passed ? line! : `It is ${word ? `${word}: ` : ""}expected at ${own.label} ${timeOf(own.expected!, at.timezone)}.${own.planned === null ? "" : ` Planned: ${spokenMinutes(own.planned)}.`}`, ...bus, notes: seen };
+        const said = busNow(stops.find(s => s.id === mine.stop)!, isLive, asks, at.timezone);
+        return { title: `Your bus now, ${mine.bus.code}`, summary: said.summary, source: isLive ? "The running trip of your bus" : source, link, items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }], notes: said.known ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : ["Ask the driver or the transport office if it does not come."] };
       }
       return { title: `Your bus, ${mine.bus.code}`, summary: line ?? "Choose your stop to see its time.", source, link, notes: isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : [later ? "This is the planned time." : "This is the planned time. The bus is not being tracked now."],
         items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }] };

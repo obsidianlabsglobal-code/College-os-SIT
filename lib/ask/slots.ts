@@ -106,7 +106,7 @@ export function markSaid(text: string): { text: string; name: [string, string] }
 }
 
 /** How far the day is: which of today's classes are over and how many are left. Never the end of the semester, and never "when does it end". */
-export const progressSaid = (text: string) => /\b(?:over|done|finished|completed|left|remaining|bach[aei]|ba+ki|khatam|ho (?:gayi|gaya|gaye)|gone|so far|till now|still there|more)\b/i.test(text) && /\b(?:class(?:es)?|labs?|lectures?|periods?|hours?|college|day)\b/i.test(text)
+export const progressSaid = (text: string) => /\bhow (?:much|many) (?:is |are )?(?:over|left|remaining)\b.*\btoday\b/i.test(text) || /\b(?:over|done|finished|completed|left|remaining|bach[aei]|ba+ki|khatam|ho (?:gayi|gaya|gaye)|gone|so far|till now|still there|more)\b/i.test(text) && /\b(?:class(?:es)?|labs?|lectures?|periods?|hours?|college|day)\b/i.test(text)
   && !/\b(?:when|what time|which time|kab|kitne baje|yavaga|yaavaga|sem|semester|term|attend|need|reach|miss\w*|bunk\w*|skip\w*|absent|assignments?|bus|exams?|leave|marks?)\b/i.test(text);
 /** What went on in the classes of a day that is over: "what all happened yesterday", "what was taught". */
 export const wentOn = (text: string) => /\bwhat(?: all| things| did)? (?:was |were |is |has been |we |they |sir |mam |madam |teachers? |all )*(?:happened|happen|taught|teach|covered|cover|done|do in class|finished)\b|\b(?:taught|what happened)\b/i.test(text);

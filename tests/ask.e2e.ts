@@ -61,6 +61,9 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await expect(page.getByText("I'm not sure what you want. Did you mean one of these?")).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent("library book due")}`);
     await expect(page.getByRole("region", { name: "Your library books" })).toContainText("From: The library's loan records");
+    // Two questions in one line: an answer under each of the two headings.
+    await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent("library book due and next holiday")}`);
+    await expect(page.getByRole("region", { name: "Your library books" })).toBeVisible(); await expect(page.getByRole("region", { name: "Next holiday" })).toBeVisible();
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent("approve students")}`);
     await expect(page.getByRole("link", { name: /Student approvals/ })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

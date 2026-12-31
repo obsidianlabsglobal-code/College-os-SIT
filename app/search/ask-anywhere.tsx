@@ -93,7 +93,7 @@ export function AskAnywhere({ institution, role, account }: { institution: strin
         <Voice button="Find" onHeard={words => { clearTimeout(timer.current); request.current?.abort(); setText(words); setShown(null); setStatus("idle"); input.current?.focus(); }} />
         <button className="button">Find</button>
       </form>
-      <p className="sr-only" role="status">{status === "waiting" ? "Looking" : status === "done" ? found?.answer ? found.answer.summary : count ? `${count} ${count === 1 ? "choice" : "choices"}. ${found?.lead ?? ""}` : "Nothing found" : ""}</p>
+      <p className="sr-only" role="status">{status === "waiting" ? "Looking" : status === "done" ? found?.answer ? [found.lead, found.answer.summary, found.also?.summary].filter(Boolean).join(" ") : count ? `${count} ${count === 1 ? "choice" : "choices"}. ${found?.lead ?? ""}` : "Nothing found" : ""}</p>
       {status === "signed-out" ? <p>You are signed out, or this workspace has changed. <a href={page}>Open Search again</a></p>
         : status === "failed" ? <p className="error" role="alert">College OS could not be reached. Check your connection and press Find.</p>
         : found ? <div aria-busy={status === "waiting"}><Results result={found} onChoose={choose} />
