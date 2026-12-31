@@ -1,3 +1,4 @@
+import { courseFeedbackYear } from "./course-feedback";
 import { db } from "./db";
 import { dutyLabel, type Duty } from "./delegation";
 import { internalScore, LOW_MARKS_PERCENT } from "./internal-marks";
@@ -45,6 +46,7 @@ type Row = {
   projects: { title: string; state: string }[];
   papers: { title: string; place: string | null; year: number }[];
   roles: { role: string; what: string; n: number | null }[];
+  feedback: Awaited<ReturnType<typeof courseFeedbackYear>>;
 };
 
 // $1 college, $2 reader, $3 reader's role, $4 teacher, $5 the year it starts in.
@@ -124,10 +126,10 @@ const TEACHER = /^.{1,100}$/;
  * of a department they teach in or chose, and the principal; null for anyone else. */
 export async function teachingYear(scope: Scope, teacher: string, year: number): Promise<{ teacher: string; year: number; facts: YearFact[] } | null> {
   if (!["faculty", "hod", "principal"].includes(scope.role) || !Number.isInteger(year) || year < 2000 || year > 2100 || !TEACHER.test(teacher)) return null;
-  const { rows: [row] } = await db.query<Omit<Row, "met" | "mentee_meetings"> & { met_pair: [number, number] }>(facts, [scope.institution, scope.account, scope.role, teacher, year]);
+  const { rows: [row] } = await db.query<Omit<Row, "met" | "mentee_meetings" | "feedback"> & { met_pair: [number, number] }>(facts, [scope.institution, scope.account, scope.role, teacher, year]);
   if (!row) return null;
-  const [mentee_meetings, met] = row.met_pair;
-  return { teacher, year, facts: read({ ...row, mentee_meetings, met }, scope, teacher, year) };
+  const [mentee_meetings, met] = row.met_pair, feedback = await courseFeedbackYear(scope, teacher, year);
+  return { teacher, year, facts: read({ ...row, mentee_meetings, met, feedback }, scope, teacher, year) };
 }
 
 function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
@@ -193,6 +195,7 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
     { key: "roles", label: "Other duties", value: r.roles.length ? some(r.roles.length, "duty", "duties") : null, count: r.roles.length || null, href: null,
       basis: r.roles.length ? "Duties given in College OS during this year." : "No other duty given in College OS this year.",
       items: r.roles.map(x => ({ title: x.role.startsWith("duty:") ? dutyLabel[x.role.slice(5) as Duty] : x.role, detail: x.n ? some(x.n, "exam sitting") : x.what })) },
-    { key: "feedback", label: "Student feedback", value: null, count: null, basis: "College OS holds no course feedback for this year.", href: null, items: [] },
+    { key: "feedback", label: "Student feedback", value: r.feedback ? `${r.feedback.favourable}% say it goes well` : null, count: r.feedback?.favourable ?? null, href: page(true, "/feedback"), items: [],
+      basis: r.feedback ? `${some(r.feedback.answers, "answer")} without names, from ${some(r.feedback.courses, "class", "classes")} whose round has closed.` : "No feedback round with enough answers this year." },
   ];
 }

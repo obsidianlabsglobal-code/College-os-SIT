@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { Pool } from "pg";
 import { notifications } from "../lib/automation";
 import { answerFeedback, cancelRound, courseFeedbackYear, feedbackForm, feedbackOverview, feedbackResult, feedbackRounds, MIN_ANSWERS, myFeedback, openRound, PRIVACY_LINE, questions, replyToClass, roundChoices, takeBackFeedback } from "../lib/course-feedback";
+import { teachingYear } from "../lib/teaching-year";
 import { copyPage, dataCopy } from "../lib/data-copy";
 import { db } from "../lib/db";
 import { routeDatabase } from "../lib/db";
@@ -303,6 +304,9 @@ test("the next round shows the one before it, and the year adds up what may be s
   assert.deepEqual(await courseFeedbackYear(hod, teacher.account, year), sum); assert.deepEqual(await courseFeedbackYear(principal, teacher.account, year), sum);
   for (const who of [other, late, hod2, admin, asha, rival]) assert.equal(await courseFeedbackYear(who, teacher.account, year), null, who.account);
   assert.equal(await courseFeedbackYear(teacher, teacher.account, year - 5), null);
+  // The teacher's year (profile and appraisal) reads the same sum, with the same people let in.
+  const fact = (await teachingYear(teacher, teacher.account, year))!.facts.find(x => x.key === "feedback")!;
+  assert.equal(fact.count, sum!.favourable); assert.match(fact.value!, /% say it goes well$/); assert.match(fact.basis, new RegExp(`^${sum!.answers} answers without names`));
 });
 
 test("a deleted account: nothing in the answers, totals or lines names a person, so there is nothing of theirs to find", async () => {
