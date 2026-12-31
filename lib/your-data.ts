@@ -21,6 +21,7 @@ export const keptRecords: { what: string; why: string; long: string; for?: Scope
   { what: "Your name, email, USN or staff role, semester and phone number", why: "So the college knows who you are and you can sign in.", long: "While you are at the college, and as long as the college keeps its records." },
   { what: "Classes, attendance, assignments, marks and results", why: "They are the college's record of your studies.", long: "Kept by the college. They are not deleted by a timer.", for: ["student"] },
   { what: "Classes you teach, attendance you marked and marks you gave", why: "So decisions about students can be traced to who made them.", long: "Kept by the college.", for: ["faculty", "hod"] },
+  { what: "Your teacher profile: qualifications, papers and other work", why: "So your department and the principal need not ask again. Only they and you read it.", long: "Until you change or remove it.", for: ["faculty", "hod"] },
   { what: "Requests, leave, cases, fees and library loans", why: "So the office can answer you and settle them.", long: "Kept by the college." },
   { what: "Study tools you use here: goals, plans, cards, notes and questions", why: "Only to show them to you again.", long: "Until you remove them.", for: ["student"] },
   { what: "Your bus and stop", why: "To show your bus and tell the transport office how many people ride it.", long: "While you use a bus. Bus positions are deleted after 7 days." },

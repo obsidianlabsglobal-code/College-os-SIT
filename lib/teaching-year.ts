@@ -53,7 +53,8 @@ const cover = (who: string) => `EXISTS (SELECT 1 FROM class_substitution cs JOIN
   WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL AND cs.substitute_id${who})`;
 /** An academic year as a list, or an empty one. */
 const list = (columns: string, from: string, order: string) => `coalesce((SELECT json_agg(x ORDER BY ${order}) FROM (SELECT ${columns} FROM ${from}) x),'[]'::json)`;
-const during = (starts: string, ends: string) => `tstzrange(${starts},${ends},'[)') && y.span`;
+/** Something that ran from `starts` until `ends` (NULL: still running) and touched the year. One taken back before it began ran at no time. */
+const during = (starts: string, ends: string) => `tstzrange(${starts},CASE WHEN ${ends} IS NOT NULL THEN greatest(${starts},${ends}) END,'[)') && y.span`;
 
 const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) AS first,make_date($5+1,6,1) AS next,
       tstzrange(make_date($5,6,1)::timestamp AT TIME ZONE i.timezone,make_date($5+1,6,1)::timestamp AT TIME ZONE i.timezone,'[)') AS span
@@ -104,14 +105,14 @@ const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) 
         UNION ALL SELECT 2,'Class mentor',s.name,NULL FROM section_mentor sm JOIN section s ON (s.institution_id,s.id)=(sm.institution_id,sm.section_id)
           WHERE sm.institution_id=$1 AND sm.account_id=$4 AND ${during("sm.assigned_at", "sm.ended_at")}
         UNION SELECT 3,CASE cg.kind WHEN 'advisor' THEN 'Club adviser' WHEN 'lead' THEN 'Club lead' ELSE 'Club officer' END,p.name,NULL FROM club_grant cg JOIN club_proposal p ON (p.institution_id,p.id)=(cg.institution_id,cg.club_id)
-          WHERE cg.institution_id=$1 AND cg.account_id=$4 AND ${during("least(cg.valid_from,coalesce(cg.ended_at,cg.valid_from))", "least(cg.ended_at,cg.valid_until)")}
+          WHERE cg.institution_id=$1 AND cg.account_id=$4 AND ${during("cg.valid_from", "least(cg.ended_at,cg.valid_until)")}
         UNION ALL SELECT 4,'Service activity coordinator',v.title,NULL FROM service_activity v WHERE v.institution_id=$1 AND v.coordinator_id=$4 AND v.coordinator_role='faculty' AND v.starts_on<y.next AND v.ends_on>=y.first
         UNION ALL SELECT 5,'Invigilator','',count(DISTINCT q.slot)::int FROM (SELECT e.slot FROM exam_sitting e WHERE e.institution_id=$1 AND e.invigilator_id=$4 AND e.state='published'
             UNION ALL SELECT v.slot FROM exam_seating_invigilator v WHERE v.institution_id=$1 AND v.account_id=$4 AND v.live) q WHERE lower(q.slot)<@y.span AND upper(q.slot)<=now() HAVING count(*)>0
-        UNION SELECT 6,'duty:'||d.duty,'',NULL FROM delegation d WHERE d.institution_id=$1 AND d.delegate_id=$4 AND d.starts_at<=now() AND ${during("d.starts_at", "least(d.expires_at,greatest(d.revoked_at,d.starts_at))")}
+        UNION SELECT 6,'duty:'||d.duty,'',NULL FROM delegation d WHERE d.institution_id=$1 AND d.delegate_id=$4 AND d.starts_at<=now() AND ${during("d.starts_at", "least(d.expires_at,d.revoked_at)")}
         UNION SELECT 7,'In charge of',cr.name,NULL FROM resource_custodian rc JOIN campus_resource cr ON (cr.institution_id,cr.id)=(rc.institution_id,rc.resource_id)
-          WHERE rc.institution_id=$1 AND rc.account_id=$4 AND ${during("rc.starts_at", "greatest(rc.starts_at,least(rc.ends_at,rc.revoked_at))")}
-        UNION SELECT 8,'Office desk',sd.desk,NULL FROM service_desk_member sd WHERE sd.institution_id=$1 AND sd.account_id=$4 AND ${during("sd.added_at", "greatest(sd.added_at,sd.removed_at)")}
+          WHERE rc.institution_id=$1 AND rc.account_id=$4 AND ${during("rc.starts_at", "least(rc.ends_at,rc.revoked_at)")}
+        UNION SELECT 8,'Office desk',sd.desk,NULL FROM service_desk_member sd WHERE sd.institution_id=$1 AND sd.account_id=$4 AND ${during("sd.added_at", "sd.removed_at")}
         -- These two are kept without dates, so they are known only for the running year.
         UNION ALL SELECT 9,'Bus route teacher',rt.label,NULL FROM transport_route_teacher tt JOIN transport_route rt ON (rt.institution_id,rt.id)=(tt.institution_id,tt.route_id) WHERE now_.running AND tt.institution_id=$1 AND tt.faculty_id=$4
         UNION ALL SELECT 10,'Team coach',st.name,NULL FROM sport_team st WHERE now_.running AND st.institution_id=$1 AND st.coach_id=$4) z`, "x.role,x.what")} AS roles
@@ -179,7 +180,7 @@ function read(r: Row, scope: Scope, teacher: string, year: number): YearFact[] {
       items: [...r.mentee_meetings ? [{ title: "With students", detail: some(r.mentee_meetings, "meeting") }] : [], ...r.parent_meetings ? [{ title: "With parents", detail: some(r.parent_meetings, "meeting") }] : []] },
     { key: "fdp_attended", label: "Training and development", value: checked.length ? `${some(hours, "hour")} in ${some(checked.length, "programme")}` : null, count: checked.length || null,
       basis: `${checked.length ? "Checked by a head of department." : waiting ? "Nothing checked by a head of department yet." : "No training recorded this year."}${waits}`,
-      href: page(true, "/growth", "#dev-title"), items: checked.map(x => ({ title: x.title, detail: `${some(x.hours, "hour")}, finished ${x.day}` })) },
+      href: page(mine || head, "/growth", "#dev-title"), items: checked.map(x => ({ title: x.title, detail: `${some(x.hours, "hour")}, finished ${x.day}` })) },
     { key: "grants", label: "Research funding", value: r.grants.length ? `${some(r.grants.length, "application")}${awarded.length ? `, ${rupees(money)} awarded` : ""}` : null, count: r.grants.length || null,
       basis: r.grants.length ? "Applications sent or awarded this year." : "No funding application sent this year.", href: page(true, "/growth"),
       items: r.grants.map(g => ({ title: g.title, detail: `${stateLabels[g.state]}${g.awarded ? `, ${rupees(g.awarded)}` : ""}` })) },
