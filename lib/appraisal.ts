@@ -159,12 +159,12 @@ const words = z.string().trim().max(1500, "Use at most 1,500 letters.").default(
 const saveInput = z.object({
   year: z.number().int(), revision: z.number().int().min(0), send: z.boolean(), seen: z.string().max(64).default(""),
   words: z.object({ teaching: words, research: words, service: words }),
-  notes: z.record(z.string().max(40), z.object({ text: z.string().trim().max(300, "Use at most 300 letters."), wrong: z.boolean() })),
+  notes: z.record(z.string().max(40), z.object({ text: z.string().trim().max(300, "Use at most 300 letters."), wrong: z.boolean() })
+    .refine(n => !n.wrong || n.text, { message: "Say why this number is wrong.", path: ["text"] })),
   results: z.record(z.uuid(), z.object({ done: z.number("Enter a number.").int("Use a whole number.").min(0, "Use 0 or more.").max(10000, "Use a smaller number.").nullable(), note: z.string().trim().max(300, "Use at most 300 letters.") })),
   targets: z.array(z.object({ id: z.uuid(), kind: z.enum(Object.keys(targetKinds) as [TargetKind], "Choose the kind."), title: z.string().trim().min(1, "Name the target.").max(160, "Use at most 160 letters."),
     number: z.number("Enter how many.").int("Use a whole number.").min(1, "Use 1 or more.").max(1000, "Use a smaller number."), year: z.number().int(), from: z.uuid().optional() })).max(MAX_TARGETS, `Keep at most ${MAX_TARGETS} targets.`),
 }).superRefine((v, issues) => {
-  for (const [key, note] of Object.entries(v.notes)) if (note.wrong && !note.text) issues.addIssue({ code: "custom", path: ["notes", key, "text"], message: "Say why this number is wrong." });
   v.targets.forEach((t, n) => { if (t.year !== v.year + 1 && t.year !== v.year + 2) issues.addIssue({ code: "custom", path: ["targets", n, "year"], message: "Choose one of the next two years." }); });
   if (new Set(v.targets.map(t => t.id)).size !== v.targets.length) issues.addIssue({ code: "custom", path: ["targets"], message: "Refresh the page and try again." });
   if (v.send && !v.words.teaching) issues.addIssue({ code: "custom", path: ["words", "teaching"], message: "Write a few words about your teaching before you send it." });

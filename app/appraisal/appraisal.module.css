@@ -50,7 +50,7 @@
 .printOnly { display: none; }
 
 @media print {
-  :global(body):has(.sheet) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.hero)), .noPrint { display: none !important; }
+  :global(body):has(.sheet) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.hero)), .page:has(.sheet) > [role="status"], .noPrint { display: none !important; }
   :global(body):has(.sheet) :global(.app-shell) { display: block; }
   :global(body):has(.sheet) { background: #fff !important; }
   .sheet, .sheet * { color: #000 !important; background: #fff !important; box-shadow: none !important; }

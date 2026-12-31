@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { fixtures as f } from "../../../scripts/fixtures";
 import { at, day, newest, on, type Case, type World } from "../action-cases";
 
-const leave = on("actions/leave.ts#leaveAction"), room = on("actions/operations.ts#operationsAction"), buy = on("actions/procurement.ts#procurementAction"), money = on("actions/finance.ts#financeAction"),
+const leave = on("actions/leave.ts#leaveAction"), appraisal = on("actions/appraisal.ts#appraisalAction"), room = on("actions/operations.ts#operationsAction"), buy = on("actions/procurement.ts#procurementAction"), money = on("actions/finance.ts#financeAction"),
   lead = on("actions/leadership.ts#leadershipAction"), watch = on("actions/oversight.ts#oversightAction"), kit = on("actions/equipment.ts#equipmentAction"), stage = on("actions/productions.ts#productionAction"),
   award = on("actions/scholarships.ts#scholarshipAction"), mentor = on("actions/mentor-discovery.ts#mentorDiscoveryAction"), college = on("actions/institution.ts#institution"), desk = on("actions/desk.ts#deskAction"), keys = on("actions/outside-keys.ts#outsideKeyAction");
 const stay = async () => undefined;
@@ -42,6 +42,15 @@ export const officeCases: Case[] = [
   // A key for other software: made and taken back by the college's own office only.
   keys("make", "admin", { name: "Fictional website" }, { makes: true }),
   keys("take-back", "admin", ({ id }) => ({ id: id.softwareKey }), { first: async world => { await act(world, "actions/outside-keys.ts#outsideKeyAction", "admin", "admin", { operation: "make", name: "Fictional screen" }); await newest("outside_key", "softwareKey")(world); } }),
+  // A teacher's yearly appraisal: off until the principal turns it on, then the teacher, the head of their department and the principal in turn
+  appraisal("switch", "principal", { on: "yes", revision: "0" }, { makes: true }),
+  appraisal("save", "faculty", ({ id }) => ({ year: String(id.year), revision: "0", "word-teaching": "Made up" }), { makes: true, first: async ({ q, id }) => {
+    [{ year: id.year }] = await q<{ year: string }>("SELECT (extract(year FROM d)-(extract(month FROM d)<6)::int)::text AS year FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS d) x"); }, keep: async ({ q, id }) => {
+    [{ id: id.appraisal }] = await q<{ id: string }>("UPDATE teacher_year SET state='sent',kept='{\"facts\":[],\"past\":[]}',as_on=current_date,sent_at=now() RETURNING id"); } }),
+  appraisal("take-back", "faculty", ({ id }) => ({ appraisal: id.appraisal, revision: "1" }), { others: ["faculty2"], keep: async ({ q }) => {
+    await q("UPDATE teacher_year SET state='sent',kept='{\"facts\":[],\"past\":[]}',as_on=current_date,sent_at=now()"); } }),
+  appraisal("decide", "hod", ({ id }) => ({ appraisal: id.appraisal, revision: "2", decision: "return", comment: "Say more" }), { others: ["hod2"] }),
+
   // Staff leave
   leave("take-back", "faculty", ({ id }) => ({ leave: id.leave }), { others: ["faculty2"] }),
   leave("absence", "hod", ({ who }) => ({ teacher: who.faculty.id, date: day(1), reason: "Called in sick" }), { others: ["hod2"] }),
