@@ -92,42 +92,44 @@ async function rules(q: Q, institution: string) {
   return [...saved.rows, ...builtIn];
 }
 
-/** The read model for these offerings, optionally only for some students. Frozen offerings show the frozen snapshot. */
-async function load(q: Q, institution: string, offerings: string[], students: string[] | null = null): Promise<EligibilityCourse[]> {
+/** The read model for these offerings, optionally only for some students. Frozen offerings show the frozen snapshot. Given one student's account
+ * instead of a list, it takes the subjects that student is on, so nothing has to be asked first. */
+async function load(q: Q, institution: string, offerings: string[] | string, students: string[] | null = null): Promise<EligibilityCourse[]> {
   if (!offerings.length) return [];
-  const args = [institution, offerings];
+  const args = [institution, offerings], these = typeof offerings === "string" ? `ARRAY(SELECT eo.id FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
+    WHERE er.institution_id=$1 AND er.account_id=$2 AND er.role='student' AND er.ended_at IS NULL AND ${semesterPhase("eo")}<>'next')` : "$2";
   const [meta, roster, marks, condonations, frozen, schemeRules] = await Promise.all([
     q.query<{ offering_id: string; course: string; section: string; term: string; phase: SemesterPhase; department_id: string; scheme_id: string; frozen_at: Date | null; frozen_by: string | null }>(
       `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase,c.department_id,t.scheme_id,f.frozen_at,fu.name AS frozen_by
        FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
        JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
        LEFT JOIN see_eligibility_freeze f ON (f.institution_id,f.offering_id)=(o.institution_id,o.id) LEFT JOIN "user" fu ON fu.id=f.frozen_by
-       WHERE o.institution_id=$1 AND o.id=ANY($2) ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, args),
+       WHERE o.institution_id=$1 AND o.id=ANY(${these}) ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, args),
     q.query<{ offering_id: string; student_id: string; name: string; usn: string | null; present: number; recorded: number; excused: number }>(
       // Present, recorded and excused in one pass over these courses' conducted classes, each class by its newest saved roll.
       `WITH st AS (SELECT s.offering_id,m.student_id,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded,
            count(*) FILTER (WHERE m.status='absent' AND ${excusedMark})::int AS excused
          FROM class_session s CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id)) latest
          JOIN class_attendance_mark m ON (m.institution_id,m.session_id,m.revision)=(s.institution_id,s.id,latest.revision)
-         WHERE s.institution_id=$1 AND s.offering_id=ANY($2) AND s.state='conducted' AND ($3::text[] IS NULL OR m.student_id=ANY($3))
+         WHERE s.institution_id=$1 AND s.offering_id=ANY(${these}) AND s.state='conducted' AND ($3::text[] IS NULL OR m.student_id=ANY($3))
          GROUP BY s.offering_id,m.student_id)
        SELECT r.offering_id,r.account_id AS student_id,${studentName("$1", "r.account_id")} AS name,p.usn,coalesce(st.present,0) AS present,
          coalesce(st.recorded,0) AS recorded,coalesce(st.excused,0) AS excused
        FROM roster r JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(r.institution_id,r.account_id,'student') AND sm.ended_at IS NULL
        JOIN "user" u ON u.id=r.account_id LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(r.institution_id,r.account_id)
        LEFT JOIN st ON (st.offering_id,st.student_id)=(r.offering_id,r.account_id)
-       WHERE r.institution_id=$1 AND r.offering_id=ANY($2) AND r.role='student' AND r.ended_at IS NULL AND ($3::text[] IS NULL OR r.account_id=ANY($3))
+       WHERE r.institution_id=$1 AND r.offering_id=ANY(${these}) AND r.role='student' AND r.ended_at IS NULL AND ($3::text[] IS NULL OR r.account_id=ANY($3))
        ORDER BY p.usn NULLS LAST,name`, [...args, students]),
     q.query<{ offering_id: string; id: string; max_marks: number; weight: number | null; student_id: string | null; marks: string | null; absent: boolean | null }>(
       `SELECT a.offering_id,a.id,a.max_marks,a.weight,l.student_id,l.marks,l.absent FROM internal_assessment a
        LEFT JOIN LATERAL (SELECT DISTINCT ON (m.student_id) m.student_id,m.marks,m.absent FROM internal_mark m
          WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND ($3::text[] IS NULL OR m.student_id=ANY($3)) ORDER BY m.student_id,m.revision DESC) l ON true
-       WHERE a.institution_id=$1 AND a.offering_id=ANY($2) AND a.published_at IS NOT NULL`, [...args, students]),
+       WHERE a.institution_id=$1 AND a.offering_id=ANY(${these}) AND a.published_at IS NOT NULL`, [...args, students]),
     q.query<Condonation & { offering_id: string; student_id: string }>(
       `SELECT DISTINCT ON (k.offering_id,k.student_id) k.offering_id,k.student_id,k.id,k.state,k.reason,k.requester_role,k.hod_reason,k.decision_reason,k.created_at
-       FROM attendance_condonation k WHERE k.institution_id=$1 AND k.offering_id=ANY($2) AND ($3::text[] IS NULL OR k.student_id=ANY($3)) ORDER BY k.offering_id,k.student_id,k.created_at DESC`, [...args, students]),
+       FROM attendance_condonation k WHERE k.institution_id=$1 AND k.offering_id=ANY(${these}) AND ($3::text[] IS NULL OR k.student_id=ANY($3)) ORDER BY k.offering_id,k.student_id,k.created_at DESC`, [...args, students]),
     q.query<{ offering_id: string; student_id: string; status: "eligible" | "not_eligible"; cie_percent: string | null; attendance_percent: string | null; reason: string }>(
-      "SELECT offering_id,student_id,status,cie_percent,attendance_percent,reason FROM see_eligibility_entry WHERE institution_id=$1 AND offering_id=ANY($2) AND ($3::text[] IS NULL OR student_id=ANY($3))", [...args, students]),
+      `SELECT offering_id,student_id,status,cie_percent,attendance_percent,reason FROM see_eligibility_entry WHERE institution_id=$1 AND offering_id=ANY(${these}) AND ($3::text[] IS NULL OR student_id=ANY($3))`, [...args, students]),
     rules(q, institution),
   ]);
   return meta.rows.map(o => {
@@ -185,6 +187,10 @@ export async function ownEligibility(scope: Scope) {
   if (scope.role !== "student") return [];
   return load(db, scope.institution, await offeringsWhere(db, scope, `${active("student")} AND ${enrolled("$2")}`), [scope.account]);
 }
+
+/** One student's row in each subject they are on, for a page that shows several records of one student at once. It checks nobody: the caller
+ * decides which subjects the reader may see (lib/student-record-page.ts). */
+export const eligibilityOf = (institution: string, student: string) => load(db, institution, student, [student]);
 
 /** A mentor's current mentees, each course row where they are not plainly eligible (so the mentor can act). */
 export async function menteeEligibility(scope: Scope) {

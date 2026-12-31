@@ -13,14 +13,14 @@ import { studentName } from "./student-name";
 
 export const KEEP_DAYS = 365;
 const AGAIN = "10 minutes";
-export type Opened = "details" | "list" | "marks" | "attendance" | "fees" | "case" | "support" | "mentoring" | "file" | "application";
+export type Opened = "details" | "list" | "marks" | "attendance" | "fees" | "case" | "support" | "mentoring" | "file" | "application" | "record";
 /** What was opened, in the student's words. */
 export const openedWords: Record<Opened, string> = { details: "Your name, USN, phone and email", list: "The student list with your USN and email", marks: "Your marks", attendance: "Your attendance and the reasons you gave",
-  fees: "Your fees", case: "A case or letter of yours", support: "A support case", mentoring: "Your mentoring notes", file: "A file you added", application: "An application of yours" };
+  fees: "Your fees", case: "A case or letter of yours", support: "A support case", mentoring: "Your mentoring notes", file: "A file you added", application: "An application of yours", record: "Your one-page record" };
 
 /** The same for the office's log: "Personal details of Asha Sen". */
 export const officeWords: Record<Opened, string> = { details: "Personal details", list: "The downloaded student list with the USN and email", marks: "Marks", attendance: "Attendance and reasons given", fees: "Fees", case: "A case or letter",
-  support: "A support case", mentoring: "Mentoring notes", file: "An added file", application: "An application" };
+  support: "A support case", mentoring: "Mentoring notes", file: "An added file", application: "An application", record: "One-page record" };
 
 /** SQL: this person is one the reader answers for: their mentee, a student of a class they teach or are class mentor of, or for a head a student of their
  * department. Opening those one by one is the work itself, so the watch below does not count them. The line in the log is written all the same. */
