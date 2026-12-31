@@ -5,7 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { recordOpened, type Reader } from "./record-access";
 import type { Scope } from "./scope";
-import { teachingYear, type YearFact } from "./teaching-year";
+import { academicYearOf, teachingYear, type YearFact } from "./teaching-year";
 import { onlyFor, stale } from "./workflow-error";
 
 // A teacher's yearly appraisal (/appraisal): one page for each teacher and academic year. The numbers come from the records (lib/teaching-year.ts), the rest
@@ -20,15 +20,13 @@ export type State = "draft" | "sent" | "with_principal" | "accepted";
 export const targetKinds = { papers: "Papers", courses: "Courses", hours: "Development hours", projects: "Projects", other: "Other" } as const;
 export type TargetKind = keyof typeof targetKinds;
 /** The number College OS holds for a kind of target, where there is one that means the same. */
-export const kindFact: Partial<Record<TargetKind, YearFact["key"]>> = { papers: "papers", projects: "projects" };
+export const kindFact: Partial<Record<TargetKind, YearFact["key"]>> = { papers: "papers", hours: "fdp_attended", projects: "projects" };
 /** `year` is the academic year it should be done by; `from` the earlier target it carries on. */
 export type Target = { id: string; kind: TargetKind; title: string; number: number; year: number; from?: string };
 export type Past = Target & { done: number | null; note: string };
 export type Words = { teaching: string; research: string; service: string };
 export type Notes = Record<string, { text: string; wrong: boolean }>;
 export const MAX_TARGETS = 12;
-/** "2026-27": 1 June 2026 to 31 May 2027. */
-export const yearLabel = (year: number) => `${year}-${String((year + 1) % 100).padStart(2, "0")}`;
 
 type Querier = Pick<PoolClient, "query">;
 export type YearReader = typeof teachingYear;
@@ -89,8 +87,7 @@ export type Years = { today: string; current: number };
 /** The academic year of today in the college's own time. */
 export async function academicYears(institution: string, on: Querier = db): Promise<Years> {
   const { rows: [d] } = await on.query<{ today: string }>("SELECT (clock_timestamp() AT TIME ZONE timezone)::date::text AS today FROM institution WHERE id=$1", [institution]);
-  const [y, m] = d.today.split("-").map(Number);
-  return { today: d.today, current: m >= 6 ? y : y - 1 };
+  return { today: d.today, current: academicYearOf(d.today) };
 }
 /** The day the numbers stand for: today, or 31 May when the year is over. */
 export const asOn = (year: number, today: string) => { const end = `${year + 1}-05-31`; return today < end ? today : end; };
@@ -114,13 +111,14 @@ const withResults = (due: Target[], results: Row["results"]): Past[] => due.map(
 
 export type Appraisal = { id: string | null; teacher: string; teacherId: string; departments: string; year: number; state: State; revision: number; words: Words; notes: Notes; targets: Target[]; past: Past[]; facts: YearFact[];
   asOn: string; sentAt: Date | null; head: { name: string; at: Date } | null; principal: { name: string; at: Date } | null; returned: { name: string; at: Date; comment: string } | null;
-  /** The teacher's: they may take it back; and who reads it now. */ canTakeBack: boolean; withWhom: string[] };
+  /** The teacher's: they may take it back; and who reads it now. */ canTakeBack: boolean; withWhom: string[]; /** Where sending takes it. */ goesTo: "head" | "principal" };
 
 const departmentsOf = (teacher: string) => `(SELECT string_agg(DISTINCT yd.name,', ' ORDER BY yd.name) FROM roster yr JOIN offering yo ON (yo.institution_id,yo.id)=(yr.institution_id,yr.offering_id) JOIN course yc ON (yc.institution_id,yc.id)=(yo.institution_id,yo.course_id)
   JOIN department yd ON (yd.institution_id,yd.id)=(yc.institution_id,yc.department_id) WHERE yr.institution_id=$1 AND yr.account_id=${teacher} AND yr.role='faculty' AND yr.ended_at IS NULL)`;
 
 async function shown(institution: string, teacher: string, row: Row | null, year: number, rest: { facts: YearFact[]; past: Past[]; targets: Target[]; asOn: string }): Promise<Appraisal> {
-  const { rows: [p] } = await db.query<{ teacher: string; departments: string | null; head: string | null; principal: string | null; returned: string | null; heads: string[]; principals: string[] }>(`SELECT
+  const { rows: [p] } = await db.query<{ teacher: string; departments: string | null; head: string | null; principal: string | null; returned: string | null; heads: string[]; principals: string[]; leads: boolean }>(`SELECT
+      EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL) AS leads,
       (SELECT name FROM "user" WHERE id=$2) AS teacher,${departmentsOf("$2")} AS departments,(SELECT name FROM "user" WHERE id=$3) AS head,(SELECT name FROM "user" WHERE id=$4) AS principal,(SELECT name FROM "user" WHERE id=$5) AS returned,
       ARRAY(SELECT DISTINCT u.name FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.role='hod' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${headOf("$2", "m.account_id")} ORDER BY 1) AS heads,
       ARRAY(SELECT DISTINCT u.name FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.role='principal' AND m.ended_at IS NULL AND m.account_id<>$2 ORDER BY 1) AS principals`,
@@ -130,7 +128,8 @@ async function shown(institution: string, teacher: string, row: Row | null, year
     words: { teaching: "", research: "", service: "", ...row?.words }, notes: row?.notes ?? {}, targets: rest.targets, past: rest.past, facts: rest.facts, asOn: rest.asOn, sentAt: row?.sent_at ?? null,
     head: row?.head_at ? { name: p.head ?? "", at: row.head_at } : null, principal: row?.principal_at ? { name: p.principal ?? "", at: row.principal_at } : null,
     returned: row?.returned_at ? { name: p.returned ?? "", at: row.returned_at, comment: row.comment ?? "" } : null,
-    canTakeBack: state === "sent" || state === "with_principal" && !row!.head_by, withWhom: state === "sent" ? p.heads : state === "with_principal" ? p.principals : [] };
+    canTakeBack: state === "sent" || state === "with_principal" && !row!.head_by, withWhom: state === "sent" ? p.heads : state === "with_principal" ? p.principals : [],
+    goesTo: p.leads || !p.heads.length ? "principal" : "head" };
 }
 const asKept = (institution: string, row: Row) => shown(institution, row.teacher_id, row, row.year, { ...row.kept!, targets: row.targets, asOn: row.as_on! });
 
@@ -213,7 +212,8 @@ export async function saveAppraisal(scope: Scope, raw: unknown, read: YearReader
           AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.role='hod' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${headOf("$2", "m.account_id")}) AS head,
         EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id<>$2 AND role='principal' AND ended_at IS NULL) AS principal`, [scope.institution, scope.account]);
     if (!to.head && !to.principal) throw new WorkflowError("There is nobody else at the college who can read it yet. Ask the office to add the principal.");
-    const kept: Kept = { facts: facts.map(f => ({ ...f, items: f.items.slice(0, 200) })), past: withResults(due, results) };
+    // A project may be shared with its department only, and the principal reads this too: its title stays out, the number stays.
+    const kept: Kept = { facts: facts.map(f => ({ ...f, href: null, items: f.key === "projects" ? [] : f.items.slice(0, 200) })), past: withResults(due, results) };
     await client.query("UPDATE teacher_year SET state=$3,kept=$4,as_on=$5,sent_at=clock_timestamp() WHERE institution_id=$1 AND id=$2",
       [scope.institution, saved.id, to.head ? "sent" : "with_principal", JSON.stringify(kept), asOn(v.year, years.today)]);
     // This line also tells the people who read it (lib/waiting.ts).

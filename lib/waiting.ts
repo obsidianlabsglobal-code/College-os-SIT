@@ -92,6 +92,10 @@ export const waiting: readonly Waiting[] = [
     decides: `${notOwn("account_id")} AND (w.role='hod' AND t.state='pending' AND ${heads("t.department_id")} OR w.role='principal' AND t.state='with_principal')`,
     title: `${by("t.account_id")}||' · '||${days}`, detail: "CASE t.state WHEN 'pending' THEN 'Awaiting your decision' ELSE 'Sent on by the HOD for your decision' END",
     href: at("/leave", "item-%"), ask: "Leave to decide", on: ["leave.requested", "leave.with_principal"] },
+  { key: "appraisal", source: "Appraisals", many: "appraisals to read", table: "teacher_year", states: ["sent", "with_principal"], since: "t.sent_at", roles: ["hod", "principal"],
+    decides: `${notOwn("teacher_id")} AND EXISTS (SELECT 1 FROM teacher_year_setting xs WHERE xs.institution_id=t.institution_id AND xs.is_on) AND (w.role='principal' AND t.state='with_principal' OR w.role='hod' AND t.state='sent' AND EXISTS (
+      SELECT 1 FROM roster xr JOIN membership xt USING (institution_id,account_id,role) WHERE xr.institution_id=t.institution_id AND xr.account_id=t.teacher_id AND xr.role='faculty' AND xr.ended_at IS NULL AND xt.ended_at IS NULL AND ${heads(offering("xr.offering_id"))}))`,
+    title: by("t.teacher_id"), detail: "t.year||'-'||to_char((t.year+1)%100,'FM00')", href: (q, id) => `/appraisal?${q}&open=${id}`, ask: "Appraisal to read", on: ["appraisal.sent", "appraisal.sent_principal", "appraisal.approved"] },
   { key: "correction", source: "Attendance correction", many: "attendance corrections to decide", table: "attendance_correction", states: ["submitted"], since: "t.created_at", roles: teacher,
     decides: `EXISTS (SELECT 1 FROM class_session s WHERE s.institution_id=t.institution_id AND s.id=t.session_id AND ${teaches("s.offering_id")} AND (s.faculty_id=w.account_id OR NOT EXISTS (
       SELECT 1 FROM roster hr JOIN membership hm USING (institution_id,account_id,role) WHERE (hr.institution_id,hr.offering_id,hr.account_id)=(s.institution_id,s.offering_id,s.faculty_id) AND hr.role='faculty'

@@ -13,6 +13,7 @@ export const notificationLink = (item: { kind: string; entity_id: string; place?
   : item.kind === "partnership" ? `/partnerships?${query}#item-${item.entity_id}`
   : item.kind === "meeting" ? `/meetings?${query}#item-${item.entity_id}`
   : item.kind === "escalation" ? `/overview?${query}#decisions-title`
+  : item.kind === "appraisal" ? `/appraisal?${query}&open=${item.entity_id}`
   : item.kind === "record_watch" ? `/audit/opened/${item.entity_id}?${query}`
   : item.kind === "mail_limit" ? `/admin/channels?${query}`
   : item.kind === "account" ? `/settings?${query}#password-title`

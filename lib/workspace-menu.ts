@@ -87,6 +87,7 @@ const more = {
   "/department-clubs": { label: "Department clubs", icon: "hash", hint: "Clubs linked to your department" },
   "/facilities/labs": { label: "Department laboratories", icon: "building", hint: "Labs, equipment and who looks after them" },
   "/sports/department": { label: "Department sports", icon: "trophy", hint: "Teams and matches of your department" },
+  "/appraisal": { label: "Yearly appraisal", icon: "badge", hint: "A teacher's year, their words and next targets" },
   "/publications": { label: "Publications", icon: "scroll", hint: "Papers written by teachers" },
   "/admin/students": { label: "Student records", icon: "people", hint: "Names, USNs and classes of every student" },
   "/admin/pilot-health": { label: "Setup progress", icon: "target", hint: "Who is waiting and what is left to set up" },
@@ -114,13 +115,13 @@ export const menus: Record<Role, Menu> = {
   faculty: { dock: ["/", "/timetable", "/notices", "/marks"], groups: [
     ["Teaching", ["/grading", "/materials", "/exams", "/questions", "/calendar", "/catalog", "/outcomes"]],
     ["Your students", ["/approvals/students", "/mentoring", "/activity-points", "/internships", "/eligibility", "/guardians"]],
-    ["Your work and leave", ["/work", "/leave", "/meetings", "/cases", "/letters", "/procurement", "/improvement"]],
+    ["Your work and leave", ["/work", "/leave", "/appraisal", "/meetings", "/cases", "/letters", "/procurement", "/improvement"]],
     ["Research and growth", ["/growth", "/publications", "/partnerships", "/aura", "/aura/agents"]],
     ["Campus", ["/transport", "/facilities", "/clubverse", "/sports", "/volunteering"]],
     ["Settings and help", ["/overview", "/notifications", "/search", "/support", "/policies", "/settings", "/help"]],
   ] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], groups: [
-    ["People", ["/work", "/leave", "/meetings", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
+    ["People", ["/work", "/leave", "/appraisal", "/meetings", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
     ["Classes and teaching", ["/subjects", "/admin/semester", "/timetable/grid", "/materials", "/catalog", "/outcomes", "/growth"]],
     ["Attendance and marks", ["/marks", "/eligibility", "/attendance-exceptions", "/exams", "/activity-points", "/internships"]],
     ["Requests and buying", ["/cases", "/cases/anti-ragging", "/department/dependencies", "/procurement", "/budgets", "/letters"]],
@@ -137,7 +138,7 @@ export const menus: Record<Role, Menu> = {
       "/notifications", "/search", "/settings", "/help"]],
   ] },
   principal: { dock: ["/", "/notices", "/work"], groups: [
-    ["People and requests", ["/leave", "/meetings", "/cases", "/cases/anti-ragging", "/approvals/delegated", "/letters"]],
+    ["People and requests", ["/leave", "/appraisal", "/meetings", "/cases", "/cases/anti-ragging", "/approvals/delegated", "/letters"]],
     ["Classes and results", ["/timetable", "/exams", "/eligibility", "/materials", "/catalog", "/outcomes", "/activity-points", "/internships"]],
     ["Reports", ["/overview", "/indicators", "/accreditation", "/improvement", "/sustainability", "/automation", "/aura/agents"]],
     ["Money", ["/finance", "/budgets", "/procurement", "/scholarships"]],

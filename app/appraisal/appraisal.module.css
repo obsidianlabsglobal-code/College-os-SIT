@@ -1,0 +1,69 @@
+/* A teacher's yearly appraisal: the form they fill, the sheet that is read and printed, and the list of a department or the college. */
+.page { display: grid; gap: var(--space-4); padding-block: 0 var(--space-5); min-width: 0; }
+.page summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+.steps { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; margin: 0; padding: 0; color: var(--muted); font-size: var(--text-sm); }
+.steps li[aria-current] { color: var(--ink); font-weight: 650; }
+.steps li[data-done] { color: var(--success); }
+
+.numbers, .targets { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 var(--space-4); }
+.numbers > li, .targets > li { display: grid; gap: .25rem; align-content: start; padding-block: var(--space-3); border-top: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
+.numbers h3, .targets h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+.value { margin: 0; font-size: var(--text-lg); font-weight: 650; }
+.value[data-none] { font-size: var(--text-md); font-weight: 400; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.links a { display: inline-flex; align-items: center; min-height: 44px; }
+.what { margin: 0; padding-inline-start: 1.1rem; font-size: var(--text-sm); }
+.target { display: grid; gap: .75rem; margin: 0; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+.target legend { float: inline-start; padding: 0; font-weight: 650; }
+.target legend + * { clear: both; }
+@media (min-width: 55rem) {
+  .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .target { grid-template-columns: minmax(0, 3fr) minmax(0, 1.2fr) 8rem 9rem; align-items: start; }
+  .target legend { grid-column: 1 / -1; }
+  .result { grid-template-columns: 10rem minmax(0, 1fr); }
+}
+.table { width: 100%; border-collapse: collapse; }
+.table :is(th, td) { padding: .6rem .5rem; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+
+/* The sheet: on a phone each row is a small block, on a laptop and on paper a table. */
+.sheet { display: grid; gap: var(--space-4); }
+.sheet h2 { margin: 0; font-size: var(--text-lg); }
+.sheet h3 { margin: 0 0 .25rem; font-size: var(--text-md); }
+.words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { display: block; font-size: var(--text-sm); }
+.who { display: grid; gap: .25rem; margin: 0; }
+.who div { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.who dt { color: var(--muted); }
+.who dd { margin: 0; }
+.sign { display: grid; gap: var(--space-3); }
+@media (min-width: 55rem) { .sign { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.sign div { padding-top: .5rem; border-top: 1px solid var(--border-strong); }
+.decide { display: grid; gap: var(--space-2); }
+@media (min-width: 55rem) { .decide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+@media (max-width: 54.99rem) {
+  .rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rows, .rows tbody, .rows tr, .rows th, .rows td { display: block; }
+  .rows tr { padding-block: var(--space-2); border-bottom: 1px solid var(--border); }
+  .rows :is(th, td) { padding: .1rem 0; border: 0; }
+  .rows td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-size: var(--text-sm); }
+}
+.printOnly { display: none; }
+
+@media print {
+  :global(body):has(.sheet) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.hero)), .noPrint { display: none !important; }
+  :global(body):has(.sheet) :global(.app-shell) { display: block; }
+  :global(body):has(.sheet) { background: #fff !important; }
+  .sheet, .sheet * { color: #000 !important; background: #fff !important; box-shadow: none !important; }
+  .sheet { display: block; font-size: var(--text-sm); }
+  .sheet > section { border: 0; padding: 0; margin: 0 0 6mm; }
+  .sheet h2 { break-after: avoid; }
+  .sheet tr, .sign { break-inside: avoid; }
+  .rows { display: table; } .rows thead { position: static; width: auto; height: auto; clip-path: none; display: table-header-group; }
+  .rows tbody { display: table-row-group; } .rows tr { display: table-row; }
+  .rows :is(th, td) { display: table-cell; border: 1px solid #999; padding: 1.2mm 2mm; }
+  .rows td[data-label]::before { content: none; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; }
+  .sign div { padding-top: 12mm; border: 0; border-bottom: 1px solid #000; }
+  .printOnly { display: block; }
+  @page { size: A4; margin: 15mm; }
+}
