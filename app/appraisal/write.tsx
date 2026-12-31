@@ -13,6 +13,14 @@ import styles from "./appraisal.module.css";
 export function Write({ a, current, f, over }: { a: Appraisal; current: Scope; f: Days; over: boolean }) {
   const to = a.goesTo === "head" ? "head of department" : "principal", carried = new Set(a.targets.map(t => t.from));
   const rows = [...a.targets, ...Array.from({ length: Math.min(2, MAX_TARGETS - a.targets.length) }, () => null)];
+  const known = a.facts.filter(x => x.value !== null), none = a.facts.filter(x => x.value === null);
+  const number = (x: Appraisal["facts"][number]) => <li key={x.key}>
+    <h3>{x.label}</h3><p className={styles.value} data-none={x.value === null || undefined}>{x.value ?? "Nothing recorded"}</p><p className="meta">{x.basis}</p>
+    <div className={styles.links}>{x.href && <Link href={x.href} aria-label={`See the records: ${x.label}`}>See the records</Link>}
+      <details open={!!a.notes[x.key]}><summary>{a.notes[x.key] ? "Your note" : "Add a note"}<span className="sr-only"> on {x.label}</span></summary>
+        <label><input type="checkbox" name={`wrong-${x.key}`} defaultChecked={a.notes[x.key]?.wrong} /> This number is wrong</label>
+        <Field label="Note, or why it is wrong" name={`note-${x.key}`} as="textarea" rows={2} maxLength={300} defaultValue={a.notes[x.key]?.text} /></details></div>
+  </li>;
   return <>
     {a.returned && <section className="panel stack" aria-labelledby="back-title">
       <h2 id="back-title">{a.returned.name} sent it back</h2><p className={styles.words}>{a.returned.comment}</p><p className="meta">{f.day(a.returned.at)}. Change what is needed and send it again.</p></section>}
@@ -21,13 +29,9 @@ export function Write({ a, current, f, over }: { a: Appraisal; current: Scope; f
       <section className="panel stack" aria-labelledby="did-title">
         <h2 id="did-title">1. What you did this year</h2>
         <p className="meta">As on {f.date(a.asOn)}. College OS fills these in. {over ? "" : "The year runs to 31 May, so they still change. "}They are kept as they are when you send this.</p>
-        {a.facts.length ? <ul className={styles.numbers}>{a.facts.map(x => <li key={x.key}>
-          <h3>{x.label}</h3><p className={styles.value} data-none={x.value === null || undefined}>{x.value ?? "Nothing recorded"}</p><p className="meta">{x.basis}</p>
-          {x.href && <div className={styles.links}><Link href={x.href} aria-label={`See the records: ${x.label}`}>See the records</Link></div>}
-          <details open={!!a.notes[x.key]}><summary>{a.notes[x.key] ? "Your note" : "Add a note"}<span className="sr-only"> on {x.label}</span></summary>
-            <label><input type="checkbox" name={`wrong-${x.key}`} defaultChecked={a.notes[x.key]?.wrong} /> This number is wrong</label>
-            <Field label="Note, or why it is wrong" name={`note-${x.key}`} as="textarea" rows={2} maxLength={300} defaultValue={a.notes[x.key]?.text} /></details>
-        </li>)}</ul> : <p className="empty-state">Your classes, attendance, marks and training appear here once they are in College OS.</p>}
+        {known.length > 0 && <ul className={styles.numbers}>{known.map(number)}</ul>}
+        {none.length > 0 && <details open={!known.length || none.some(x => a.notes[x.key])}><summary>{known.length ? `Nothing recorded for ${none.length} more` : "Nothing is recorded for this year yet"}</summary><ul className={styles.numbers}>{none.map(number)}</ul></details>}
+        {!a.facts.length && <p className="empty-state">Your classes, attendance, marks and training appear here once they are in College OS.</p>}
       </section>
       <section className="panel stack" aria-labelledby="words-title">
         <h2 id="words-title">2. In your own words</h2>
@@ -39,7 +43,7 @@ export function Write({ a, current, f, over }: { a: Appraisal; current: Scope; f
         <h2 id="next-title">3. Next two years</h2>
         {a.past.length > 0 && <><h3>What became of this year&apos;s targets</h3>{a.past.map(t => {
           const fact = a.facts.find(x => x.key === kindFact[t.kind]);
-          return <fieldset key={t.id} className={`${styles.target} ${styles.result}`}><legend>{t.title}: {t.number} {t.kind === "other" ? "" : targetKinds[t.kind].toLowerCase()}</legend>
+          return <fieldset key={t.id} className={`${styles.target} ${styles.result}`}><legend>{t.title}: {t.number} {t.kind === "other" ? "" : targetKinds[t.kind].toLowerCase().slice(0, t.number === 1 ? -1 : undefined)}</legend>
             <Field label="How many were done" name={`done-${t.id}`} type="number" min={0} max={10000} inputMode="numeric" defaultValue={t.done ?? undefined} hint={fact?.value ? `College OS has: ${fact.value}` : undefined} />
             <Field label="What happened (optional)" name={`how-${t.id}`} maxLength={300} defaultValue={t.note} />
             {!carried.has(t.id) && (t.done === null || t.done < t.number) && a.targets.length < MAX_TARGETS && <label><input type="checkbox" name={`carry-${t.id}`} value={randomUUID()} /> Carry on next year with what is left</label>}

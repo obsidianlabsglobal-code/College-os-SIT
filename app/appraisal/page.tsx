@@ -116,15 +116,15 @@ async function Everyone({ current, year, years, f, query, state }: { current: Sc
   return <><YearLinks list={known(years, [years.current - 2, year])} year={year} query={query} />
     <section className="panel stack" aria-labelledby="steps-title">
       <h2 id="steps-title">{waiting.length ? `${waiting.length} ${waiting.length === 1 ? "waits" : "wait"} for you` : "Nothing waits for you"}</h2>
-      {list.length ? <table className={`${styles.table} ${styles.rows}`} aria-label="Teachers and the step each is at">
+      {list.length ? <table className={`${styles.table} ${styles.rows} ${styles.people}`} aria-label="Teachers and the step each is at">
         <thead><tr><th scope="col">Teacher</th><th scope="col">Department</th><th scope="col">Step</th><th scope="col">Since</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
         <tbody>{[...waiting, ...list.filter(t => t.step !== mine)].map(t => <tr key={t.teacherId}><th scope="row">{t.teacher}</th><td>{t.departments}</td>
-          <td><span className="tag" data-tone={t.step === mine ? "attention" : t.step === "accepted" ? "complete" : undefined}>{stepWords[t.step]}</span></td><td>{t.at ? f.day(t.at) : ""}</td>
+          <td><span className="tag" data-tone={t.step === mine ? "attention" : t.step === "accepted" ? "complete" : undefined}>{stepWords[t.step]}</span></td><td className={styles.whole}>{t.at ? f.day(t.at) : ""}</td>
           <td>{t.id && <Link className={t.step === mine ? "button" : "button secondary"} href={`/appraisal?${query}&open=${t.id}`} aria-label={`Open ${t.teacher}`}>{t.step === mine ? "Read" : "Open"}</Link>}</td></tr>)}</tbody></table>
         : <p className="empty-state">{current.role === "hod" ? "Teachers with a subject in your department appear here. Add them under Class subjects." : "Teachers appear here once the office has added them."}</p>}
     </section>
     <section className="panel stack" aria-labelledby="targets-title">
-      <h2 id="targets-title">Targets due in {yearLabel(year)}, and what was done</h2>
+      <h2 id="targets-title">Targets due in <span className={styles.whole}>{yearLabel(year)}</span>, and what was done</h2>
       {targets.length ? <table className={`${styles.table} ${styles.rows}`} aria-label="Targets and what was done">
         <thead><tr><th scope="col">Teacher</th><th scope="col">Target</th><th scope="col">Kind</th><th scope="col">Done</th><th scope="col">What happened</th></tr></thead>
         <tbody>{targets.map(t => <tr key={`${t.teacher}-${t.id}`}><th scope="row">{t.teacher}</th><td>{t.title}</td><td data-label="Kind">{targetKinds[t.kind]}</td><td data-label="Done">{t.done === null ? `Not said yet, of ${t.number}` : `${t.done} of ${t.number}`}</td><td>{t.note}</td></tr>)}</tbody></table>

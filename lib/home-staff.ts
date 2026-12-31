@@ -42,6 +42,7 @@ const kinds: [source: string, words: Words][] = [
   ["Service request", { one: w => [`Request: ${w.title}`, w.detail], many: n => [`${n} student requests to answer`, "Letters and other things students asked for"] }],
   ["Case", { one: w => [`Case: ${w.title}`, w.detail], many: n => [`${n} cases to look at`, "Yours, or with no owner yet"] }],
   ["Name correction", { one: w => [`Name correction: ${w.title}`, w.detail], many: n => [`${n} name corrections to decide`, "Students asked for their name to be fixed"] }],
+  ["Appraisals", { one: w => [`Appraisal to read: ${w.title}`, `Academic year ${w.detail}`], many: n => [`${n} appraisals to read`, "Teachers are waiting for your answer"] }],
   ["Policy", { one: w => [`Policy: ${w.title}`, w.detail], many: n => [`${n} policies to approve`, "Drafts waiting for your approval"] }],
   ["Course plan", { one: w => [`Course plan: ${w.title}`, w.detail], many: n => [`${n} course plans to approve`, "Teachers sent them to you"] }],
   ["Teaching allocation", { one: w => [`Teaching: ${w.title}`, w.detail], many: n => [`${n} teaching proposals to decide`, "Which teacher takes which subject"] }],

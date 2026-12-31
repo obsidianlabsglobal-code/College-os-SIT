@@ -802,11 +802,11 @@ progress::-webkit-progress-bar { height: 100%; border: 0; border-radius: 999px; 
 progress::-webkit-progress-value { border-radius: 999px; background: var(--area-strong); }
 progress::-moz-progress-bar { border-radius: 999px; background: var(--area-strong); }
 /* A plain "show more" line gets a chevron that turns, in place of the browser's black triangle. */
-:where(.app-main details:not([class]) > summary:not([class])) { display: flex; align-items: center; gap: .5rem; min-height: 44px; list-style: none; font-weight: 600; }
-:where(.app-main details:not([class]) > summary:not([class]))::-webkit-details-marker { display: none; }
-:where(.app-main details:not([class]) > summary:not([class]))::before { content: ""; flex: none; width: 1rem; height: 1rem; background: var(--area-strong); -webkit-mask: var(--nx-chevron) center / contain no-repeat; mask: var(--nx-chevron) center / contain no-repeat; rotate: -90deg; }
-:where(.app-main details[open]:not([class]) > summary:not([class]))::before { rotate: 0deg; }
-@media (prefers-reduced-motion: no-preference) { :where(.app-main details:not([class]) > summary:not([class]))::before { transition: rotate 200ms var(--motion-easing); } }
+:where(.app-main details:is(:not([class]), .panel, .folds) > summary:is(:not([class]), .touch)) { display: flex; align-items: center; gap: .5rem; min-height: 44px; list-style: none; font-weight: 600; }
+:where(.app-main details:is(:not([class]), .panel, .folds) > summary:is(:not([class]), .touch))::-webkit-details-marker { display: none; }
+:where(.app-main details:is(:not([class]), .panel, .folds) > summary:is(:not([class]), .touch))::before { content: ""; flex: none; width: 1rem; height: 1rem; background: var(--area-strong); -webkit-mask: var(--nx-chevron) center / contain no-repeat; mask: var(--nx-chevron) center / contain no-repeat; rotate: -90deg; }
+:where(.app-main details[open]:is(:not([class]), .panel, .folds) > summary:is(:not([class]), .touch))::before { rotate: 0deg; }
+@media (prefers-reduced-motion: no-preference) { :where(.app-main details:is(:not([class]), .panel, .folds) > summary:is(:not([class]), .touch))::before { transition: rotate 200ms var(--motion-easing); } }
 
 /* A subject's own colour (subjectHue in lib/areas.ts), always beside its name. */
 .nx-subject::before { content: ""; display: inline-block; width: .625rem; height: .625rem; margin-inline-end: .5rem; border-radius: 4px; background: var(--area-strong); }

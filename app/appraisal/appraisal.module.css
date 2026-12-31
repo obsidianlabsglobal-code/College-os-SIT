@@ -1,6 +1,6 @@
 /* A teacher's yearly appraisal: the form they fill, the sheet that is read and printed, and the list of a department or the college. */
 .page { display: grid; gap: var(--space-4); padding-block: 0 var(--space-5); min-width: 0; }
-.page summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; }
+.page textarea { field-sizing: content; min-height: 6rem; }
 .steps { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; list-style: none; margin: 0; padding: 0; color: var(--muted); font-size: var(--text-sm); }
 .steps li[aria-current] { color: var(--ink); font-weight: 650; }
 .steps li[data-done] { color: var(--success); }
@@ -10,20 +10,26 @@
 .numbers h3, .targets h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
 .value { margin: 0; font-size: var(--text-lg); font-weight: 650; }
 .value[data-none] { font-size: var(--text-md); font-weight: 400; color: var(--muted); }
-.links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.links { display: flex; flex-wrap: wrap; align-items: start; gap: 0 1.25rem; }
+.links > details[open] { flex-basis: 100%; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; }
 .what { margin: 0; padding-inline-start: 1.1rem; font-size: var(--text-sm); }
-.target { display: grid; gap: .75rem; margin: 0; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+.target { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--border); min-width: 0; }
 .target legend { float: inline-start; padding: 0; font-weight: 650; }
 .target legend + * { clear: both; }
+@media (max-width: 54.99rem) { .target > :first-of-type:not(legend), .result > * { grid-column: 1 / -1; } }
 @media (min-width: 55rem) {
   .numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .target { grid-template-columns: minmax(0, 3fr) minmax(0, 1.2fr) 8rem 9rem; align-items: start; }
   .target legend { grid-column: 1 / -1; }
   .result { grid-template-columns: 10rem minmax(0, 1fr); }
+  .result > label { grid-column: 1 / -1; }
 }
 .table { width: 100%; border-collapse: collapse; }
 .table :is(th, td) { padding: .6rem .5rem; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+
+.table :global(.tag), .whole, .table td:has(> a:only-child) { white-space: nowrap; }
+.table td:has(> a:only-child) { width: 1%; text-align: end; }
 
 /* The sheet: on a phone each row is a small block, on a laptop and on paper a table. */
 .sheet { display: grid; gap: var(--space-4); }
@@ -46,6 +52,11 @@
   .rows tr { padding-block: var(--space-2); border-bottom: 1px solid var(--border); }
   .rows :is(th, td) { padding: .1rem 0; border: 0; }
   .rows td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-size: var(--text-sm); }
+  /* Who and where they stand on the left, the way in on the right. */
+  .people tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .75rem; }
+  .people :is(th, td) { grid-column: 1; }
+  .people td:last-child { grid-column: 2; grid-row: 1 / span 4; align-self: center; width: auto; }
+  .people td:empty { display: none; }
 }
 .printOnly { display: none; }
 

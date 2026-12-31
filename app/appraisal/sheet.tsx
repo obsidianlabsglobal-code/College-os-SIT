@@ -28,7 +28,7 @@ export function Sheet({ a, college, f }: { a: Appraisal; college: string; f: Day
         <thead><tr><th scope="col">What</th><th scope="col">Number</th><th scope="col">Counted from</th></tr></thead>
         <tbody>{a.facts.map(x => <tr key={x.key}><th scope="row">{x.label}</th>
           <td>{x.value ?? "Nothing recorded"}{a.notes[x.key] && <span className={styles.note}><strong>{a.notes[x.key].wrong ? "The teacher says this is wrong: " : "Note: "}</strong>{a.notes[x.key].text}</span>}</td>
-          <td>{x.basis}{x.items.length > 0 && <details className={styles.noPrint}><summary>See each one</summary><ul className={styles.what}>{x.items.map((i, n) => <li key={n}>{i.title}{i.detail && `, ${i.detail}`}</li>)}</ul></details>}</td>
+          <td>{x.basis}{x.items.length > 0 && <details className={`${styles.noPrint} folds`}><summary>See each one</summary><ul className={styles.what}>{x.items.map((i, n) => <li key={n}>{i.title}{i.detail && `, ${i.detail}`}</li>)}</ul></details>}</td>
         </tr>)}</tbody></table> : <p className="empty-state">College OS had no numbers for this year.</p>}
     </section>
     <section className="panel stack" aria-labelledby="sheet-words">
