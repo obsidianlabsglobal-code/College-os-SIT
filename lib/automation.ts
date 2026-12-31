@@ -468,7 +468,7 @@ async function newestRows(current: Scope, includeMuted: boolean, limit: number) 
          ELSE (SELECT pv.room_id::text FROM exam_seating_invigilator pv WHERE pv.institution_id=n.institution_id AND pv.plan_id=n.entity_id AND pv.account_id=n.recipient_id AND pv.live ORDER BY pv.room_id LIMIT 1) END END AS place,n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
-     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='record_watch' AND $3 IN ('admin','principal')) OR (n.kind='cover' AND $3='faculty')
+     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='record_watch' AND $3 IN ('admin','principal')) OR (n.kind IN ('cover','appraisal') AND $3='faculty')
          OR (n.kind='exam_seat' AND $3 IN ('student','faculty')) OR n.kind='account'
          OR (n.kind IN ('bus','bus_eta') AND $3 IN ('student','faculty')))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
@@ -510,6 +510,9 @@ async function newestRows(current: Scope, includeMuted: boolean, limit: number) 
          -- A class the HOD gave this teacher to cover (db/977), while that cover stands. Not mutable: it is their teaching duty.
          WHEN n.kind='cover' THEN EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
            WHERE cs.institution_id=n.institution_id AND cs.session_id=n.entity_id AND cs.substitute_id=n.recipient_id AND cs.ended_at IS NULL AND cl.state='approved')
+         -- A step of the teacher's own appraisal (lib/appraisal.ts), while the college uses it. Not mutable.
+         WHEN n.kind='appraisal' THEN EXISTS (SELECT 1 FROM teacher_year ty JOIN teacher_year_setting tys ON tys.institution_id=ty.institution_id AND tys.is_on
+           WHERE ty.institution_id=n.institution_id AND ty.id=n.entity_id AND ty.teacher_id=n.recipient_id)
          -- Exam seating (lib/exam-seating.ts): the person's own seat or room, while that plan is the published one. Not mutable.
          WHEN n.kind='exam_seat' THEN ($3='student' AND EXISTS (SELECT 1 FROM exam_seat es WHERE es.institution_id=n.institution_id AND es.plan_id=n.entity_id AND es.student_id=n.recipient_id AND (es.live
              -- Told once that a published plan was withdrawn; the seat of the next plan takes this message's place.

@@ -56,6 +56,7 @@ export const pages: Place[] = [
   { key: "page:/meetings", path: "/meetings", label: "Meetings", hint: "Plan meetings and note what was agreed", roles: staff, when: ["MEETING ADD? BOOK? SCHEDULE? NOTES? MY? TIMETABLE? HOD?"] },
   { key: "page:/leave", path: "/leave", label: "Leave", hint: "Leave requests and replies", roles: staff, when: ["LEAVE MY? STATUS?", "LEAVE REQUEST", "LEAVE APPLY", "LEAVE APPROVE TEACHER?", "LEAVE WHO TODAY? TEACHER?", "LEAVE TEACHER WHO?", "SUBSTITUTE ARRANGE? TEACHER? WANT?", "LEAVE SETTINGS"] },
   { key: "page:/teacher-profile", path: "/teacher-profile", label: "Teacher profile", hint: "Teaching, qualifications and papers in one place", roles: ["faculty", "hod", "principal"], when: ["PROFILE MY? TEACHER?"] },
+  { key: "page:/appraisal", path: "/appraisal", label: "Yearly appraisal", hint: "A teacher's year, their words and next targets", roles: ["faculty", "hod", "principal"], when: ["APPRAISAL MY? TEACHER? SHOW? STATUS? SUBMIT? PENDING? APPROVE?"] },
   { key: "page:/growth", path: "/growth", label: "Development and research", hint: "Training, research and funding", roles: staff, when: ["RESEARCH MY?"] },
   { key: "page:/procurement", path: "/procurement", label: "Purchase requests", hint: "Ask to buy something", roles: staff, free: true, when: ["PURCHASE REQUEST? APPROVE? APPLY? THING? WANT?"] },
   { key: "page:/budgets", path: "/budgets", label: "Budgets and spending", hint: "Money planned and spent", roles: ["hod", "admin", "principal"], when: ["BUDGET DEPARTMENT? PENDING? PAY?"] },

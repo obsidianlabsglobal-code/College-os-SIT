@@ -63,7 +63,7 @@ const notWaiting: Record<string, string> = {
   "transport_replacement": "a bus the transport office itself sends", "worker_heartbeat": "the background worker",
 };
 /** States of a table in the list that wait for the person who asked, or for nobody. */
-const ownState: Record<string, string> = {
+const ownState: Record<string, string> = { "teacher_year.draft": "the teacher's own page, until they send it",
   "club_proposal.draft": "the founder's own", "club_event.draft": "the club's own", "grant_application.draft": "the applicant's own", "challenge_proposal.draft": "the student's own", "ip_disclosure.draft": "the inventor's own", "ip_disclosure.returned": "the inventor's own",
   "course_plan.draft": "the teacher's own", "incubation_milestone.open": "the founders' own", "club_member.invited": "in the list as club_invitation", "ragging_report.in_review": "in the list",
 };

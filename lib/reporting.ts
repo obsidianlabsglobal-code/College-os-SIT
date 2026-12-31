@@ -84,7 +84,7 @@ export async function auditEvents(scope: Scope, filter: AuditFilter) {
        (SELECT string_agg(DISTINCT am.role,', ' ORDER BY am.role) FROM membership am WHERE am.institution_id=e.institution_id AND am.account_id=e.actor_id) AS actor_role,
        e.entity_id,e.revision,e.ref,e.occurred_at
      FROM audit_event e JOIN "user" u ON u.id=e.actor_id JOIN institution i ON i.id=e.institution_id
-     WHERE e.institution_id=$1
+     WHERE e.institution_id=$1 AND e.action NOT LIKE 'appraisal.%'  -- the office has no part in a teacher's appraisal (lib/appraisal.ts)
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
        AND ($3='' OR e.action LIKE $3 || '%') AND ($4='' OR strpos(lower(u.name),lower($4))>0
          OR e.actor_id IN (SELECT rn.account_id FROM record_name rn WHERE rn.institution_id=$1 AND strpos(lower(rn.name),lower($4))>0))
