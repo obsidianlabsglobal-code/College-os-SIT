@@ -92,6 +92,14 @@ test("a student in the condonation band asks, the HOD recommends, the principal 
     await signIn(page, "hod");
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(at("hod"));
+    await page.goto(`/eligibility?institution=${f.institution}&role=hod&view=short`);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByRole("heading", { name: "Students who are short" })).toBeVisible();
+      await fits(page, width);
+    }
+    await expect(page.getByRole("button", { name: "Print list" })).toBeVisible();
+    await page.goto(at("hod"));
     const table = page.getByRole("table", { name: /Exam eligibility for/ });
     await expect(table.getByRole("row", { name: /Asha Sen/ })).toContainText("Eligible after condonation");
     await expect(table.getByRole("row", { name: /Neel Das/ })).toContainText("below the 40% needed");

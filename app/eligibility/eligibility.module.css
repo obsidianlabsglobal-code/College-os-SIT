@@ -31,3 +31,15 @@
 .summary { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0; padding: 0; list-style: none; }
 .rules { display: grid; gap: 1rem; }
 @media (min-width: 55rem) { .rules { grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); } }
+/* The list of students who are short, on paper: the list alone, black on white, as a table. */
+@media print {
+  :global(body):has(.printed) :is(:global(.nx-rail), :global(.app-top), :global(nav), :global(.hero)), .noPrint { display: none !important; }
+  :global(body):has(.printed) :global(.app-shell) { display: block; }
+  :global(body):has(.printed) { background: #fff !important; }
+  .printed, .printed * { color: #000 !important; background: #fff !important; box-shadow: none !important; }
+  .printed { border: 0; padding: 0; }
+  .printed .sheet thead { position: static; width: auto; height: auto; clip-path: none; display: table-header-group; }
+  .printed .sheet { display: table; } .printed .sheet tbody { display: table-row-group; } .printed .sheet tr { display: table-row; break-inside: avoid; }
+  .printed .sheet :is(th, td) { display: table-cell; border-bottom: 1px solid #999; padding: .3rem .4rem; }
+  .printed .sheet td[data-label]::before { content: none; }
+}

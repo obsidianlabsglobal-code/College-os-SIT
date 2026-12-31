@@ -8,6 +8,8 @@ import { resultsAction } from "../actions/vtu-results";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { examTargets, myResults } from "../../lib/vtu-results";
 import { CIE_MIN, GRADE_BANDS, SEE_MIN, TOTAL_MIN } from "../../lib/vtu-grades";
+import { REGULATION_2022, REGULATION_2025, YEARS_ALLOWED } from "../../lib/vtu-progress";
+import { AfterResults, Backlogs, NextYear, ReviewDates } from "./progress";
 import marks from "../marks/marks.module.css";
 import styles from "./results.module.css";
 
@@ -24,9 +26,12 @@ export default async function Results({ searchParams }: { searchParams: Promise<
     <PageHeader title="Results and SGPA" parent={{ href: `/marks?${query}`, label: "Internal marks" }}
       context={data ? "Copy your marks from the VTU results page. You then see each grade, your SGPA and your CGPA (VTU 2022 rules). Only you can see this."
         : "Students keep their VTU results here and see their SGPA and CGPA. Only the student can see their own entries."} />
-    <DoneNotice done={params.done} messages={{ saved: "Saved. Your grades and SGPA are updated.", removed: "Removed." }} />
+    <DoneNotice done={params.done} messages={{ saved: "Saved. Your grades and SGPA are updated.", removed: "Removed.",
+      try: "Saved as your next try. The earlier one is kept.", date: "Saved.", marks: "Saved. Your grade and SGPA use the new marks." }} />
     {data && <>
       <Summary data={data} />
+      <Backlogs items={data.backlogs} current={current} />
+      <NextYear steps={data.years} subjects={data.semesters.reduce((n, s) => n + s.courses.length, 0)} />
       <ExamTargets targets={targets} query={query} />
       {data.semesters.length > 1 && <nav className="status-tabs" aria-label="Choose a semester">
         <Link href={`/results?${query}`} aria-current={!params.sem ? "page" : undefined}>All semesters</Link>
@@ -38,18 +43,20 @@ export default async function Results({ searchParams }: { searchParams: Promise<
         <table className={marks.sheet} aria-label={`Semester ${s.semester} results`}>
           <thead><tr><th scope="col">Subject</th><th scope="col">Credits</th><th scope="col">Internal</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Grade</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
           <tbody>{s.courses.map(c => <tr key={c.id}>
-            <th scope="row"><span className="nx-subject" data-hue={subjectHue(c.course_name ?? c.course_code)}>{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</span></th>
+            <th scope="row"><span className="nx-subject" data-hue={subjectHue(c.course_name ?? c.course_code)}>{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</span>
+              {c.tries.length > 1 && <ul className={styles.tries} aria-label={`Every try at ${c.course_code}`}>{c.tries.map(t => <li key={t.id}>Try {t.attempt}: {t.internal_marks} + {t.external_marks ?? "absent"}{t.id === c.try_id ? ", counted" : ""}</li>)}</ul>}</th>
             <td data-label="Credits" className={marks.num}>{c.credits}</td>
             <td data-label="Internal" className={marks.num}>{c.internal_marks} / 50</td>
             <td data-label="Exam" className={marks.num}>{c.external_marks === null ? "Absent" : `${c.external_marks} / 50`}</td>
             <td data-label="Total" className={marks.num}>{c.total === null ? "—" : `${c.total} / 100`}</td>
             <td data-label="Grade" className={c.passed ? marks.num : `${marks.num} ${styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className="meta"> · {c.reason}</span>}</td>
-            <td className="entry"><ActionForm action={resultsAction} context={current} operation="remove" label="Remove" secondary>
-              <input type="hidden" name="entry" value={c.id} /></ActionForm></td>
+            <td className="entry"><ActionForm action={resultsAction} context={current} operation="remove" label={c.tries.length > 1 ? `Remove try ${c.tries.at(-1)!.attempt}` : "Remove"} secondary>
+              <input type="hidden" name="entry" value={c.tries.at(-1)!.id} /></ActionForm></td>
           </tr>)}</tbody>
         </table>
         {s.failed > 0 && <p className="meta">{s.failed} subject{s.failed === 1 ? "" : "s"} to clear. A failed subject counts as grade point 0 in this SGPA until you pass it.</p>}
       </section>)}
+      <AfterResults data={data} current={current} chosen={params.subject} />
       <AddForm current={current} />
       <Rules />
     </>}
@@ -70,7 +77,7 @@ function Summary({ data }: { data: NonNullable<Awaited<ReturnType<typeof myResul
       <div><dt>Subjects to clear</dt><dd>{data.backlogs.length}</dd></div>
     </dl>
     {o && <p className="meta">At this CGPA the class would be: <strong>{o.standing}</strong>. VTU needs a CGPA of at least 5.0 for the degree.</p>}
-    {data.backlogs.length > 0 && <p className="meta">To clear: {data.backlogs.map(b => `${b.course_code} (semester ${b.semester})`).join(", ")}.</p>}
+    <ReviewDates data={data} />
   </section>;
 }
 
@@ -93,7 +100,7 @@ function ExamTargets({ targets, query }: { targets: Awaited<ReturnType<typeof ex
 function AddForm({ current }: { current: Parameters<typeof ActionForm>[0]["context"] }) {
   return <section className="panel stack" aria-labelledby="add-title">
     <h2 id="add-title">Add or change a subject</h2>
-    <p className="meta">Type the marks as shown on results.vtu.ac.in. Saving the same subject code in the same semester again replaces it.</p>
+    <p className="meta">Type the marks as shown on results.vtu.ac.in. Saving the same subject code in the same semester again replaces its first try. Wrote the exam again? Add that try under Subjects to clear.</p>
     <ActionForm action={resultsAction} context={current} operation="save" label="Save subject">
       <div className={styles.fields}>
         <label>Semester<select name="semester" required defaultValue="">
@@ -118,7 +125,11 @@ function Rules() {
       <li>Grades by total: {GRADE_BANDS.map(b => `${b.letter} ${b.from}+ = ${b.points} points`).join(", ")}; below 40 is F = 0 points (regulation 6.2).</li>
       <li>SGPA = sum of (credits × grade points) ÷ total credits. CGPA weighs each semester&rsquo;s SGPA by its credits. Percentage = CGPA × 10 (regulations 6.6 and 6.7).</li>
       <li>Class: 70% and above first class with distinction, 60% first class, 50% second class, 40% pass class (regulation 6.8).</li>
+      <li>A failed subject keeps its internal marks for the next exam (regulation 4.3). Internal marks of a laboratory are kept only until the end of that academic year (regulation 4.2).</li>
+      <li>Each time you write or miss an exam after enough internal marks counts as one try (regulation 6.3).</li>
+      <li>Time for the degree: {YEARS_ALLOWED.regular} years, or {YEARS_ALLOWED.lateral} if you joined in semester 3 (regulation 5.2).</li>
       <li>Subjects with 0 credits are graded but left out of SGPA and CGPA. Your official grade card from VTU always decides.</li>
+      <li>Read them yourself: <a href={REGULATION_2022}>VTU B.E./B.Tech. regulations 2022</a>. If you were admitted in 2025-26 or later, the <a href={REGULATION_2025}>2025 regulations</a> are yours.</li>
     </ul>
   </details>;
 }

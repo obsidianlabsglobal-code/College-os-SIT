@@ -45,6 +45,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     {["faculty", "student", "hod", "principal"].includes(current.role) && <p className="row nx-page-links">
       {current.role !== "principal" && <Link className="button secondary" href={`/marks?${query}`}>Internal marks</Link>}
       <Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "principal" ? "Condonation requests" : "Exam eligibility"}</Link>
+      {["faculty", "hod"].includes(current.role) && <Link className="button secondary" href={`/eligibility?${query}&view=short`}>Students who are short</Link>}
       {current.role !== "student" && <Link className="button secondary" href={`/exams/seating?${query}`}>{current.role !== "faculty" ? "Seating plans" : "Rooms you look after"}</Link>}</p>}
     {options && !["faculty", "hod", "principal"].includes(current.role) && <p className="row nx-page-links">
       <Link className="button secondary" href={`/exams/seating?${query}`}>Seating plans</Link></p>}

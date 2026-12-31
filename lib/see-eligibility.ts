@@ -182,6 +182,23 @@ export async function eligibilityCourses(scope: Scope) {
   return [];
 }
 
+export type NeedsRow = { student_id: string; name: string; usn: string | null; internal: boolean; attendance: boolean; condonable: boolean; reason: string; cie_scaled: number | null; attendance_percent: number | null };
+/**
+ * One list for a department head or a teacher, from the lists they already read: the students of each subject of this semester who are not eligible as it stands,
+ * and what is short. A student with nothing against them but marks still to come is not on it. The verdicts are those of each subject's own list; no rule is added.
+ */
+export function needsList(courses: EligibilityCourse[]) {
+  const now = courses.filter(c => c.phase !== "earlier");
+  return { unset: now.filter(c => !c.rule).length, courses: now.flatMap(c => {
+    const rule = c.rule;
+    if (!rule) return [];
+    const rows = c.rows.filter(r => r.status && r.status !== "eligible" && (c.frozen || !marksToCome(r, rule))).map((r): NeedsRow => ({ student_id: r.student_id, name: r.name, usn: r.usn, reason: r.reason,
+      internal: r.cie_percent !== null && r.cie_percent < rule.cie_min_percent, attendance: r.attendance_percent !== null && r.attendance_percent < rule.attendance_min_percent && r.condonation?.state !== "approved",
+      condonable: r.status === "condonable", cie_scaled: r.cie_scaled, attendance_percent: r.attendance_percent }));
+    return rows.length ? [{ offering_id: c.offering_id, course: c.course, section: c.section, rule, frozen: !!c.frozen, rows }] : [];
+  }) };
+}
+
 /** A student's own status per course they are on now. */
 export async function ownEligibility(scope: Scope) {
   if (scope.role !== "student") return [];

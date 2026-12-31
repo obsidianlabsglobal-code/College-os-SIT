@@ -5,7 +5,8 @@ import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { eligibilityAction } from "../actions/see-eligibility";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
-import { condonationQueue, eligibilityCourses, eligibilityRules, menteeEligibility, marksToCome, ownEligibility, standing,
+import { PrintButton } from "../mentoring/print-button";
+import { condonationQueue, eligibilityCourses, eligibilityRules, menteeEligibility, marksToCome, needsList, ownEligibility, standing,
   type EligibilityCourse, type EligibilityRow, type QueueItem, type Rule } from "../../lib/see-eligibility";
 import { viewerLocale } from "../../lib/locale-format";
 import styles from "./eligibility.module.css";
@@ -36,9 +37,15 @@ export default async function Eligibility({ searchParams }: { searchParams: Prom
     principal: "Condonation requests the department heads recommended, for your decision.",
     admin: "The eligibility values for each scheme. Department heads review and freeze each course's list." }[current.role as string]
     ?? "Exam eligibility is shown to students, their teachers and mentors, department heads and the principal.";
+  if (params.view === "short" && ["faculty", "hod"].includes(current.role)) return <Chrome user={user} current={current} section="/exams">
+    <PageHeader title="Students who are short" parent={{ href: `/eligibility?${query}`, label: "Exam eligibility" }}
+      context={current.role === "hod" ? "Every subject of your department this semester, on one list to print." : "Every subject you teach this semester, on one list to print."} />
+    <NeedsList list={needsList(await eligibilityCourses(current))} />
+  </Chrome>;
   return <Chrome user={user} current={current} section="/exams">
     <PageHeader title="Exam eligibility" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
     <DoneNotice done={params.done} messages={done} />
+    {["faculty", "hod"].includes(current.role) && <p className="row nx-page-links"><Link className="button secondary" href={`/eligibility?${query}&view=short`}>All students who are short, one list</Link></p>}
     {current.role === "student" && <StudentView current={current} courses={await ownEligibility(current)} />}
     {current.role === "faculty" && <>
       <ClassView current={current} query={query} courses={await eligibilityCourses(current)} offering={params.offering} />
@@ -129,6 +136,27 @@ function ClassView({ current, query, courses, offering }: { current: Scope; quer
       </ActionForm>}
     </section>
   </>;
+}
+
+/** Everyone short of internal marks or attendance, by subject. For planning a makeup internal; it is not for a notice board. */
+function NeedsList({ list }: { list: ReturnType<typeof needsList> }) {
+  const students = new Set(list.courses.flatMap(c => c.rows.map(r => r.student_id))).size;
+  if (!list.courses.length) return <section className="panel"><p className="empty-state">No student is short in a subject that can be checked. Students come here once internal marks or attendance fall below what the exam needs.</p></section>;
+  return <section className={`panel stack ${styles.printed}`} aria-labelledby="short-title">
+    <div className="row spread"><h2 id="short-title">{students} {students === 1 ? "student" : "students"} in {list.courses.length} {list.courses.length === 1 ? "subject" : "subjects"}</h2>
+      <PrintButton className={styles.noPrint} label="Print list" /></div>
+    <p className="meta">As it stands on {new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date())}. Whether a makeup internal is held is the college&rsquo;s decision. Students whose marks are not published yet are not on this list.</p>
+    {list.unset > 0 && <p className="meta">{list.unset} {list.unset === 1 ? "subject has" : "subjects have"} no eligibility values yet and cannot be checked.</p>}
+    {list.courses.map(c => <div key={c.offering_id} className="stack">
+      <h3>{c.course} · {c.section} <span className="meta">{c.rows.filter(r => r.internal).length} short of internal marks, {c.rows.filter(r => r.attendance).length} short of attendance{c.frozen ? ", list frozen" : ""}</span></h3>
+      <table className={styles.sheet} aria-label={`Students who are short in ${c.course}, ${c.section}`}>
+        <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Short of</th><th scope="col">Internal marks</th><th scope="col">Attendance</th></tr></thead>
+        <tbody>{c.rows.map(r => <tr key={r.student_id}><th scope="row">{r.name}</th><td data-label="USN" className={styles.num}>{r.usn ?? "—"}</td>
+          <td data-label="Short of">{[r.internal && "Internal marks", r.attendance && `Attendance${r.condonable ? " (can be condoned)" : ""}`].filter(Boolean).join(" and ") || r.reason}</td>
+          <td data-label="Internal marks" className={styles.num}>{r.cie_scaled === null ? "None published" : `${r.cie_scaled} of ${c.rule.cie_max_marks}`}</td>
+          <td data-label="Attendance" className={styles.num}>{r.attendance_percent === null ? "None recorded" : `${r.attendance_percent}%`}</td></tr>)}</tbody>
+      </table></div>)}
+  </section>;
 }
 
 function MenteeView({ current, rows }: { current: Scope; rows: Awaited<ReturnType<typeof menteeEligibility>> }) {
