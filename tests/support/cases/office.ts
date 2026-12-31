@@ -43,7 +43,7 @@ export const officeCases: Case[] = [
   keys("make", "admin", { name: "Fictional website" }, { makes: true }),
   keys("take-back", "admin", ({ id }) => ({ id: id.softwareKey }), { first: async world => { await act(world, "actions/outside-keys.ts#outsideKeyAction", "admin", "admin", { operation: "make", name: "Fictional screen" }); await newest("outside_key", "softwareKey")(world); } }),
   // A teacher's yearly appraisal: off until the principal turns it on, then the teacher, the head of their department and the principal in turn
-  appraisal("switch", "principal", { on: "yes", revision: "0" }, { makes: true }),
+  appraisal("switch", "principal", { on: "yes", revision: "0" }, { makes: true, keep: stay }),
   appraisal("save", "faculty", ({ id }) => ({ year: String(id.year), revision: "0", "word-teaching": "Made up" }), { makes: true, first: async ({ q, id }) => {
     [{ year: id.year }] = await q<{ year: string }>("SELECT (extract(year FROM d)-(extract(month FROM d)<6)::int)::text AS year FROM (SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date AS d) x"); }, keep: async ({ q, id }) => {
     [{ id: id.appraisal }] = await q<{ id: string }>("UPDATE teacher_year SET state='sent',kept='{\"facts\":[],\"past\":[]}',as_on=current_date,sent_at=now() RETURNING id"); } }),
