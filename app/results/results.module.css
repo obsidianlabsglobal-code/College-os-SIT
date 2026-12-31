@@ -6,3 +6,14 @@
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
 .targets { display: flex; flex-wrap: wrap; gap: .375rem .875rem; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .inline { display: inline; }
+.tries { margin: .25rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--text-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 55rem) { .cards { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); } }
+.card { display: grid; gap: .5rem; align-content: start; min-width: 0; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); overflow-wrap: anywhere; }
+.card :is(h3, p) { margin: 0; }
+.card summary, .steps summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+.next { padding: .625rem .75rem; border-radius: var(--radius-control); background: var(--sunken); }
+.steps { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; gap: .25rem; }
+.steps :is(h3, p) { margin: 0; }
+.answer { font-size: var(--text-lg); font-weight: 600; }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { removeResultEntry, saveResultEntry } from "../../lib/vtu-results";
+import { removeResultEntry, saveChangedMarks, saveResultEntry, saveResultTry, saveReviewDate } from "../../lib/vtu-results";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 import { STALE } from "../../lib/workflow-error";
@@ -20,6 +20,15 @@ export async function resultsAction(_state: ActionState, form: FormData): Promis
       await saveResultEntry(current, { semester: value("semester"), course_code: value("course_code"), course_name: value("course_name"), credits: value("credits"),
         internal_marks: value("internal_marks"), external_marks: value("external_marks"), absent: value("absent") });
       done = "saved";
+    } else if (operation === "try") {
+      await saveResultTry(current, { entry: value("entry"), attempt: value("attempt"), internal_marks: value("internal_marks"), external_marks: value("external_marks"), absent: value("absent") });
+      done = "try";
+    } else if (operation === "review-date") {
+      await saveReviewDate(current, { result: value("result"), last_day: value("last_day") });
+      done = "date";
+    } else if (operation === "review-marks") {
+      await saveChangedMarks(current, { result: value("result"), external_marks: value("external_marks") });
+      done = "marks";
     } else if (operation === "remove") {
       await removeResultEntry(current, { entry: value("entry") });
       done = "removed";
