@@ -56,9 +56,10 @@ const actionOf = async (name: string) => {
   assert.ok(run, `${name} exists`);
   return run;
 };
-async function attempt(item: Case, who: Person | null, institution: string, role: string, extra: { college?: string } = {}) {
+async function attempt(item: Case, who: Person | null, institution: string, role: string, extra: { college?: string; swap?: [string, string] } = {}) {
   const run = await actionOf(item.action);
   const fields: Fields = { ...(await (typeof item.form === "function" ? item.form(world) : item.form)) };
+  if (extra.swap) for (const [key, value] of Object.entries(fields)) if (typeof value === "string") fields[key] = value.replace(...extra.swap);
   signInAs(who);
   const result = await stage.changes(() => routed(async () => item.call
     ? item.call(run, { institution, role, fields })
@@ -66,6 +67,38 @@ async function attempt(item: Case, who: Person | null, institution: string, role
   signInAs(null);
   return { ...outcomeOf(result.outcome), changed: result.changed, operation: typeof fields.operation === "string" ? fields.operation : "" };
 }
+
+/** Bus records of another college, one of each kind that a form can name. Made once, when the first form that names one is tried. */
+const busTables = ["transport_route", "transport_stop", "transport_trip", "transport_vehicle", "transport_schedule", "transport_bus", "transport_bus_stop"];
+let theirs: Record<string, string> | null = null;
+async function theirBuses() {
+  if (theirs) return theirs;
+  const college = f.otherInstitution, one = async (sql: string, ...values: unknown[]) => (await stage.owner<{ id: string }>(sql, [college, ...values]))[0].id;
+  const route = await one("INSERT INTO transport_route (institution_id,code,label,direction) VALUES ($1,'TH1','Their line','inbound') RETURNING id");
+  await stage.owner("INSERT INTO transport_route_revision (institution_id,route_id,revision,published_at) VALUES ($1,$2,1,now())", [college, route]);
+  const stops = [];
+  for (const n of [1, 2]) {
+    stops.push(await one("INSERT INTO transport_stop (institution_id,route_id) VALUES ($1,$2) RETURNING id", route));
+    await stage.owner("INSERT INTO transport_route_stop (institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min) VALUES ($1,$2,1,$3,$4,$5,12.2,76.6,$6)", [college, route, stops[n - 1], n, `Their stop ${n}`, n * 5 - 5]);
+  }
+  await stage.owner("UPDATE transport_route SET published_revision=1 WHERE institution_id=$1 AND id=$2", [college, route]);
+  const vehicle = await one("INSERT INTO transport_vehicle (institution_id,label,seat_capacity,permitted_capacity) VALUES ($1,'Their bus',40,40) RETURNING id");
+  const schedule = await one("INSERT INTO transport_schedule (institution_id,id,route_id,revision,vehicle_id,weekday,departure,service_id) VALUES ($1,gen_random_uuid(),$2,1,$3,1,'07:10',gen_random_uuid()) RETURNING id", route, vehicle);
+  const trip = await one(`INSERT INTO transport_trip (institution_id,schedule_id,route_id,revision,vehicle_id,service_on,scheduled_departure_at,mode,state,made_automatically)
+    VALUES ($1,$2,$3,1,$4,current_date,now()+interval '1 hour','live','scheduled',true) RETURNING id`, schedule, route, vehicle);
+  const bus = await one("INSERT INTO transport_bus (institution_id,code,area,route_id) VALUES ($1,'TH1','Their area',$2) RETURNING id", route);
+  const listed = await one("INSERT INTO transport_bus_stop (institution_id,bus_id,label,stop_order,route_id,route_stop_id) VALUES ($1,$2,'Their stop 1',1,$3,$4) RETURNING id", bus, route, stops[0]);
+  return theirs = { transport_route: route, transport_stop: stops[0], transport_vehicle: vehicle, transport_schedule: schedule, transport_trip: trip, transport_bus: bus, transport_bus_stop: listed };
+}
+/** Every route, stop, trip, bus and service that the case's form names, each with one of the same kind at the other college. */
+async function strangeIds(item: Case) {
+  const fields = await (typeof item.form === "function" ? item.form(world) : item.form), found: { table: string; swap: [string, string] }[] = [];
+  const ids = new Set(Object.values(fields).flatMap(value => typeof value === "string" ? value.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g) ?? [] : []));
+  for (const id of ids) for (const table of busTables)
+    if ((await stage.owner(`SELECT 1 FROM ${table} WHERE institution_id=$1 AND id=$2`, [f.institution, id])).length) found.push({ table, swap: [id, (await theirBuses())[table]] });
+  return found;
+}
+const triedStrange = new Map<string, number>();
 
 /** "action operation" of every case whose refusals and whose right form were both tried. */
 const triedOperations = new Set<string>();
@@ -92,6 +125,14 @@ for (const item of cases) test(`${item.action} ${item.name}`, async () => {
     }
   }
   for (const other of item.others ?? []) await refused(`Another person (${other})`, world.who[other], f.institution, item.personal ? "" : rolesOf[other]);
+  // The right person, with one bus, route, stop, service or trip of another college among the college's own ids.
+  for (const { table, swap } of await strangeIds(item)) {
+    const result = await attempt(item, right, f.institution, role, { swap });
+    assert.deepEqual(result.changed, [], `another college's ${table} changed ${result.changed.join(", ")} (${result.kind}: ${result.text})`);
+    assert.ok(result.kind === "refused" || result.kind === "missing", `another college's ${table} is refused, got ${result.kind}: ${result.text}`);
+    assert.doesNotMatch(result.text, /could not confirm|could not be confirmed/i, `another college's ${table} is refused by a rule, not by a failure`);
+    triedStrange.set(table, (triedStrange.get(table) ?? 0) + 1);
+  }
   const done = await attempt(item, right, f.institution, role);
   assert.ok(done.changed.length || item.reads, `The right person's same form writes, got ${done.kind}: ${done.text}`);
   triedOperations.add(`${item.action} ${done.operation}`.trim());
@@ -104,6 +145,11 @@ for (const item of cases) test(`${item.action} ${item.name}`, async () => {
     : run.length === 1 ? run(formOf({ institution: f.institution, role, ...fields })) : run({}, formOf({ institution: f.institution, role, ...fields }))).catch(() => undefined);
   signInAs(null);
   await item.keep(world);
+});
+
+test("a record of another college was named in place of the college's own, for every kind of bus record", () => {
+  assert.deepEqual([...triedStrange.keys()].sort(), [...busTables].sort());
+  assert.ok([...triedStrange.values()].reduce((a, b) => a + b) >= 40, JSON.stringify([...triedStrange]));
 });
 
 test("every server action in the source has a case here or a written reason", () => {
