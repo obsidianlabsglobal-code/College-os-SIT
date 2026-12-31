@@ -11,7 +11,7 @@ import { sendKey } from "../../lib/send-once";
 import { STALE } from "../../lib/workflow-error";
 import type { ActionState } from "./workflow";
 
-/** A teacher changes their own profile. The forms for saved things close when the page refreshes, so those answer through ?done=. */
+/** A teacher changes their own profile. Every form here starts afresh when the page refreshes, so each answers through ?done=. */
 export async function teacherProfileAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role")), operation = String(form.get("operation"));
   const sent = Object.fromEntries([...form].filter((x): x is [string, string] => typeof x[1] === "string"));
@@ -28,6 +28,5 @@ export async function teacherProfileAction(_state: ActionState, form: FormData):
     return { error: "Could not confirm the change. Refresh to check your profile." };
   }
   revalidatePath("/teacher-profile");
-  if (operation === "add") return { message: "Added to your profile." };
   redirect(`/teacher-profile?${workspaceQuery(current)}&done=${operation}${operation === "details" ? "" : "#work"}`);
 }

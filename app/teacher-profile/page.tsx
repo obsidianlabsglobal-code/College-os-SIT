@@ -16,7 +16,7 @@ import styles from "./teacher-profile.module.css";
 
 export const metadata = { title: "Teacher profile" };
 
-const done = { details: "Your details are saved.", change: "The entry is changed.", remove: "The entry is taken off your list." };
+const done = { details: "Your details are saved.", add: "Added to your profile. You can add the next one below.", change: "The entry is changed.", remove: "The entry is taken off your list." };
 const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 const months = () => Array.from({ length: 12 }, (_, n) => new Intl.DateTimeFormat(viewerLocale(), { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, n, 1))));
 const when = (item: WorkItem) => item.month ? `${months()[item.month - 1]} ${item.year}` : String(item.year);
@@ -47,7 +47,7 @@ export default async function TeacherProfilePage({ searchParams }: { searchParam
         <p className="meta">{person.mine ? "College OS counts this from your classes and records, so you type none of it." : "Counted by College OS from classes and records. The teacher types none of it."}</p>
         <Framed fallback={<PageFrame label="Counting the year" shape="list" />}><Year current={current} teacher={person.teacher} year={year} /></Framed>
       </section>
-      <Work person={person} current={current} query={query} open={person.mine ? params.item : undefined} />
+      <Work person={person} current={current} query={query} open={person.mine ? params.item : undefined} adding={params.done === "add"} />
       <p className={`meta ${styles.printOnly}`}>Printed on {day(person.today)}. The year is counted from the college&rsquo;s records in College OS on that day.</p>
     </div>
   </Chrome>;
@@ -59,7 +59,7 @@ function YearLink({ person, query, year }: { person: TeacherProfile; query: stri
 
 function Details({ person, current }: { person: TeacherProfile; current: Scope }) {
   const d = person.details, rows: [string, React.ReactNode][] = [["Designation", d.designation], ["Department", person.department ?? (person.departments.length ? `Teaches in ${person.departments.join(", ")}` : null)],
-    ["Specialisation", d.specialisation], ["Highest qualification", d.highest_qualification], ["Further qualifications", d.further_qualifications], ["Joined the college", d.joined_on && day(d.joined_on)],
+    ["Specialisation", d.specialisation], ["Highest qualification", d.highest_qualification], ["Further qualifications", d.further_qualifications], ["Joining date", d.joined_on && day(d.joined_on)],
     ["ORCID iD", d.orcid && <a href={`https://orcid.org/${d.orcid}`} rel="noreferrer">{d.orcid}</a>]];
   const missing = rows.filter(([, value]) => !value).map(([label]) => label);
   return <section className="panel stack" aria-labelledby="details-title">
@@ -113,7 +113,7 @@ function WorkFields({ item, today }: { item?: WorkItem; today: string }) {
   </>;
 }
 
-function Work({ person, current, query, open }: { person: TeacherProfile; current: Scope; query: string; open?: string }) {
+function Work({ person, current, query, open, adding }: { person: TeacherProfile; current: Scope; query: string; open?: string; adding: boolean }) {
   const groups = (Object.keys(workKinds) as WorkKind[]).map(kind => [kind, person.work.filter(item => item.kind === kind)] as const).filter(([, items]) => items.length);
   const chosen = person.work.find(item => item.id === open);
   return <section className="panel stack" id="work" aria-labelledby="work-title">
@@ -126,7 +126,7 @@ function Work({ person, current, query, open }: { person: TeacherProfile; curren
         confirmation="It is deleted from your profile. You can add it again."><input type="hidden" name="item" value={chosen.id} /><input type="hidden" name="seen" value={chosen.revision} /></ActionForm>
       <p><Link href={`/teacher-profile?${query}#work`}>Close without a change</Link></p>
     </div>}
-    {person.mine && !chosen && <details className={styles.noPrint} open={!groups.length}><summary>Add to your list</summary>
+    {person.mine && !chosen && <details key={person.work.length} className={styles.noPrint} open={adding || !groups.length}><summary>Add to your list</summary>
       <ActionForm action={teacherProfileAction} context={current} operation="add" label="Add to my profile" once><WorkFields today={person.today} /></ActionForm></details>}
     {groups.map(([kind, items]) => <div key={kind} className="stack"><h3>{workKinds[kind]} <span className="meta">{items.length}</span></h3>
       <ul className="items">{items.map(item => <li key={item.id}>

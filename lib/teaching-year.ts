@@ -51,7 +51,7 @@ type Row = {
 const own = "s.institution_id=$1 AND s.faculty_id=$4 AND s.teacher_pending IS NULL AND s.state<>'draft' AND s.slot && y.span AND lower(s.slot)>=lower(y.span)";
 const cover = (who: string) => `EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id) AND cl.state='approved'
   WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL AND cs.substitute_id${who})`;
-/** An academic year as a list, or an empty one. */
+/** Rows as one JSON list, in the order of the named columns; none is an empty list. */
 const list = (columns: string, from: string, order: string) => `coalesce((SELECT json_agg(x ORDER BY ${order}) FROM (SELECT ${columns} FROM ${from}) x),'[]'::json)`;
 /** Something that ran from `starts` until `ends` (NULL: still running) and touched the year. One taken back before it began ran at no time. */
 const during = (starts: string, ends: string) => `tstzrange(${starts},CASE WHEN ${ends} IS NOT NULL THEN greatest(${starts},${ends}) END,'[)') && y.span`;
@@ -77,12 +77,12 @@ const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) 
     ${list(`o.id,c.name AS course,sec.name AS section,tm.name AS term,(SELECT count(*) FROM taught t WHERE t.offering_id=o.id AND t.state='conducted') AS classes,
         (SELECT count(*) FROM roster r WHERE r.institution_id=$1 AND r.offering_id=o.id AND r.role='student' AND r.ended_at IS NULL) AS students`,
       `handled h JOIN offering o ON o.institution_id=$1 AND o.id=h.offering_id JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-        JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id) JOIN academic_term tm ON (tm.institution_id,tm.id)=(o.institution_id,o.term_id)`, "x.course,x.section,x.id")} AS courses,
+        JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id) JOIN academic_term tm ON (tm.institution_id,tm.id)=(o.institution_id,o.term_id)`, "course,section,id")} AS courses,
     ${list("a.offering_id AS offering,a.id AS assessment,m.student_id AS student,a.max_marks,a.weight,m.marks::float8 AS marks,m.absent",
       `internal_assessment a JOIN handled h ON h.offering_id=a.offering_id CROSS JOIN LATERAL (SELECT DISTINCT ON (im.student_id) im.student_id,im.marks,im.absent FROM internal_mark im
           WHERE im.institution_id=$1 AND im.assessment_id=a.id ORDER BY im.student_id,im.revision DESC) m
         WHERE a.institution_id=$1 AND a.published_at IS NOT NULL AND coalesce(a.held_on,(a.published_at AT TIME ZONE y.timezone)::date)>=y.first
-          AND coalesce(a.held_on,(a.published_at AT TIME ZONE y.timezone)::date)<y.next`, "x.offering,x.assessment")} AS marks,
+          AND coalesce(a.held_on,(a.published_at AT TIME ZONE y.timezone)::date)<y.next`, "offering,assessment")} AS marks,
     (SELECT count(DISTINCT a.student_id)::int FROM mentor_assignment a WHERE a.institution_id=$1 AND a.mentor_id=$4 AND ${during("a.started_at", "a.ended_at")}) AS mentees,
     (SELECT json_build_array(count(*),count(DISTINCT a.student_id)) FROM proctor_meeting p JOIN mentor_assignment a ON (a.institution_id,a.id)=(p.institution_id,p.assignment_id)
       WHERE p.institution_id=$1 AND a.mentor_id=$4 AND p.met_on>=y.first AND p.met_on<y.next) AS met_pair,
@@ -90,15 +90,15 @@ const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) 
         AND EXISTS (SELECT 1 FROM parent_teacher_outcome po WHERE (po.institution_id,po.meeting_id)=(p.institution_id,p.id)))
       +(SELECT count(*) FROM guardian_meeting g WHERE g.institution_id=$1 AND g.faculty_id=$4 AND g.starts_at<@y.span AND g.attendance_recorded_at IS NOT NULL))::int AS parent_meetings,
     ${list("r.title,to_char(r.completed_on,'YYYY-MM-DD') AS day,r.hours::float8 AS hours,r.state",
-      "development_record r WHERE r.institution_id=$1 AND r.faculty_id=$4 AND r.state<>'returned' AND r.completed_on>=y.first AND r.completed_on<y.next", "x.day DESC,x.title")} AS fdp,
+      "development_record r WHERE r.institution_id=$1 AND r.faculty_id=$4 AND r.state<>'returned' AND r.completed_on>=y.first AND r.completed_on<y.next", "day DESC,title")} AS fdp,
     ${list("g.title,g.state,g.awarded_paise::float8 AS awarded", `grant_application g WHERE g.institution_id=$1 AND g.applicant_id=$4 AND g.state NOT IN ('draft','withdrawn')
-      AND (g.created_at<@y.span OR EXISTS (SELECT 1 FROM grant_step gs WHERE gs.institution_id=$1 AND gs.application_id=g.id AND gs.action IN ('submitted','awarded') AND gs.at<@y.span))`, "x.title")} AS grants,
+      AND (g.created_at<@y.span OR EXISTS (SELECT 1 FROM grant_step gs WHERE gs.institution_id=$1 AND gs.application_id=g.id AND gs.action IN ('submitted','awarded') AND gs.at<@y.span))`, "title")} AS grants,
     -- A project shared only with its department stays there: a head of another department and the principal do not learn of it here either.
     ${list("p.title,p.state", `research_project p WHERE p.institution_id=$1 AND p.lead_id=$4 AND p.state IN ('approved','completed') AND p.created_at<upper(y.span)
       AND (p.state='approved' OR EXISTS (SELECT 1 FROM research_milestone rm WHERE rm.institution_id=$1 AND rm.project_id=p.id AND rm.done_at>=lower(y.span)))
-      AND ($2=$4 OR p.disclosure='institution' OR ($3='hod' AND p.department_id IN (SELECT hm.department_id FROM membership hm WHERE hm.institution_id=$1 AND hm.account_id=$2 AND hm.role='hod' AND hm.ended_at IS NULL)))`, "x.title")} AS projects,
+      AND ($2=$4 OR p.disclosure='institution' OR ($3='hod' AND p.department_id IN (SELECT hm.department_id FROM membership hm WHERE hm.institution_id=$1 AND hm.account_id=$2 AND hm.role='hod' AND hm.ended_at IS NULL)))`, "title")} AS projects,
     ${list("w.title,w.place,w.year,w.month", `faculty_work_item w WHERE w.institution_id=$1 AND w.account_id=$4 AND w.kind IN ('journal','conference','book')
-      AND w.year-(coalesce(w.month,6)<6)::int=$5`, "x.year DESC,x.month DESC NULLS LAST,x.title")} AS papers,
+      AND w.year-(coalesce(w.month,6)<6)::int=$5`, "year DESC,month DESC NULLS LAST,title")} AS papers,
     ${list("z.role,z.what,z.n", `(
         SELECT 1 AS at,'Head of department' AS role,d.name AS what,NULL::int AS n FROM membership m JOIN department d ON (d.institution_id,d.id)=(m.institution_id,m.department_id)
           WHERE now_.running AND m.institution_id=$1 AND m.account_id=$4 AND m.role='hod' AND m.ended_at IS NULL
@@ -115,7 +115,7 @@ const facts = `WITH y AS MATERIALIZED (SELECT i.id,i.timezone,make_date($5,6,1) 
         UNION SELECT 8,'Office desk',sd.desk,NULL FROM service_desk_member sd WHERE sd.institution_id=$1 AND sd.account_id=$4 AND ${during("sd.added_at", "sd.removed_at")}
         -- These two are kept without dates, so they are known only for the running year.
         UNION ALL SELECT 9,'Bus route teacher',rt.label,NULL FROM transport_route_teacher tt JOIN transport_route rt ON (rt.institution_id,rt.id)=(tt.institution_id,tt.route_id) WHERE now_.running AND tt.institution_id=$1 AND tt.faculty_id=$4
-        UNION ALL SELECT 10,'Team coach',st.name,NULL FROM sport_team st WHERE now_.running AND st.institution_id=$1 AND st.coach_id=$4) z`, "x.role,x.what")} AS roles
+        UNION ALL SELECT 10,'Team coach',st.name,NULL FROM sport_team st WHERE now_.running AND st.institution_id=$1 AND st.coach_id=$4) z`, "role,what")} AS roles
   FROM y,now_`;
 
 const TEACHER = /^.{1,100}$/;
